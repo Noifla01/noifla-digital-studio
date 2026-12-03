@@ -141,50 +141,48 @@
   </div>
 </section>
 
-<!-- ============ 3. PORTFOLIO (slider orizzontale) ============ -->
+<!-- ============ 3. LAVORI: il sito vero in grande, poi gli esempi ============ -->
 <section class="sec work" id="portfolio" aria-labelledby="work-title">
   <div class="wrap">
-    <header class="sec__head sec__head--row">
-      <div>
-        <p class="label">Portfolio</p>
-        <h2 class="sec__title" id="work-title">Ecco come può essere il tuo.</h2>
-        <p class="sec__sub">Un sito già online e tre esempi di come potrebbe essere il tuo. Trascina per scorrere, tocca per i dettagli.</p>
-      </div>
-      <div class="work__nav">
-        <button class="pill work__arrow" type="button" data-dir="-1" aria-label="Progetto precedente">←</button>
-        <button class="pill work__arrow" type="button" data-dir="1" aria-label="Progetto successivo">→</button>
-      </div>
-    </header>
-  </div>
-  <ul class="work__track" aria-label="Progetti e concept">
-    <li class="pcard">
-      <button class="pcard__face" type="button" aria-expanded="false" aria-controls="pc-lum">
+    <h2 class="sec__title" id="work-title">Un lavoro vero e tre esempi.</h2>
+    <article class="case" aria-labelledby="case-title">
+      <a class="case__shot" href="https://www.lumcostruzioni.it" target="_blank" rel="noopener" aria-label="Apri il sito di Lum Costruzioni">
         <span class="pcard__mock">
-          <span class="mock-browser"><span class="mock-browser__bar" aria-hidden="true"><i></i><i></i><i></i></span><img src="images/portfolio/lumcostruzioni-desktop.webp" alt="Home page del sito di Lum Costruzioni su desktop" width="1056" height="583" loading="lazy" decoding="async" draggable="false"></span>
-          <span class="mock-phone"><img src="images/portfolio/lumcostruzioni-mobile.webp" alt="Home page del sito di Lum Costruzioni su smartphone" width="320" height="574" loading="lazy" decoding="async" draggable="false"></span>
+          <span class="mock-browser"><span class="mock-browser__bar" aria-hidden="true"><i></i><i></i><i></i></span><img src="images/portfolio/lumcostruzioni-desktop.webp" alt="Home page del sito di Lum Costruzioni su desktop" width="1056" height="583" loading="lazy" decoding="async"></span>
+          <span class="mock-phone"><img src="images/portfolio/lumcostruzioni-mobile.webp" alt="Home page del sito di Lum Costruzioni su smartphone" width="320" height="574" loading="lazy" decoding="async"></span>
         </span>
-        <span class="pcard__cap"><span class="pcard__name">Lum Costruzioni</span><span class="pcard__meta">Edilizia · sito vetrina</span></span>
-      </button>
-      <div class="pcard__detail" id="pc-lum"><p class="pcard__desc">Impresa di termocappotto, intonaci e facciate. Ho realizzato il sito vetrina con servizi, galleria Prima &amp; Dopo e richiesta di preventivo.</p><ul class="pcard__tags"><li>Sito vetrina</li><li>Responsive</li><li>Prima &amp; Dopo</li></ul><a class="pill pill--solid" href="https://www.lumcostruzioni.it" target="_blank" rel="noopener">Visita il sito <span class="arrow" aria-hidden="true">↗</span></a></div>
-    </li>
+      </a>
+      <div class="case__text">
+        <p class="case__meta">Cliente · sito online</p>
+        <h3 class="case__name" id="case-title">Lum Costruzioni</h3>
+        <p>Impresa di termocappotto, intonaci e facciate. Ho realizzato il sito vetrina con i servizi, una galleria Prima &amp; Dopo dei cantieri e la richiesta di preventivo.</p>
+        <a class="pill pill--lg" href="https://www.lumcostruzioni.it" target="_blank" rel="noopener">Visita lumcostruzioni.it <span aria-hidden="true">↗</span></a>
+      </div>
+    </article>
+    <div class="work__head">
+      <h3 class="work__subtitle">Esempi per altri settori</h3>
+      <p class="sec__sub">Non sono clienti: sono bozze che ho preparato per farti vedere come potrebbe essere il tuo. Tocca una scheda per i dettagli.</p>
+    </div>
+  </div>
+  <ul class="work__track" aria-label="Esempi di siti">
     <li class="pcard">
       <button class="pcard__face" type="button" aria-expanded="false" aria-controls="pc-1">
         <img alt="Concept di sito per una trattoria" data-mock="trattoria" data-kind="desktop" data-size="640" width="440" height="330" loading="lazy" decoding="async">
-        <span class="pcard__cap"><span class="pcard__name">Trattoria</span><span class="pcard__meta">Concept · ristorazione</span></span>
+        <span class="pcard__cap"><span class="pcard__name">Trattoria</span><span class="pcard__meta">Esempio · ristorazione</span></span>
       </button>
       <div class="pcard__detail" id="pc-1"><ul><li>Menu del giorno cambiato con un messaggio</li><li>Prenotazioni su WhatsApp</li><li>Orari e mappa sempre giusti</li></ul><button class="pill pill--solid" type="button" data-contact="Trattoria">Voglio un sito così <span class="arrow" aria-hidden="true">→</span></button></div>
     </li>
     <li class="pcard">
       <button class="pcard__face" type="button" aria-expanded="false" aria-controls="pc-2">
         <img alt="Concept di sito per un parrucchiere" data-mock="parrucchiere" data-kind="desktop" data-size="640" width="440" height="330" loading="lazy" decoding="async">
-        <span class="pcard__cap"><span class="pcard__name">Parrucchiere</span><span class="pcard__meta">Concept · benessere</span></span>
+        <span class="pcard__cap"><span class="pcard__name">Parrucchiere</span><span class="pcard__meta">Esempio · benessere</span></span>
       </button>
       <div class="pcard__detail" id="pc-2"><ul><li>Servizi e prezzi in chiaro</li><li>Appuntamento con un tocco</li><li>Pensato prima per il telefono</li></ul><button class="pill pill--solid" type="button" data-contact="Parrucchiere">Voglio un sito così <span class="arrow" aria-hidden="true">→</span></button></div>
     </li>
     <li class="pcard">
       <button class="pcard__face" type="button" aria-expanded="false" aria-controls="pc-3">
         <img alt="Concept di sito per un fioraio" data-mock="fioraio" data-kind="desktop" data-size="640" width="440" height="330" loading="lazy" decoding="async">
-        <span class="pcard__cap"><span class="pcard__name">Fioraio</span><span class="pcard__meta">Concept · negozio</span></span>
+        <span class="pcard__cap"><span class="pcard__name">Fioraio</span><span class="pcard__meta">Esempio · negozio</span></span>
       </button>
       <div class="pcard__detail" id="pc-3"><ul><li>Composizioni e prezzi in vetrina</li><li>Ordini con un messaggio</li><li>Consegne in città in primo piano</li></ul><button class="pill pill--solid" type="button" data-contact="Fioraio">Voglio un sito così <span class="arrow" aria-hidden="true">→</span></button></div>
     </li>
