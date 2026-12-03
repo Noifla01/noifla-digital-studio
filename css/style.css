@@ -7,27 +7,27 @@
    ===================================================================== */
 
 /* Noifla Digital Studio — design tokens
-   Il brand è scuro: fondo notte, testo quasi bianco, un solo accento verde.
-   L'indaco compare in un solo dettaglio per sezione, mai come colore di base. */
+   Il brand è scuro: fondo quasi nero neutro, testo caldo, un solo accento verde.
+   Il verde va solo sull'azione principale e su pochi dettagli: mai come decorazione. */
 :root {
   /* colori */
-  --bg: #05080f;
-  --bg-2: #0a0f19;
-  --ink: #f4f6f8;
-  --muted: #8d97a7;
-  --rule: #1d2433;
-  --pill: #121a28;
-  --pill-line: #253045;
+  --bg: #0c0d0f;
+  --bg-2: #141518;
+  --ink: #f2f1ee;
+  --muted: #a3a6ad;
+  --rule: #26282d;
+  --pill: #18191d;
+  --pill-line: #33363d;
   --accent: #2ee59d;        /* verde Noifla (dal logo) */
   --accent-ink: #032617;    /* testo su accento */
-  --accent-2: #6366f1;      /* indaco: un dettaglio per sezione */
-  --veil: rgba(5, 8, 15, .82);
+  --veil: rgba(12, 13, 15, .86);
+  --radius: 10px;
 
   /* tipografia */
   --font: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --mono: "Geist Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
-  --track-tight: -0.045em;
-  --track: -0.035em;
+  --track-tight: -0.035em;
+  --track: -0.025em;
   --fs-small: 13px;
   --fs-body: 17px;
 
@@ -100,17 +100,15 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 /* ---------- pill / bottoni ---------- */
 .pill {
   display: inline-flex; align-items: center; justify-content: center; gap: .45em;
-  height: var(--nav-h); padding: 0 14px; border-radius: 99px;
+  height: var(--nav-h); padding: 0 14px; border-radius: 8px;
   background: var(--pill); border: 1px solid var(--pill-line); color: var(--ink);
   font-size: var(--fs-small); font-weight: 500; white-space: nowrap;
-  transition: background .25s var(--ease), color .25s var(--ease), border-color .25s var(--ease);
+  transition: background .2s, color .2s, border-color .2s;
 }
 .pill:hover { background: var(--ink); color: var(--bg); border-color: var(--ink); }
 .pill--solid { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 .pill--solid:hover { background: var(--ink); border-color: var(--ink); color: var(--bg); }
-.pill--lg { height: 52px; padding: 0 26px; font-size: 16px; }
-.pill .arrow { transition: transform .25s var(--ease); }
-.pill:hover .arrow { transform: translateX(3px); }
+.pill--lg { height: 50px; padding: 0 22px; font-size: 16px; border-radius: var(--radius); }
 
 /* ---------- nav ---------- */
 .nav {
@@ -130,15 +128,17 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .nav.is-hidden { transform: translateY(-110%); }
 .nav__brand { width: 104px; color: var(--ink); }
 .nav__brand svg { width: 100%; height: auto; }
-.nav__links { display: flex; gap: 6px; }
-@media (max-width: 420px) { .nav__links .pill { padding: 0 11px; } .nav__brand { width: 84px; } }
+.nav__links { display: flex; gap: clamp(16px, 2vw, 28px); }
+.nav__link { font-size: 15px; color: var(--ink); padding-block: 6px; }
+.nav__link:hover { color: var(--accent); }
+@media (max-width: 420px) { .nav__links { gap: 14px; } .nav__link { font-size: 14px; } .nav__brand { width: 84px; } }
 
 /* wordmark: il quadrato finale è il dettaglio verde del logo */
 .wm { overflow: visible; }
 .wm .wm-dot { fill: var(--accent); }
 
 /* ---------- modale contatto (Bootstrap, ridisegnato) ---------- */
-.modal { --bs-modal-bg: var(--bg-2); --bs-modal-border-color: var(--pill-line); --bs-modal-border-radius: 22px; --bs-modal-width: 520px; --bs-modal-padding: 28px; --bs-modal-color: var(--ink); }
+.modal { --bs-modal-bg: var(--bg-2); --bs-modal-border-color: var(--pill-line); --bs-modal-border-radius: 14px; --bs-modal-width: 520px; --bs-modal-padding: 28px; --bs-modal-color: var(--ink); }
 .modal-backdrop { --bs-backdrop-bg: #03050a; --bs-backdrop-opacity: .78; }
 .modal-content { box-shadow: 0 40px 120px -30px rgba(0, 0, 0, .9); }
 .modal-body { display: grid; gap: 16px; }
@@ -166,9 +166,8 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .cookie {
   position: fixed; left: var(--gutter); right: var(--gutter); bottom: 16px; z-index: 150;
   max-width: 560px; margin-inline: auto; padding: 20px;
-  background: rgba(10, 15, 25, .94); border: 1px solid var(--pill-line); border-radius: 18px;
-  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
-  box-shadow: 0 30px 80px -30px rgba(0, 0, 0, .9);
+  background: var(--bg-2); border: 1px solid var(--pill-line); border-radius: 12px;
+  box-shadow: 0 20px 50px -20px rgba(0, 0, 0, .8);
   transform: translateY(140%); transition: transform .45s var(--ease);
   font-size: 14px;
 }
@@ -191,15 +190,12 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .sec__head { margin-bottom: clamp(22px, 4vh, 40px); }
 .sec__head .label { margin-bottom: 10px; }
 .sec__head--row { display: flex; justify-content: space-between; align-items: end; gap: 20px; }
-.sec__title { font-size: clamp(30px, 3.4vw, 54px); font-weight: 400; letter-spacing: var(--track); line-height: 1.04; }
-.sec__sub { margin-top: 10px; color: var(--muted); font-size: clamp(15px, 1.15vw, 18px); }
+.sec__title { font-size: clamp(30px, 3.2vw, 50px); font-weight: 500; letter-spacing: var(--track); line-height: 1.08; max-width: 22ch; }
+.sec__sub { margin-top: 12px; color: var(--muted); font-size: clamp(16px, 1.15vw, 18px); max-width: 60ch; }
 
-.ul { position: relative; padding-bottom: 2px; }
-.ul::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: currentColor; transform: scaleX(0); transform-origin: left; transition: transform .35s var(--ease); }
-.ul:hover::after, .ul:focus-visible::after { transform: scaleX(1); }
-
-.js [data-reveal] { opacity: 0; transform: translateY(20px); transition: opacity .7s var(--ease) var(--d, 0s), transform .7s var(--ease) var(--d, 0s); }
-.js [data-reveal].is-in { opacity: 1; transform: none; }
+/* link testuali: sottolineati sempre, così si capisce che sono link */
+.ul { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; text-decoration-color: var(--pill-line); transition: text-decoration-color .2s; }
+.ul:hover, .ul:focus-visible { text-decoration-color: currentColor; }
 
 /* =====================================================================
    1. HERO — esattamente una schermata, fascia dei numeri in basso
@@ -335,7 +331,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .pcard__detail {
   position: absolute; left: 0; right: 0; top: 0; aspect-ratio: 4 / 3; border-radius: 12px;
   display: flex; flex-direction: column; justify-content: flex-end; gap: 16px; padding: clamp(16px, 2vw, 26px);
-  background: linear-gradient(0deg, rgba(5, 8, 15, .96) 40%, rgba(5, 8, 15, .7));
+  background: rgba(12, 13, 15, .95);
   opacity: 0; visibility: hidden; transform: translateY(8px);
   transition: opacity .35s var(--ease), transform .45s var(--ease), visibility 0s .35s;
 }
