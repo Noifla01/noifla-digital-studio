@@ -474,12 +474,12 @@ button.offer__link { background: none; border: 0; padding: 0; cursor: pointer; }
    7. DOMANDE E CONTATTI
    ===================================================================== */
 .close__grid { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: clamp(28px, 4vw, 72px); align-items: start; }
-.close__faq .label { margin-bottom: 10px; }
+.close__h { font-size: clamp(26px, 2.4vw, 38px); font-weight: 500; letter-spacing: var(--track); line-height: 1.1; margin-bottom: 18px; }
 .faq__list {
   --bs-accordion-bg: transparent; --bs-accordion-color: var(--ink); --bs-accordion-border-color: var(--rule);
   --bs-accordion-border-radius: 0; --bs-accordion-inner-border-radius: 0;
   --bs-accordion-btn-padding-x: 0; --bs-accordion-btn-padding-y: 16px; --bs-accordion-body-padding-x: 0; --bs-accordion-body-padding-y: 0;
-  --bs-accordion-btn-color: var(--ink); --bs-accordion-btn-bg: transparent; --bs-accordion-active-bg: transparent; --bs-accordion-active-color: var(--accent);
+  --bs-accordion-btn-color: var(--ink); --bs-accordion-btn-bg: transparent; --bs-accordion-active-bg: transparent; --bs-accordion-active-color: var(--ink);
   --bs-accordion-btn-focus-box-shadow: none; --bs-accordion-btn-icon: none; --bs-accordion-btn-active-icon: none;
   border-top: 1px solid var(--rule);
 }
@@ -493,13 +493,14 @@ button.offer__link { background: none; border: 0; padding: 0; cursor: pointer; }
 .faq__list .accordion-button:not(.collapsed)::after { transform: rotate(45deg); }
 .faq__list .accordion-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .faq__list .accordion-body { padding-bottom: 16px; color: var(--muted); max-width: 40em; font-size: 15.5px; }
-.close__contact { padding: clamp(20px, 2.4vw, 32px); border: 1px solid var(--pill-line); border-radius: 22px; background: var(--bg-2); }
+.close__contact { padding-left: clamp(24px, 3vw, 48px); border-left: 1px solid var(--rule); }
 .close__title { font-size: clamp(24px, 2.1vw, 34px); font-weight: 500; letter-spacing: var(--track); line-height: 1.1; margin-bottom: 8px; }
-.close__lead { color: var(--muted); margin-bottom: 20px; }
+.close__lead { color: var(--muted); margin-bottom: 22px; max-width: 46ch; line-height: 1.55; }
 .close__ctas { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
-.close__mail { color: var(--accent); font-size: 16px; }
+.close__mail { color: var(--ink); font-size: 16px; }
 @media (max-width: 991.98px) {
   .close__grid { grid-template-columns: 1fr; }
+  .close__contact { padding: 28px 0 0; border-left: 0; border-top: 1px solid var(--rule); }
   .close__ctas .pill { flex: 1 1 auto; }
 }
 
