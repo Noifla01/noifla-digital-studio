@@ -128,6 +128,7 @@
     $$('.hero__title .word').forEach(function (w, i) { w.style.setProperty('--i', i); });
     requestAnimationFrame(function () { section.classList.add('is-in'); });
     var layer = $('.hero__shots');
+    if (!layer) return; // hero senza anteprime fluttuanti
     var shots = $$('.hshot', layer);
     var mx = 0, my = 0, cx = 0, cy = 0, raf = 0, scrollY0 = 0;
     function render() {
