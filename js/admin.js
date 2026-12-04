@@ -344,6 +344,7 @@
     clientError('');
     $('#tokenBox').hidden = true;
     $('#tokenBtn').hidden = !c;
+    $('#transferMsgBtn').hidden = !c;
     $('#tokenBtn').textContent = c && c.ticket_token_created_at ? 'Rigenera link ticket' : 'Genera link ticket';
   }
   function renderDrawerHead() {
@@ -470,6 +471,85 @@
     $('#tokenBtn').textContent = 'Rigenera link ticket';
     await refreshAll();
   });
+  /* messaggio con le istruzioni passo passo per impostare il bonifico periodico */
+  // nome e IBAN del beneficiario restano solo in questo browser (non nel codice né nel database)
+  var PAYEE_KEY = 'noifla.payee';
+  function askPayee(old) {
+    var name = prompt('Intestatario del conto (il tuo nome e cognome, come lo vede la banca):', (old && old.name) || '');
+    if (name == null || !name.trim()) return null;
+    var iban = prompt('Il tuo IBAN:', (old && old.iban) || '');
+    if (iban == null) return null;
+    iban = iban.replace(/\s+/g, '').toUpperCase();
+    if (!/^IT\d{2}[A-Z]\d{10}[0-9A-Z]{12}$/.test(iban)) { alert('IBAN non valido: deve essere italiano, 27 caratteri, tipo IT60X0542811101000000123456.'); return null; }
+    var p = { name: name.trim(), iban: iban };
+    localStorage.setItem(PAYEE_KEY, JSON.stringify(p));
+    return p;
+  }
+  function fmtIban(v) { return v.replace(/(.{4})/g, '$1 ').trim(); }
+  function parseDay(v) {   // "10/01/2027" o "2027-01-10" -> "2027-01-10"
+    var m = String(v || '').trim().match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/);
+    var iso = m ? m[3] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2) : String(v || '').trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return null;
+    var d = new Date(iso + 'T12:00:00Z');
+    return isNaN(d) || d.toISOString().slice(0, 10) !== iso ? null : iso;
+  }
+  function transferText(c, payee, firstDay) {
+    var who = c.contact_name ? ' ' + c.contact_name.split(' ')[0] : '';
+    var dom = Number(firstDay.slice(8, 10));
+    return [
+      'Ciao' + who + ', grazie per aver approvato la bozza! 🎉',
+      'Ora manca solo l\'ultimo passo per mettere online il sito: impostare il *bonifico periodico* mensile. Si fa una volta sola, poi parte da solo ogni mese e non devi più pensarci.',
+      '',
+      '*Come fare dall\'app della tua banca* (ci vogliono 5 minuti):',
+      '',
+      '*1.* Apri l\'app della banca e vai su *Pagamenti* (o «Bonifici»).',
+      '',
+      '*2.* Scegli *Bonifico periodico* (in alcune app si chiama «Bonifico ricorrente» oppure «Ordine permanente»).',
+      '⚠️ Attenzione: non il bonifico normale né quello istantaneo, ma proprio quello *periodico*.',
+      '',
+      '*3.* Inserisci questi dati (puoi copiarli da qui):',
+      '• *Beneficiario:* ' + payee.name,
+      '• *IBAN:* ' + fmtIban(payee.iban),
+      '• *Importo:* ' + euro(c.monthly_rate),
+      '• *Causale:* ' + c.payment_ref + ' – canone sito',
+      '',
+      '*4.* Imposta la ripetizione:',
+      '• *Frequenza:* mensile',
+      '• *Data della prima esecuzione:* ' + fmtDate(firstDay),
+      '• *Data di fine:* nessuna (se l\'app la chiede per forza, scegli «fino a revoca» o la data più lontana possibile)',
+      '',
+      '*5.* Controlla il riepilogo e conferma con il codice o con l\'app, come fai di solito.',
+      '',
+      '*6.* Mandami qui uno *screenshot del riepilogo*: si devono vedere importo, causale e «mensile».',
+      '',
+      '📌 *Importante:* la causale *' + c.payment_ref + '* serve a me per riconoscere il tuo pagamento. Scrivila esattamente così.',
+      '',
+      'Appena mi arriva il primo bonifico metto online il sito e ti mando il link. Da lì il bonifico parte da solo il giorno ' + dom + ' di ogni mese.',
+      '',
+      'Se ti blocchi in qualche passaggio scrivimi pure, oppure facciamo una videochiamata di 5 minuti e lo impostiamo insieme. 😊'
+    ].join('\n');
+  }
+  $('#transferMsgBtn').addEventListener('click', function () {
+    var c = state.current; if (!c) return;
+    if (!c.payment_ref) { toast('Salva prima il cliente: la causale si crea al salvataggio.', true); return; }
+    if (c.monthly_rate == null || Number(c.monthly_rate) <= 0) { toast('Imposta prima la tariffa del cliente.', true); return; }
+    var payee = null;
+    try { payee = JSON.parse(localStorage.getItem(PAYEE_KEY) || 'null'); } catch (e) { payee = null; }
+    if (!payee) { alert('La prima volta servono i tuoi dati per il bonifico. Restano salvati solo in questo browser.'); payee = askPayee(null); if (!payee) return; }
+    var ans = prompt('Data della prima esecuzione del bonifico (gg/mm/aaaa).\n\nBeneficiario: ' + payee.name + ' · ' + fmtIban(payee.iban) +
+      '\nPer cambiare i tuoi dati scrivi «cambia».', fmtDate(c.billing_anchor || todayIso()));
+    if (ans == null) return;
+    if (ans.trim().toLowerCase() === 'cambia') { if (askPayee(payee)) toast('Dati del bonifico aggiornati: premi di nuovo «Messaggio bonifico».'); return; }
+    var day = parseDay(ans);
+    if (!day) { alert('Data non valida: scrivila come 10/01/2027.'); return; }
+    var text = transferText(c, payee, day);
+    var wa = waLink(c.phone, text);
+    if (wa) { window.open(wa, '_blank', 'noopener'); return; }
+    (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(
+      function () { toast('Nessun telefono nella scheda: messaggio copiato, incollalo dove vuoi.'); },
+      function () { toast('Nessun telefono nella scheda e copia non riuscita.', true); });
+  });
+
   $('#tokenCopy').addEventListener('click', function () {
     var i = $('#tokenUrl'); i.select();
     (navigator.clipboard ? navigator.clipboard.writeText(i.value) : Promise.reject()).then(
