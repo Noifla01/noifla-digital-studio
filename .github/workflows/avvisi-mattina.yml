@@ -1,0 +1,43 @@
+# Ogni mattina chiama la funzione daily-digest di Supabase: fa i conti del giorno
+# (mesi dei pacchetti, mesi gratis, bonifici in ritardo) e, se c'è qualcosa da fare,
+# ti manda un'email. Se non c'è niente, non arriva nessuna email.
+#
+# Da impostare una volta su GitHub: Settings → Secrets and variables → Actions
+#   Variables → SUPABASE_URL   = https://<progetto>.supabase.co   (già presente per «Supabase sempre attivo»)
+#   Secrets   → DIGEST_SECRET  = lo stesso valore del segreto DIGEST_SECRET su Supabase
+# Finché non ci sono, il controllo non fa nulla e non dà errore.
+
+name: Avvisi del mattino
+
+on:
+  schedule:
+    - cron: '30 5 * * *'   # ogni giorno alle 5:30 UTC (6:30 d'inverno, 7:30 d'estate in Italia)
+  workflow_dispatch:        # pulsante «Run workflow» per provarlo a mano
+
+permissions:
+  contents: read
+
+jobs:
+  digest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Conti del giorno ed email
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          DIGEST_SECRET: ${{ secrets.DIGEST_SECRET }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$DIGEST_SECRET" ]; then
+            echo "::notice::SUPABASE_URL o DIGEST_SECRET non impostati: niente da fare."
+            exit 0
+          fi
+          code=$(curl -sS -o /tmp/risposta.txt -w '%{http_code}' --max-time 60 --retry 3 --retry-delay 20 \
+            -X POST "${SUPABASE_URL%/}/functions/v1/daily-digest" \
+            -H "x-digest-secret: $DIGEST_SECRET" \
+            -H "Content-Type: application/json" -d '{}')
+          echo "Supabase ha risposto $code"
+          cat /tmp/risposta.txt; echo
+          if [ "$code" != "200" ]; then
+            echo "::error::La funzione daily-digest non ha risposto correttamente: controlla i log in Supabase → Edge Functions."
+            exit 1
+          fi

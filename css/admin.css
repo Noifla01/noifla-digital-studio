@@ -139,3 +139,7 @@ select.adm-input { appearance: auto; }
 .tk-ref__code { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .tk-ref__code strong { font-size: 28px; font-weight: 500; letter-spacing: .12em; padding: 6px 14px; border: 1px dashed var(--accent); border-radius: 12px; color: var(--accent); }
 .tk-ref__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+/* bonifici in ritardo */
+#lateBox:not([hidden]) { display: block; }
+.adm-late { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; color: var(--ink); }
+.adm-late li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }

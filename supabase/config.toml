@@ -304,6 +304,10 @@ verify_jwt = true
 [functions.annual-package]
 verify_jwt = true
 
+# Email del mattino: la chiama GitHub Actions, verificata con il segreto DIGEST_SECRET.
+[functions.daily-digest]
+verify_jwt = false
+
 # [edge_runtime.secrets]
 # secret_key = "env(SECRET_VALUE)"
 
