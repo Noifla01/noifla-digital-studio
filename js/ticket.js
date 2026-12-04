@@ -90,7 +90,6 @@
     s.appendChild(badge(r.friends + (r.friends === 1 ? ' amico presentato' : ' amici presentati'), r.friends ? 'ok' : 'muted'));
     if (r.months_applied) s.appendChild(badge(r.months_applied + (r.months_applied === 1 ? ' mese gratis ricevuto' : ' mesi gratis ricevuti'), 'ok'));
     if (r.pending) s.appendChild(badge(r.pending + (r.pending === 1 ? ' premio in arrivo' : ' premi in arrivo'), 'info'));
-    if (r.friends < r.gift_at) s.appendChild(badge('Targhetta in regalo tra ' + (r.gift_at - r.friends) + (r.gift_at - r.friends === 1 ? ' amico' : ' amici'), 'muted'));
     var msg = 'Ciao! Per il sito della mia attività mi trovo bene con Noifla Digital Studio. Se lo fai anche tu, con il mio codice ' +
       r.code + ' abbiamo un mese gratis a testa: ' + link;
     $('#tkRefShare').href = 'https://wa.me/?text=' + encodeURIComponent(msg);
