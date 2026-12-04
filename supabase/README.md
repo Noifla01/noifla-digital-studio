@@ -134,7 +134,7 @@ Se lo stesso evento arriva due volte (Stripe a volte lo rinvia), il secondo vien
 
 ### Prezzi ridotti su Stripe
 1. Su Stripe, nei due prodotti, crea i prezzi ricorrenti ridotti: **Completo 29€** e **Base 24€**,
-   con lo stesso intervallo degli abbonamenti attuali (30 giorni o mensile).
+   con lo stesso intervallo degli abbonamenti attuali (mensile).
 2. Copia i due ID `price_…` e inseriscili come segreti, insieme all'indirizzo del sito:
    ```bash
    supabase secrets set STRIPE_PRICE_COMPLETO_RIDOTTO=price_... STRIPE_PRICE_BASE_RIDOTTO=price_... ALLOWED_ORIGINS=https://noifla01.github.io
@@ -243,7 +243,7 @@ Come si usa:
   - **Cliente nuovo**: crea l'abbonamento su Stripe **dopo** il pagamento del pacchetto, così anche la prima fattura è da 0€.
   - Ogni rinnovo da 0€ consuma un mese del pacchetto: i primi 12 **contano** come mensilità pagate per i 36 mesi,
     gli ultimi 2 sono in regalo e **non contano**.
-  - Le **modifiche incluse** ripartono a ogni rinnovo, come sempre: 3 ogni 30 giorni, non 42 tutte insieme.
+  - Le **modifiche incluse** ripartono a ogni rinnovo, come sempre: 3 al mese, non 42 tutte insieme.
   - Finiti i 14 mesi, l'abbonamento torna da solo al pagamento mensile. Il cliente può comprare un nuovo pacchetto.
 - Un solo pacchetto aperto per cliente.
 - **Annullare la fattura** non pagata: pulsante nella scheda, la annulla anche su Stripe.
@@ -304,8 +304,7 @@ Per ogni cliente il gestionale conta i **canoni coperti** a partire dal **primo 
 | Incasso che non è un canone (extra) | 0 | no |
 
 Se un cliente paga anche il mese che doveva saltare, il bonifico copre il mese dopo: il credito non si perde.
-La durata di un canone è `settings.billing_period` (1 mese). Se decidi di restare a 30 giorni:
-`update public.settings set billing_period = interval '30 days';`
+La durata di un canone è `settings.billing_period`: 1 mese, come scritto su sito e contratto.
 
 ### Come si usa
 - **Causale**: ogni cliente ha la sua, `NOIFLA 001`, `NOIFLA 002`… (scheda Dati e area clienti). Mettila nel contratto e nel messaggio di benvenuto.
