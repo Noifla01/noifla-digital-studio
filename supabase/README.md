@@ -1,8 +1,8 @@
 # Gestionale Noifla · backend su Supabase
 
-Il sito pubblico resta statico su GitHub Pages. Il gestionale (`admin.html`) e l'area clienti (`ticket.html`)
+Il sito pubblico resta statico su Cloudflare Pages. Il gestionale (`admin.html`) e l'area clienti (`ticket.html`)
 sono pagine statiche in più che leggono e scrivono su Supabase: database Postgres, login e regole di accesso (RLS) nel database.
-Questa cartella non viene pubblicata su GitHub Pages (vedi `_config.yml`).
+Questa cartella non viene pubblicata online (vedi il comando di build nel `README.md` principale).
 
 > **Dal 4 dicembre 2026 i clienti pagano con bonifico periodico, non con Stripe** (vedi il passo 10).
 > Le parti su Stripe (passi 4, 5, 8 e 9) restano qui sotto per il futuro, ma oggi non servono:
@@ -79,7 +79,7 @@ js/supabase-config.js                           URL e chiave anon del progetto (
   La chiave anon è pubblica per progetto: senza login admin il database non restituisce nulla.
   **Non usare mai la chiave `service_role` nella pagina.**
 - In **Authentication → URL Configuration** imposta come Site URL l'indirizzo del sito,
-  per esempio `https://noifla01.github.io/noifla-digital-studio/`.
+  per esempio `https://noifla-digital-studio.pages.dev/` (o il dominio definitivo).
 
 ### 5. Entra
 Apri `admin.html` sul sito (o in locale con `python -m http.server 5500`) e accedi.
@@ -137,7 +137,7 @@ Se lo stesso evento arriva due volte (Stripe a volte lo rinvia), il secondo vien
    con lo stesso intervallo degli abbonamenti attuali (mensile).
 2. Copia i due ID `price_…` e inseriscili come segreti, insieme all'indirizzo del sito:
    ```bash
-   supabase secrets set STRIPE_PRICE_COMPLETO_RIDOTTO=price_... STRIPE_PRICE_BASE_RIDOTTO=price_... ALLOWED_ORIGINS=https://noifla01.github.io
+   supabase secrets set STRIPE_PRICE_COMPLETO_RIDOTTO=price_... STRIPE_PRICE_BASE_RIDOTTO=price_... ALLOWED_ORIGINS=https://noifla-digital-studio.pages.dev
    ```
 3. Pubblica la funzione. Qui il controllo del login resta attivo: solo l'admin può chiamarla.
    ```bash
@@ -166,7 +166,7 @@ Per attivarle:
 2. Verifica il dominio da cui inviare e crea una chiave API.
 3. Imposta i segreti e ripubblica il webhook:
    ```bash
-   supabase secrets set RESEND_API_KEY=re_... MAIL_FROM="Gestionale Noifla <avvisi@tuodominio.it>" ADMIN_EMAIL=tua@email.it ADMIN_URL=https://noifla01.github.io/noifla-digital-studio/admin.html
+   supabase secrets set RESEND_API_KEY=re_... MAIL_FROM="Gestionale Noifla <avvisi@tuodominio.it>" ADMIN_EMAIL=tua@email.it ADMIN_URL=https://noifla-digital-studio.pages.dev/admin
    ```
    ```bash
    supabase functions deploy stripe-webhook --no-verify-jwt
@@ -329,7 +329,7 @@ Ogni mattina, se c'è qualcosa da fare, ti arriva un'email con bonifici in ritar
 e clienti vicini ai 36 mesi. Se non c'è niente, non arriva nulla.
 1. Inventa un segreto lungo (almeno 24 caratteri casuali) e impostalo su Supabase, insieme ai segreti delle email:
    ```bash
-   supabase secrets set DIGEST_SECRET=... RESEND_API_KEY=re_... MAIL_FROM="Gestionale Noifla <avvisi@tuodominio.it>" ADMIN_EMAIL=tua@email.it ADMIN_URL=https://noifla01.github.io/noifla-digital-studio/admin.html
+   supabase secrets set DIGEST_SECRET=... RESEND_API_KEY=re_... MAIL_FROM="Gestionale Noifla <avvisi@tuodominio.it>" ADMIN_EMAIL=tua@email.it ADMIN_URL=https://noifla-digital-studio.pages.dev/admin
    ```
 2. Pubblica la funzione:
    ```bash

@@ -8,7 +8,7 @@
 // Pubblicazione:  supabase functions deploy annual-package
 //   (il controllo del login Supabase resta ATTIVO: senza sessione la richiesta è rifiutata)
 // Segreti:        STRIPE_SECRET_KEY (già impostato per il webhook)
-//                 ALLOWED_ORIGINS=https://noifla01.github.io (facoltativo, separati da virgola)
+//                 ALLOWED_ORIGINS=https://noifla-digital-studio.pages.dev (facoltativo, separati da virgola)
 
 import Stripe from 'npm:stripe@17.7.0';
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';

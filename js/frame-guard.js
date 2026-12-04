@@ -1,6 +1,7 @@
 /* Noifla Digital Studio — anti-clickjacking per gestionale e area clienti.
-   GitHub Pages non permette l'header "frame-ancestors": se la pagina viene caricata
-   dentro un altro sito la nascondiamo e proviamo a riaprirla a pagina intera.
+   Online lo blocca già l'header "frame-ancestors" di Cloudflare (vedi _headers); questo resta
+   come seconda protezione: se la pagina viene caricata dentro un altro sito la nascondiamo
+   e proviamo a riaprirla a pagina intera.
    Va caricato nel <head>, prima di tutto il resto. */
 (function () {
   if (window.self === window.top) return;

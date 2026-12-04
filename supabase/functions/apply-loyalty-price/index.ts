@@ -6,7 +6,7 @@
 // Segreti:        STRIPE_SECRET_KEY (già impostato per il webhook)
 //                 STRIPE_PRICE_COMPLETO_RIDOTTO=price_...   (29€ al mese)
 //                 STRIPE_PRICE_BASE_RIDOTTO=price_...       (24€ al mese)
-//                 ALLOWED_ORIGINS=https://noifla01.github.io (facoltativo, separati da virgola)
+//                 ALLOWED_ORIGINS=https://noifla-digital-studio.pages.dev (facoltativo, separati da virgola)
 //
 // Tutte le letture e scritture sul database avvengono con il login dell'admin che chiama:
 // valgono le stesse regole RLS del gestionale (un non-admin non vede e non cambia nulla).

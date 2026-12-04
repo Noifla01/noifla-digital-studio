@@ -6,7 +6,7 @@
 //   (--no-verify-jwt perché il cliente non ha un login: la richiesta è accettata solo
 //    con un codice cliente valido, controllato qui sotto)
 // Segreti:        RESEND_API_KEY, MAIL_FROM, ADMIN_EMAIL, ADMIN_URL (gli stessi degli avvisi 36 mesi)
-//                 ALLOWED_ORIGINS=https://noifla01.github.io (facoltativo, separati da virgola)
+//                 ALLOWED_ORIGINS=https://noifla-digital-studio.pages.dev (facoltativo, separati da virgola)
 // SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY sono già disponibili nelle Edge Functions.
 //
 // La funzione non riceve né il testo della richiesta né l'email: legge dal database

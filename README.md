@@ -1,7 +1,7 @@
 # Noifla Digital Studio — sito
 
 Solo HTML, CSS, JavaScript vanilla e Bootstrap 5 (da CDN). Nessun framework, nessun npm, nessuna build:
-i file funzionano così come sono, in locale e su GitHub Pages.
+i file funzionano così come sono, in locale e su Cloudflare Pages.
 
 ```
 index.html            la home (tutti i contenuti sono qui, leggibili dai motori di ricerca)
@@ -17,7 +17,7 @@ robots.txt, sitemap.xml
 ```
 
 ## Anteprima locale
-Si può aprire `index.html` con un doppio clic. Per provarlo come su GitHub Pages:
+Si può aprire `index.html` con un doppio clic. Per provarlo come online:
 
 ```bash
 python -m http.server 5500
@@ -25,10 +25,28 @@ python -m http.server 5500
 
 e aprire http://localhost:5500
 
-## Pubblicazione
-GitHub Pages: **Settings → Pages → Deploy from a branch → `main` / `(root)`**.
-Tutti i percorsi sono relativi, quindi funziona sia su `utente.github.io/repo/` sia con un dominio
-personalizzato (in quel caso aggiungere un file `CNAME`).
+## Pubblicazione (Cloudflare Pages)
+Il codice resta su GitHub; il sito online lo pubblica **Cloudflare Pages** (gratuito, uso commerciale permesso).
+GitHub Pages non va usato: le sue regole non lo permettono per siti commerciali.
+
+Impostazioni del progetto su Cloudflare (**Workers & Pages → Create → Pages → Connect to Git**):
+
+| Campo | Valore |
+|---|---|
+| Production branch | `main` |
+| Framework preset | `None` |
+| Build command | `mkdir -p public && cp -r *.html css js images robots.txt sitemap.xml _headers public/` |
+| Build output directory | `public` |
+
+Il comando copia solo i file del sito: `supabase/`, `README.md` e `.github/` non vengono pubblicati
+(su GitHub Pages lo faceva `_config.yml`). Se aggiungi una cartella o un file nuovo da mettere online,
+aggiungilo anche al comando.
+
+`_headers` aggiunge le intestazioni di sicurezza (gestionale e area clienti non si aprono dentro altri siti
+e non finiscono su Google). Cloudflare toglie `.html` dagli indirizzi: `admin.html` diventa `/admin`.
+
+Ogni push su `main` ripubblica il sito da solo. Ogni altro branch riceve un'anteprima su un indirizzo
+`*.pages.dev` separato, utile per provare prima di pubblicare.
 
 ## Da completare
 - numero WhatsApp reale: `js/main.js` (`WA_NUMBER`) e link nel footer di `index.html`
