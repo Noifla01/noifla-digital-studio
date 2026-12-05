@@ -812,6 +812,29 @@
   }
   // marca da bollo da 2€ sulle fatture senza IVA sopra 77,47€, a carico del cliente
   function bollo(eur) { return eur > 77.47 ? 2 : 0; }
+  // messaggio per il cliente con il pacchetto annuale in scadenza (ends = ultimo giorno coperto, AAAA-MM-GG)
+  function packageEndText(c, st, ends) {
+    var who = c.contact_name ? ' ' + c.contact_name.split(' ')[0] : '';
+    var reduced = c.loyalty_state === 'da_applicare';            // 36 canoni raggiunti ma tariffa non ancora applicata
+    var rate = Number(reduced ? c.loyalty_rate : c.monthly_rate || 0);
+    var base = rate * st.package_paid_months, stamp = bollo(base);
+    var next = new Date(ends + 'T12:00:00Z'); next.setUTCDate(next.getUTCDate() + 1);
+    var nextIso = next.toISOString().slice(0, 10);
+    return [
+      'Ciao' + who + ', ti scrivo perché il tuo pacchetto annuale del sito finisce il ' + fmtDate(ends) + '.',
+      reduced ? 'Buone notizie: hai superato i 36 canoni, quindi da ora il canone scende a ' + euro(rate) + ' al mese. 🎉' : null,
+      'Per continuare senza interruzioni hai due possibilità:',
+      '',
+      '*1. Rinnovare il pacchetto annuale*: ' + euro(base) + (stamp ? ' (+ ' + euro(stamp) + ' di bollo)' : '') +
+        ' con un solo bonifico, e ricevi di nuovo ' + (st.package_paid_months + st.package_gift_months) + ' mesi di servizio (' +
+        st.package_paid_months + ' pagati + ' + st.package_gift_months + ' in regalo).',
+      '',
+      '*2. Passare al pagamento mensile*: imposti un bonifico periodico di ' + euro(rate) + ' al mese, con prima esecuzione il ' +
+        fmtDate(nextIso) + ' e causale *' + c.payment_ref + ' – canone sito*.',
+      '',
+      'Dimmi quale preferisci e ti mando tutti i dati. Grazie per la fiducia! 😊'
+    ].filter(function (l) { return l !== null; }).join('\n');
+  }
   async function getSettings() {
     if (state.settings) return state.settings;
     var r = await sb.from('settings').select('package_enabled, package_paid_months, package_gift_months').eq('id', 1).maybeSingle();
@@ -842,6 +865,14 @@
         body.appendChild(el('p', { class: 'adm-muted', text: (ends ? 'Fine: ' + fmtDate(ends) + ' · ' : '') +
           left + (left === 1 ? ' canone rimasto.' : ' canoni rimasti.') + ' Il pacchetto non è rimborsabile: se il cliente disdice, ' +
           'il servizio resta attivo fino alla fine. Un mese prima ti arriva l\'email: scrivigli di riattivare il bonifico periodico o di rinnovare il pacchetto.' }));
+        // nell'ultimo mese: messaggio WhatsApp già scritto con rinnovo o passaggio al mensile
+        var daysLeft = ends ? Math.round((new Date(String(ends).slice(0, 10) + 'T12:00:00Z') - new Date(todayIso() + 'T12:00:00Z')) / 86400000) : null;
+        if (daysLeft != null && daysLeft <= 35) {
+          var wa = waLink(c.phone, packageEndText(c, st, String(ends).slice(0, 10)));
+          body.appendChild(wa
+            ? el('a', { class: 'pill pill--solid', href: wa, target: '_blank', rel: 'noopener noreferrer', text: 'Scrivigli su WhatsApp' })
+            : el('p', { class: 'adm-hint', text: 'Il pacchetto finisce tra poco: aggiungi il telefono nella scheda per scrivergli su WhatsApp.' }));
+        }
       } else {
         body.appendChild(el('p', { class: 'adm-hint', text: 'Pacchetto aperto con Stripe e mai pagato: annullalo e, se il cliente paga con bonifico, registralo da capo.' }));
       }
