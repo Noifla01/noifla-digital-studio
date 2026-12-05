@@ -177,9 +177,6 @@
         var open = !li.classList.contains('is-open');
         items.forEach(function (o) { set(o, false); });
         set(li, open);
-        // l'anteprima si genera appena la riga si apre
-        var img = $('img[data-mock]', li);
-        if (open && img && !img.getAttribute('src')) { mockIO.unobserve(img); hydrate(img); }
       });
     });
   })();
