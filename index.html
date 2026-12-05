@@ -33,7 +33,7 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
   <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500&display=swap" onload="this.onload=null;this.rel='stylesheet'">
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500&display=swap"></noscript>
-  <link rel="stylesheet" href="css/style.css?v=12">
+  <link rel="stylesheet" href="css/style.css?v=13">
 
   <script type="application/ld+json">
   {
@@ -141,10 +141,10 @@
   </div>
 </section>
 
-<!-- ============ 3. LAVORI: il sito vero in grande, poi gli esempi ============ -->
+<!-- ============ 3. LAVORI: il sito vero in grande ============ -->
 <section class="sec work" id="portfolio" aria-labelledby="work-title">
   <div class="wrap">
-    <h2 class="sec__title" id="work-title">Un lavoro vero e tre esempi.</h2>
+    <h2 class="sec__title" id="work-title">Un lavoro vero.</h2>
     <article class="case" aria-labelledby="case-title">
       <a class="case__shot" href="https://www.lumcostruzioni.it" target="_blank" rel="noopener" aria-label="Apri il sito di Lum Costruzioni">
         <span class="pcard__mock">
@@ -159,73 +159,66 @@
         <a class="pill pill--lg" href="https://www.lumcostruzioni.it" target="_blank" rel="noopener">Visita lumcostruzioni.it <span aria-hidden="true">↗</span></a>
       </div>
     </article>
-    <div class="work__head">
-      <h3 class="work__subtitle">Esempi per altri settori</h3>
-      <p class="sec__sub">Non sono clienti: sono bozze che ho preparato per farti vedere come potrebbe essere il tuo. Tocca una scheda per i dettagli.</p>
-    </div>
   </div>
-  <ul class="work__track" aria-label="Esempi di siti">
-    <li class="pcard">
-      <button class="pcard__face" type="button" aria-expanded="false" aria-controls="pc-1">
-        <img alt="Concept di sito per una trattoria" data-mock="trattoria" data-kind="desktop" data-size="640" width="440" height="330" loading="lazy" decoding="async">
-        <span class="pcard__cap"><span class="pcard__name">Trattoria</span><span class="pcard__meta">Esempio · ristorazione</span></span>
-      </button>
-      <div class="pcard__detail" id="pc-1"><ul><li>Menu del giorno cambiato con un messaggio</li><li>Prenotazioni su WhatsApp</li><li>Orari e mappa sempre giusti</li></ul><button class="pill pill--solid" type="button" data-contact="Trattoria">Voglio un sito così <span class="arrow" aria-hidden="true">→</span></button></div>
-    </li>
-    <li class="pcard">
-      <button class="pcard__face" type="button" aria-expanded="false" aria-controls="pc-2">
-        <img alt="Concept di sito per un parrucchiere" data-mock="parrucchiere" data-kind="desktop" data-size="640" width="440" height="330" loading="lazy" decoding="async">
-        <span class="pcard__cap"><span class="pcard__name">Parrucchiere</span><span class="pcard__meta">Esempio · benessere</span></span>
-      </button>
-      <div class="pcard__detail" id="pc-2"><ul><li>Servizi e prezzi in chiaro</li><li>Appuntamento con un tocco</li><li>Pensato prima per il telefono</li></ul><button class="pill pill--solid" type="button" data-contact="Parrucchiere">Voglio un sito così <span class="arrow" aria-hidden="true">→</span></button></div>
-    </li>
-    <li class="pcard">
-      <button class="pcard__face" type="button" aria-expanded="false" aria-controls="pc-3">
-        <img alt="Concept di sito per un fioraio" data-mock="fioraio" data-kind="desktop" data-size="640" width="440" height="330" loading="lazy" decoding="async">
-        <span class="pcard__cap"><span class="pcard__name">Fioraio</span><span class="pcard__meta">Esempio · negozio</span></span>
-      </button>
-      <div class="pcard__detail" id="pc-3"><ul><li>Composizioni e prezzi in vetrina</li><li>Ordini con un messaggio</li><li>Consegne in città in primo piano</li></ul><button class="pill pill--solid" type="button" data-contact="Fioraio">Voglio un sito così <span class="arrow" aria-hidden="true">→</span></button></div>
-    </li>
-  </ul>
 </section>
 
-<!-- ============ 4. PER CHI LAVORIAMO (tab su desktop, slider su mobile) ============ -->
+<!-- ============ 4. CON CHI LAVORO: elenco numerato, l'anteprima si apre toccando la riga ============ -->
 <section class="sec who" id="per-chi" aria-labelledby="who-title">
   <div class="wrap">
     <header class="sec__head">
-      <h2 class="sec__title" id="who-title">Con chi lavoro di solito.</h2>
+      <h2 class="sec__title" id="who-title">Con chi lavoro.</h2>
+      <p class="sec__sub">Le attività che seguo più spesso. Tocca una riga per vedere una bozza d’esempio: non sono clienti, ma il tuo sito potrebbe somigliare a questo.</p>
     </header>
-    <div class="who__grid">
-      <div class="who__tabs" role="tablist" aria-label="Tipi di attività" aria-orientation="vertical">
-        <button class="who__tab is-active" type="button" role="tab" id="wt-1" aria-selected="true" aria-controls="wp-1">Ristoranti, pizzerie e bar</button>
-        <button class="who__tab" type="button" role="tab" id="wt-2" aria-selected="false" aria-controls="wp-2" tabindex="-1">Parrucchieri ed estetisti</button>
-        <button class="who__tab" type="button" role="tab" id="wt-3" aria-selected="false" aria-controls="wp-3" tabindex="-1">Negozi e botteghe</button>
-        <button class="who__tab" type="button" role="tab" id="wt-4" aria-selected="false" aria-controls="wp-4" tabindex="-1">B&amp;B e case vacanza</button>
-      </div>
-      <div class="who__panels">
-        <article class="who__panel is-active" id="wp-1" role="tabpanel" aria-labelledby="wt-1">
-          <h3 class="who__name">Ristoranti, pizzerie e bar</h3>
-          <div class="who__text"><p class="who__line">Menu e orari sempre quelli giusti. Chi vuole prenotare ti scrive su WhatsApp invece di chiamare mentre cucini.</p><p class="who__eg">Cambia il menu? Mi mandi una foto e lo metto online.</p></div>
-          <figure class="who__shot"><img alt="Concept di sito per una pizzeria" data-mock="pizzeria" data-kind="poster" width="300" height="375" loading="lazy" decoding="async"></figure>
-        </article>
-        <article class="who__panel" id="wp-2" role="tabpanel" aria-labelledby="wt-2">
-          <h3 class="who__name">Parrucchieri ed estetisti</h3>
-          <div class="who__text"><p class="who__line">Servizi e prezzi scritti chiari, così chi ti scrive sa già cosa vuole. L’appuntamento lo chiede con un messaggio, non con una telefonata mentre hai le mani occupate.</p><p class="who__eg">Nuovi prezzi? Me li scrivi e aggiorno il listino.</p></div>
-          <figure class="who__shot"><img alt="Concept di sito per un barbiere" data-mock="barbiere" data-kind="poster" width="300" height="375" loading="lazy" decoding="async"></figure>
-        </article>
-        <article class="who__panel" id="wp-3" role="tabpanel" aria-labelledby="wt-3">
-          <h3 class="who__name">Negozi e botteghe</h3>
-          <div class="who__text"><p class="who__line">Una vetrina che resta accesa anche a serranda abbassata: cosa vendi, quando sei aperto e come arrivare.</p><p class="who__eg">Arrivano i prodotti nuovi? Mi mandi due foto.</p></div>
-          <figure class="who__shot"><img alt="Concept di sito per una libreria" data-mock="libreria" data-kind="poster" width="300" height="375" loading="lazy" decoding="async"></figure>
-        </article>
-        <article class="who__panel" id="wp-4" role="tabpanel" aria-labelledby="wt-4">
-          <h3 class="who__name">B&amp;B e case vacanza</h3>
-          <div class="who__text"><p class="who__line">Camere, foto e contatto diretto in un sito leggero, per non dipendere solo dai portali.</p><p class="who__eg">Cambiano le tariffe d’estate? Le aggiorno io.</p></div>
-          <figure class="who__shot"><img alt="Concept di sito per un B&amp;B" data-mock="bnb" data-kind="poster" width="300" height="375" loading="lazy" decoding="async"></figure>
-        </article>
-      </div>
-      <div class="who__dots" aria-hidden="true"><i class="is-active"></i><i></i><i></i><i></i></div>
-    </div>
+    <ol class="sectors">
+      <li class="sector is-open">
+        <h3 class="sector__h"><button class="sector__btn" type="button" aria-expanded="true" aria-controls="sx-1" id="sb-1"><span class="sector__n" aria-hidden="true">01</span><span class="sector__name">Ristoranti, pizzerie e bar</span><span class="sector__icon" aria-hidden="true"></span></button></h3>
+        <div class="sector__body" id="sx-1" role="region" aria-labelledby="sb-1"><div class="sector__inner">
+          <div class="sector__text">
+            <p class="sector__line">Menu e orari sempre quelli giusti. Chi vuole prenotare ti scrive su WhatsApp invece di chiamare mentre cucini.</p>
+            <p class="sector__msg"><span class="sector__from">Tu, su WhatsApp</span>Da lunedì cambia il menu, ti mando la foto.</p>
+            <p class="sector__reply">E io lo metto online.</p>
+            <button class="pill pill--solid" type="button" data-contact="Trattoria">Voglio un sito così <span class="arrow" aria-hidden="true">→</span></button>
+          </div>
+          <figure class="sector__shot"><img alt="Bozza d’esempio di sito per una trattoria" data-mock="trattoria" data-kind="desktop" data-size="640" width="440" height="330" loading="lazy" decoding="async"><figcaption>Bozza d’esempio · trattoria</figcaption></figure>
+        </div></div>
+      </li>
+      <li class="sector">
+        <h3 class="sector__h"><button class="sector__btn" type="button" aria-expanded="false" aria-controls="sx-2" id="sb-2"><span class="sector__n" aria-hidden="true">02</span><span class="sector__name">Parrucchieri ed estetisti</span><span class="sector__icon" aria-hidden="true"></span></button></h3>
+        <div class="sector__body" id="sx-2" role="region" aria-labelledby="sb-2"><div class="sector__inner">
+          <div class="sector__text">
+            <p class="sector__line">Servizi e prezzi scritti chiari, così chi ti scrive sa già cosa vuole. L’appuntamento lo chiede con un messaggio, non con una telefonata mentre hai le mani occupate.</p>
+            <p class="sector__msg"><span class="sector__from">Tu, su WhatsApp</span>Ho alzato il prezzo della piega, ora è 22 €.</p>
+            <p class="sector__reply">E io aggiorno il listino.</p>
+            <button class="pill pill--solid" type="button" data-contact="Parrucchiere">Voglio un sito così <span class="arrow" aria-hidden="true">→</span></button>
+          </div>
+          <figure class="sector__shot"><img alt="Bozza d’esempio di sito per un parrucchiere" data-mock="parrucchiere" data-kind="desktop" data-size="640" width="440" height="330" loading="lazy" decoding="async"><figcaption>Bozza d’esempio · parrucchiere</figcaption></figure>
+        </div></div>
+      </li>
+      <li class="sector">
+        <h3 class="sector__h"><button class="sector__btn" type="button" aria-expanded="false" aria-controls="sx-3" id="sb-3"><span class="sector__n" aria-hidden="true">03</span><span class="sector__name">Negozi e botteghe</span><span class="sector__icon" aria-hidden="true"></span></button></h3>
+        <div class="sector__body" id="sx-3" role="region" aria-labelledby="sb-3"><div class="sector__inner">
+          <div class="sector__text">
+            <p class="sector__line">Una vetrina che resta accesa anche a serranda abbassata: cosa vendi, quando sei aperto e come arrivare.</p>
+            <p class="sector__msg"><span class="sector__from">Tu, su WhatsApp</span>Sono arrivate le composizioni di Natale, ti mando due foto.</p>
+            <p class="sector__reply">E io le metto in vetrina.</p>
+            <button class="pill pill--solid" type="button" data-contact="Fioraio">Voglio un sito così <span class="arrow" aria-hidden="true">→</span></button>
+          </div>
+          <figure class="sector__shot"><img alt="Bozza d’esempio di sito per un fioraio" data-mock="fioraio" data-kind="desktop" data-size="640" width="440" height="330" loading="lazy" decoding="async"><figcaption>Bozza d’esempio · fioraio</figcaption></figure>
+        </div></div>
+      </li>
+      <li class="sector">
+        <h3 class="sector__h"><button class="sector__btn" type="button" aria-expanded="false" aria-controls="sx-4" id="sb-4"><span class="sector__n" aria-hidden="true">04</span><span class="sector__name">B&amp;B e case vacanza</span><span class="sector__icon" aria-hidden="true"></span></button></h3>
+        <div class="sector__body" id="sx-4" role="region" aria-labelledby="sb-4"><div class="sector__inner">
+          <div class="sector__text">
+            <p class="sector__line">Camere, foto e contatto diretto in un sito leggero, per non dipendere solo dai portali.</p>
+            <p class="sector__msg"><span class="sector__from">Tu, su WhatsApp</span>Da giugno la doppia costa 95 € a notte.</p>
+            <p class="sector__reply">E io cambio le tariffe.</p>
+            <button class="pill pill--solid" type="button" data-contact="B&amp;B">Voglio un sito così <span class="arrow" aria-hidden="true">→</span></button>
+          </div>
+          <figure class="sector__shot"><img alt="Bozza d’esempio di sito per un B&amp;B" data-mock="bnb" data-kind="desktop" data-size="640" width="440" height="330" loading="lazy" decoding="async"><figcaption>Bozza d’esempio · B&amp;B</figcaption></figure>
+        </div></div>
+      </li>
+    </ol>
     <p class="who__cta">Non sei in elenco? <button class="ul" type="button" data-contact>Scrivimi, la bozza la preparo anche per te</button></p>
   </div>
 </section>
@@ -459,6 +452,6 @@
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz" crossorigin="anonymous" defer></script>
 <script src="js/data.js" defer></script>
 <script src="js/mockups.js" defer></script>
-<script src="js/main.js?v=10" defer></script>
+<script src="js/main.js?v=11" defer></script>
 </body>
 </html>

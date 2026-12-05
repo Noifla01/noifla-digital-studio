@@ -164,101 +164,24 @@
     els.forEach(function (e, i) { e.style.setProperty('--d', (i % 5) * 0.06 + 's'); io.observe(e); });
   })();
 
-  /* ---------- portfolio: slider orizzontale, trascinabile, con dettagli al clic ---------- */
-  (function work() {
-    var track = $('.work__track');
-    if (!track) return;
-    var cards = $$('.pcard', track), arrows = $$('.work__arrow');
-    var smooth = reduced ? 'auto' : 'smooth';
-    function stepW() { return cards[0].offsetWidth + (parseFloat(getComputedStyle(track).columnGap) || 16); }
-    function updateArrows() {
-      if (arrows.length < 2) return;
-      arrows[0].disabled = track.scrollLeft <= 2;
-      arrows[1].disabled = track.scrollLeft >= track.scrollWidth - track.clientWidth - 2;
+  /* ---------- con chi lavoro: elenco a fisarmonica, una riga aperta alla volta ---------- */
+  (function sectors() {
+    var items = $$('.sector');
+    if (!items.length) return;
+    function set(li, open) {
+      li.classList.toggle('is-open', open);
+      $('.sector__btn', li).setAttribute('aria-expanded', String(open));
     }
-    arrows.forEach(function (a) {
-      a.addEventListener('click', function () { track.scrollBy({ left: stepW() * +a.getAttribute('data-dir'), behavior: smooth }); });
-    });
-    track.addEventListener('scroll', updateArrows, { passive: true });
-    addEventListener('resize', updateArrows);
-    updateArrows();
-
-    // trascinamento col mouse (al tocco basta lo scroll nativo)
-    var down = false, moved = false, x0 = 0, s0 = 0;
-    track.addEventListener('pointerdown', function (e) {
-      if (e.pointerType !== 'mouse' || e.button !== 0) return;
-      down = true; moved = false; x0 = e.clientX; s0 = track.scrollLeft;
-    });
-    addEventListener('pointermove', function (e) {
-      if (!down) return;
-      var dx = e.clientX - x0;
-      if (!moved && Math.abs(dx) > 6) { moved = true; track.classList.add('is-dragging'); }
-      if (moved) track.scrollLeft = s0 - dx;
-    });
-    addEventListener('pointerup', function () {
-      if (!down) return;
-      down = false;
-      if (!moved) return;
-      var w = stepW(), target = Math.round(track.scrollLeft / w) * w;
-      track.classList.remove('is-dragging');
-      track.scrollTo({ left: target, behavior: smooth });
-    });
-    // un trascinamento non apre la scheda
-    track.addEventListener('click', function (e) {
-      if (moved) { e.preventDefault(); e.stopPropagation(); moved = false; }
-    }, true);
-
-    function closeAll() {
-      cards.forEach(function (c) { c.classList.remove('is-open'); $('.pcard__face', c).setAttribute('aria-expanded', 'false'); });
-    }
-    cards.forEach(function (c) {
-      var face = $('.pcard__face', c), detail = $('.pcard__detail', c);
-      face.addEventListener('click', function () {
-        var open = !c.classList.contains('is-open');
-        closeAll();
-        c.classList.toggle('is-open', open);
-        face.setAttribute('aria-expanded', String(open));
-      });
-      detail.addEventListener('click', function (e) { if (!e.target.closest('.pill')) { closeAll(); face.focus(); } });
-    });
-    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeAll(); });
-  })();
-
-  /* ---------- per chi lavoriamo: tab (desktop) e slider con pallini (mobile) ---------- */
-  (function who() {
-    var tabs = $$('.who__tab'), panels = $$('.who__panel'), dots = $$('.who__dots i');
-    if (!tabs.length) return;
-    function select(i, focus) {
-      tabs.forEach(function (t, j) {
-        var on = i === j;
-        t.classList.toggle('is-active', on);
-        t.setAttribute('aria-selected', String(on));
-        t.tabIndex = on ? 0 : -1;
-      });
-      panels.forEach(function (p, j) { p.classList.toggle('is-active', i === j); });
-      if (focus) tabs[i].focus();
-    }
-    tabs.forEach(function (t, i) {
-      t.addEventListener('click', function () { select(i); });
-      if (finePointer) t.addEventListener('pointerenter', function () { select(i); });
-      t.addEventListener('keydown', function (e) {
-        var n = tabs.length, j = null;
-        if (e.key === 'ArrowDown' || e.key === 'ArrowRight') j = (i + 1) % n;
-        else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') j = (i - 1 + n) % n;
-        else if (e.key === 'Home') j = 0;
-        else if (e.key === 'End') j = n - 1;
-        if (j !== null) { e.preventDefault(); select(j, true); }
+    items.forEach(function (li) {
+      $('.sector__btn', li).addEventListener('click', function () {
+        var open = !li.classList.contains('is-open');
+        items.forEach(function (o) { set(o, false); });
+        set(li, open);
+        // l'anteprima si genera appena la riga si apre
+        var img = $('img[data-mock]', li);
+        if (open && img && !img.getAttribute('src')) { mockIO.unobserve(img); hydrate(img); }
       });
     });
-    // su mobile i pallini seguono la scheda visibile
-    var io = new IntersectionObserver(function (entries) {
-      entries.forEach(function (e) {
-        if (!e.isIntersecting) return;
-        var i = panels.indexOf(e.target);
-        dots.forEach(function (d, j) { d.classList.toggle('is-active', i === j); });
-      });
-    }, { root: $('.who__panels'), threshold: 0.6 });
-    panels.forEach(function (p) { io.observe(p); });
   })();
 
   /* ---------- prezzi: su mobile le due card scorrono di lato, i pallini seguono ---------- */
