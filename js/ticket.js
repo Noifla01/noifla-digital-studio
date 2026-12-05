@@ -14,10 +14,13 @@
   var df = new Intl.DateTimeFormat('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Rome' });
   var data = null;
   var dfDay = new Intl.DateTimeFormat('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Europe/Rome' });
-  // le modifiche ripartono a ogni pagamento; senza pagamenti registrati valgono per il mese solare
+  // le modifiche ripartono a ogni canone; senza pagamenti registrati valgono per il mese solare
   function periodText(d) {
+    if (d.changes_period === 'canone' && d.changes_since) return 'dal ' + dfDay.format(new Date(d.changes_since));
     return d.changes_period === 'pagamento' && d.changes_since ? 'dal pagamento del ' + dfDay.format(new Date(d.changes_since)) : 'questo mese';
   }
+  // date senza ora (AAAA-MM-GG): lette come giorno
+  function dayText(v) { return dfDay.format(new Date(v + 'T12:00:00Z')); }
 
   function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
   function badge(text, tone) { return el('span', 'adm-badge adm-badge--' + tone, text); }
@@ -52,6 +55,10 @@
     } else {
       b.appendChild(badge('Modifiche a parte: 20€/ora', 'muted'));
     }
+    // canone con bonifico: fino a quando è pagato e causale da usare
+    var bl = d.billing || {};
+    if (bl.paid_until) b.appendChild(badge('Pagato fino al ' + dayText(bl.paid_until), 'muted'));
+    if (bl.payment_ref) b.appendChild(badge('Causale del bonifico: ' + bl.payment_ref, 'muted'));
     $('#tkForm').hidden = !d.can_open;
     $('#tkClosed').hidden = d.can_open;
     updateQuotaNote();
@@ -90,7 +97,6 @@
     s.appendChild(badge(r.friends + (r.friends === 1 ? ' amico presentato' : ' amici presentati'), r.friends ? 'ok' : 'muted'));
     if (r.months_applied) s.appendChild(badge(r.months_applied + (r.months_applied === 1 ? ' mese gratis ricevuto' : ' mesi gratis ricevuti'), 'ok'));
     if (r.pending) s.appendChild(badge(r.pending + (r.pending === 1 ? ' premio in arrivo' : ' premi in arrivo'), 'info'));
-    if (r.friends < r.gift_at) s.appendChild(badge('Targhetta in regalo tra ' + (r.gift_at - r.friends) + (r.gift_at - r.friends === 1 ? ' amico' : ' amici'), 'muted'));
     var msg = 'Ciao! Per il sito della mia attività mi trovo bene con Noifla Digital Studio. Se lo fai anche tu, con il mio codice ' +
       r.code + ' abbiamo un mese gratis a testa: ' + link;
     $('#tkRefShare').href = 'https://wa.me/?text=' + encodeURIComponent(msg);
@@ -109,23 +115,17 @@
     box.hidden = !(p && (p.offer || p.status === 'in_attesa' || p.status === 'pagato' || p.status === 'attivo'));
     if (box.hidden) return;
     if (p.status === 'attivo') {
-      text.textContent = 'I tuoi canoni sono già pagati: le fatture mensili sono da 0€ fino alla fine del pacchetto. Poi si torna al pagamento mensile, oppure puoi rinnovare il pacchetto.';
+      text.textContent = 'I tuoi canoni sono già pagati: fino alla fine del pacchetto non devi fare bonifici. Un mese prima ti avvisiamo, così riattivi il bonifico periodico oppure rinnovi il pacchetto.';
       stats.appendChild(badge('Mese ' + p.months_used + ' di ' + p.months_total, 'ok'));
       stats.appendChild(badge((p.months_total - p.months_used) + ' mesi rimasti', 'muted'));
       if (p.ends_at) stats.appendChild(badge('Fino al ' + new Date(p.ends_at).toLocaleDateString('it-IT', { timeZone: 'Europe/Rome' }), 'muted'));
     } else if (p.status === 'pagato') {
-      text.textContent = 'Pagamento ricevuto, grazie! Stiamo attivando il pacchetto: i prossimi canoni saranno da 0€.';
+      text.textContent = 'Pagamento ricevuto, grazie! Stiamo attivando il pacchetto.';
     } else if (p.status === 'in_attesa') {
-      text.textContent = 'Ti abbiamo inviato la fattura del pacchetto: ' + p.paid_months + ' canoni pagati in anticipo, ' + total + ' mesi di servizio.';
-      // solo link di pagamento Stripe
-      if (p.invoice_url && /^https:\/\/invoice\.stripe\.com\//.test(p.invoice_url)) {
-        var pay = el('a', 'pill pill--solid', 'Paga la fattura');
-        pay.href = p.invoice_url; pay.target = '_blank'; pay.rel = 'noopener noreferrer';
-        act.appendChild(pay);
-      }
+      text.textContent = 'Pacchetto in attesa del bonifico: ' + p.paid_months + ' canoni pagati in anticipo, ' + total + ' mesi di servizio.';
     } else {
-      text.textContent = 'Paghi in anticipo ' + p.paid_months + ' canoni e il servizio ti copre per ' + total + ' mesi: ' + p.gift_months +
-        ' mesi in regalo. Le modifiche incluse restano le stesse ogni 30 giorni. Il pacchetto non è rimborsabile.';
+      text.textContent = 'Paghi ' + p.paid_months + ' canoni con un solo bonifico e il servizio ti copre per ' + total + ' mesi: ' + p.gift_months +
+        ' mesi in regalo. Le modifiche incluse restano le stesse per ogni canone. Il pacchetto non è rimborsabile.';
       var wa = el('a', 'pill pill--solid', 'Lo voglio: scrivici su WhatsApp');
       wa.href = 'https://wa.me/393522230127?text=' + encodeURIComponent('Ciao Noifla! Sono ' + (data && data.business_name ? data.business_name : 'un vostro cliente') +
         '. Vorrei passare al pacchetto annuale ' + p.paid_months + '+' + p.gift_months + '.');

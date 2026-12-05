@@ -1,0 +1,68 @@
+// Email del mattino all'admin: bonifici in ritardo, pacchetti annuali in scadenza, 36 mesi.
+// Logica separata da index.ts per poterla provare senza Deno.
+
+const euro = (v) => Number(v).toLocaleString('it-IT', { style: 'currency', currency: 'EUR' });
+const day = (v) => new Intl.DateTimeFormat('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' })
+  .format(new Date(`${v}T12:00:00Z`));
+
+const STAGE = {
+  promemoria: 'manda un promemoria gentile',
+  secondo_avviso: 'secondo avviso: scrivigli la data di sospensione',
+  da_sospendere: 'sospendi il sito',
+  da_chiudere: 'chiudi il contratto e segnalo come scaduto',
+};
+
+// d = risultato di bank_digest(); loyalty = righe di loyalty_pending_notifications()
+export function digestEmail(d, loyalty, adminUrl) {
+  const overdue = d?.overdue ?? [];
+  const ending = d?.packages_ending ?? [];
+  if (!overdue.length && !ending.length && !loyalty.length) return null;
+
+  const lines = ['Le cose da fare oggi, dal gestionale.', ''];
+  if (overdue.length) {
+    lines.push(`BONIFICI IN RITARDO (${overdue.length}) · prima di scrivere controlla il conto, potrebbe essere già arrivato`);
+    for (const r of overdue) {
+      lines.push(`• ${r.business_name}: ${euro(r.monthly_rate)}, coperto fino al ${day(r.paid_until)}, ` +
+        `${r.days_overdue} ${r.days_overdue === 1 ? 'giorno' : 'giorni'} di ritardo. Causale ${r.payment_ref}. ` +
+        `Da fare: ${STAGE[r.stage] ?? r.stage}.${r.phone ? ` Tel. ${r.phone}` : ''}`);
+    }
+    lines.push('');
+  }
+  if (ending.length) {
+    lines.push('PACCHETTI ANNUALI IN SCADENZA · scrivi al cliente di riattivare il bonifico periodico o di rinnovare il pacchetto');
+    for (const r of ending) {
+      lines.push(`• ${r.business_name}: finisce il ${day(r.ends_at)} (tra ${r.days_left} giorni). Dopo, canone di ${euro(r.monthly_rate)}.` +
+        (r.phone ? ` Tel. ${r.phone}` : ''));
+    }
+    lines.push('');
+  }
+  if (loyalty.length) {
+    lines.push('36 MESI');
+    for (const r of loyalty) {
+      lines.push(r.loyalty_state === 'da_applicare'
+        ? `• ${r.business_name}: ${r.paid_months_count} mensilità pagate. Applica la tariffa ${euro(r.loyalty_rate)} e scrivigli di cambiare il bonifico.`
+        : `• ${r.business_name}: mancano ${r.months_to_loyalty} canoni ai 36 mesi (poi ${euro(r.monthly_rate)} → ${euro(r.loyalty_rate)}).`);
+    }
+    lines.push('');
+  }
+  lines.push(adminUrl ? `Apri il gestionale: ${adminUrl}` : 'Apri il gestionale per i dettagli.');
+
+  const parts = [];
+  if (overdue.length) parts.push(overdue.length === 1 ? '1 bonifico in ritardo' : `${overdue.length} bonifici in ritardo`);
+  if (ending.length) parts.push(ending.length === 1 ? '1 pacchetto in scadenza' : `${ending.length} pacchetti in scadenza`);
+  if (loyalty.length) parts.push(loyalty.length === 1 ? '1 cliente ai 36 mesi' : `${loyalty.length} clienti ai 36 mesi`);
+  return { subject: `Noifla · ${parts.join(', ')}`, text: lines.join('\n') };
+}
+
+// rpc(fn, args) -> dati del database; send({subject, text}) -> invia l'email (null = email non configurate)
+export async function runDigest(rpc, send, adminUrl) {
+  const tick = await rpc('bank_tick', {});
+  const d = await rpc('bank_digest', {});
+  const loyalty = (await rpc('loyalty_pending_notifications', {})) || [];
+  const mail = digestEmail(d, loyalty, adminUrl);
+  if (!mail) return { tick, email: 'niente da segnalare' };
+  if (!send) return { tick, email: 'email non configurate', subject: mail.subject };
+  await send(mail);
+  if (loyalty.length) await rpc('mark_loyalty_notified', { p_ids: loyalty.map((r) => r.id) });
+  return { tick, email: 'inviata', subject: mail.subject };
+}

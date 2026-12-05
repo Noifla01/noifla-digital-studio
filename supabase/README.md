@@ -1,8 +1,12 @@
 # Gestionale Noifla · backend su Supabase
 
-Il sito pubblico resta statico su GitHub Pages. Il gestionale (`admin.html`) e l'area clienti (`ticket.html`)
+Il sito pubblico resta statico su Cloudflare Pages. Il gestionale (`admin.html`) e l'area clienti (`ticket.html`)
 sono pagine statiche in più che leggono e scrivono su Supabase: database Postgres, login e regole di accesso (RLS) nel database.
-Questa cartella non viene pubblicata su GitHub Pages (vedi `_config.yml`).
+Questa cartella non viene pubblicata online (vedi il comando di build nel `README.md` principale).
+
+> **Dal 4 dicembre 2026 i clienti pagano con bonifico periodico, non con Stripe** (vedi il passo 10).
+> Le parti su Stripe (passi 4, 5, 8 e 9) restano qui sotto per il futuro, ma oggi non servono:
+> non pubblicare `stripe-webhook`, `apply-loyalty-price` e `annual-package`.
 
 ```
 supabase/
@@ -14,6 +18,8 @@ supabase/
   migrations/20261121010000_avvisi_ticket.sql   coda delle email per le nuove richieste dei clienti
   migrations/20261126000000_porta_un_amico.sql  promo «Porta un amico»: codici amico e mesi gratis
   migrations/20261127000000_pacchetto_annuale.sql  pacchetto annuale 12+2: fattura anticipata e credito di 14 canoni
+  migrations/20261204000000_bonifici.sql        incasso con bonifico periodico: copertura, ritardi, mesi gratis, pacchetto
+  functions/daily-digest/                       email del mattino: bonifici in ritardo, pacchetti in scadenza, 36 mesi
   functions/stripe-webhook/                     riceve i webhook Stripe e manda gli avvisi email
   functions/apply-loyalty-price/                applica la tariffa ridotta su Stripe e nel database
   functions/ticket-notify/                      email all'admin per ogni nuova richiesta di un cliente
@@ -33,6 +39,7 @@ js/supabase-config.js                           URL e chiave anon del progetto (
 7. **Email per ogni nuova richiesta** del cliente: fatto
 8. **Promo «Porta un amico»** con mesi gratis accreditati su Stripe: fatto
 9. **Pacchetto annuale 12+2** con fattura anticipata e credito su Stripe: fatto
+10. **Bonifico periodico al posto di Stripe**, con email del mattino: fatto
 
 ## Messa in funzione (passi 1, 2 e 3)
 
@@ -52,7 +59,8 @@ js/supabase-config.js                           URL e chiave anon del progetto (
 - Apri **SQL Editor → New query** ed esegui, nell'ordine, i file di `migrations/`:
   `20261120000000_gestionale.sql`, `20261120010000_portale_clienti.sql`, `20261120020000_stripe.sql`,
   `20261120030000_avvisi_36_mesi.sql`, `20261121000000_modifiche_dal_pagamento.sql`,
-  `20261121010000_avvisi_ticket.sql`, `20261126000000_porta_un_amico.sql`.
+  `20261121010000_avvisi_ticket.sql`, `20261126000000_porta_un_amico.sql`, `20261127000000_pacchetto_annuale.sql`,
+  `20261204000000_bonifici.sql`.
 - In alternativa, con la Supabase CLI: `supabase link` e poi `supabase db push`.
 
 ### 3. Crea il tuo utente admin
@@ -71,7 +79,7 @@ js/supabase-config.js                           URL e chiave anon del progetto (
   La chiave anon è pubblica per progetto: senza login admin il database non restituisce nulla.
   **Non usare mai la chiave `service_role` nella pagina.**
 - In **Authentication → URL Configuration** imposta come Site URL l'indirizzo del sito,
-  per esempio `https://noifla01.github.io/noifla-digital-studio/`.
+  per esempio `https://noifla-digital-studio.pages.dev/` (o il dominio definitivo).
 
 ### 5. Entra
 Apri `admin.html` sul sito (o in locale con `python -m http.server 5500`) e accedi.
@@ -126,10 +134,10 @@ Se lo stesso evento arriva due volte (Stripe a volte lo rinvia), il secondo vien
 
 ### Prezzi ridotti su Stripe
 1. Su Stripe, nei due prodotti, crea i prezzi ricorrenti ridotti: **Completo 29€** e **Base 24€**,
-   con lo stesso intervallo degli abbonamenti attuali (30 giorni o mensile).
+   con lo stesso intervallo degli abbonamenti attuali (mensile).
 2. Copia i due ID `price_…` e inseriscili come segreti, insieme all'indirizzo del sito:
    ```bash
-   supabase secrets set STRIPE_PRICE_COMPLETO_RIDOTTO=price_... STRIPE_PRICE_BASE_RIDOTTO=price_... ALLOWED_ORIGINS=https://noifla01.github.io
+   supabase secrets set STRIPE_PRICE_COMPLETO_RIDOTTO=price_... STRIPE_PRICE_BASE_RIDOTTO=price_... ALLOWED_ORIGINS=https://noifla-digital-studio.pages.dev
    ```
 3. Pubblica la funzione. Qui il controllo del login resta attivo: solo l'admin può chiamarla.
    ```bash
@@ -158,7 +166,7 @@ Per attivarle:
 2. Verifica il dominio da cui inviare e crea una chiave API.
 3. Imposta i segreti e ripubblica il webhook:
    ```bash
-   supabase secrets set RESEND_API_KEY=re_... MAIL_FROM="Gestionale Noifla <avvisi@tuodominio.it>" ADMIN_EMAIL=tua@email.it ADMIN_URL=https://noifla01.github.io/noifla-digital-studio/admin.html
+   supabase secrets set RESEND_API_KEY=re_... MAIL_FROM="Gestionale Noifla <avvisi@tuodominio.it>" ADMIN_EMAIL=tua@email.it ADMIN_URL=https://noifla-digital-studio.pages.dev/admin
    ```
    ```bash
    supabase functions deploy stripe-webhook --no-verify-jwt
@@ -235,7 +243,7 @@ Come si usa:
   - **Cliente nuovo**: crea l'abbonamento su Stripe **dopo** il pagamento del pacchetto, così anche la prima fattura è da 0€.
   - Ogni rinnovo da 0€ consuma un mese del pacchetto: i primi 12 **contano** come mensilità pagate per i 36 mesi,
     gli ultimi 2 sono in regalo e **non contano**.
-  - Le **modifiche incluse** ripartono a ogni rinnovo, come sempre: 3 ogni 30 giorni, non 42 tutte insieme.
+  - Le **modifiche incluse** ripartono a ogni rinnovo, come sempre: 3 al mese, non 42 tutte insieme.
   - Finiti i 14 mesi, l'abbonamento torna da solo al pagamento mensile. Il cliente può comprare un nuovo pacchetto.
 - Un solo pacchetto aperto per cliente.
 - **Annullare la fattura** non pagata: pulsante nella scheda, la annulla anche su Stripe.
@@ -279,3 +287,57 @@ Come si usa:
   - con l'abbonamento scaduto il cliente vede lo storico ma non può aprire nuove richieste;
   - dalla dashboard puoi cambiare la categoria di ogni ticket, per esempio da «Modifica inclusa» a «Extra».
 - **Permessi**: solo gli utenti in `public.admins` leggono e scrivono. Gli altri utenti autenticati e i visitatori anonimi non vedono nulla.
+
+## Bonifico periodico (passo 10)
+Nel primo anno niente Stripe: il cliente imposta nella sua banca un bonifico periodico mensile e tu segni nel
+gestionale quelli arrivati. Esegui `migrations/20261204000000_bonifici.sql` (dopo le altre).
+
+### L'idea
+Per ogni cliente il gestionale conta i **canoni coperti** a partire dal **primo giorno di servizio**.
+«Coperto fino al» = primo giorno + canoni coperti, meno un giorno. Tutto il resto sposta questo numero:
+
+| Cosa succede | Canoni coperti | Mensilità per i 36 mesi |
+|---|---|---|
+| Bonifico del canone | +1 (o più, se paga più mesi insieme) | +1 per canone |
+| Mese gratis «Porta un amico» | +1, senza incasso | no |
+| Pacchetto annuale | +14 con un solo bonifico | i primi 12, uno al mese man mano che iniziano |
+| Incasso che non è un canone (extra) | 0 | no |
+
+Se un cliente paga anche il mese che doveva saltare, il bonifico copre il mese dopo: il credito non si perde.
+La durata di un canone è `settings.billing_period`: 1 mese, come scritto su sito e contratto.
+
+### Come si usa
+- **Causale**: ogni cliente ha la sua, `NOIFLA 001`, `NOIFLA 002`… (scheda Dati e area clienti). Mettila nel contratto e nel messaggio di benvenuto.
+- **Bonifico arrivato**: scheda cliente → **Pagamenti** → importo, data, canoni coperti (di solito 1) → **Segna come pagato**.
+  - Al primo bonifico scegli anche **il giorno da cui parte il servizio**: è il giorno di scadenza di tutti i mesi successivi.
+  - Segnato per errore? **Annulla** sull'ultimo movimento.
+- **Cliente che pagava già prima del gestionale**: nella scheda Dati scrivi il primo giorno di servizio e quanti canoni ha già coperto.
+- **Ritardi** (giorni in `settings`): dopo 3 giorni promemoria, dopo 10 secondo avviso, dopo 15 sospensione del sito, dopo 30 chiusura.
+  La dashboard mostra chi è in ritardo e cosa fare, con il messaggio WhatsApp già scritto. Il cliente passa da solo a «In rinnovo»
+  e torna «Attivo» appena segni il bonifico. Sospendere il sito e segnare il cliente come «Scaduto» restano a te.
+- **36 mesi**: il pulsante **Applica** cambia la tariffa nel gestionale e prepara il messaggio WhatsApp per chiedere al cliente
+  di cambiare l'importo del bonifico.
+- **Porta un amico**: quando l'amico paga il primo canone, a tutti e due si aggiunge un canone coperto, in automatico.
+  La targhetta non c'è più: le targhette promesse e non consegnate sono state annullate.
+- **Pacchetto annuale**: scheda **Pacchetto annuale** → importo (588€ + 2€ di bollo per il Completo) e data → **Segna il pacchetto come pagato**.
+  Il cliente sospende il bonifico periodico per 14 mesi. **Chiudi prima della fine** toglie i canoni non ancora iniziati;
+  l'eventuale rimborso lo fai tu con un bonifico.
+- Ogni volta che apri il gestionale vengono fatti i conti del giorno (mesi dei pacchetti, mesi gratis, ritardi).
+
+### Email del mattino
+Ogni mattina, se c'è qualcosa da fare, ti arriva un'email con bonifici in ritardo, pacchetti che finiscono tra 30 o 7 giorni
+e clienti vicini ai 36 mesi. Se non c'è niente, non arriva nulla.
+1. Inventa un segreto lungo (almeno 24 caratteri casuali) e impostalo su Supabase, insieme ai segreti delle email:
+   ```bash
+   supabase secrets set DIGEST_SECRET=... RESEND_API_KEY=re_... MAIL_FROM="Gestionale Noifla <avvisi@tuodominio.it>" ADMIN_EMAIL=tua@email.it ADMIN_URL=https://noifla-digital-studio.pages.dev/admin
+   ```
+2. Pubblica la funzione:
+   ```bash
+   supabase functions deploy daily-digest --no-verify-jwt
+   ```
+3. Su GitHub: **Settings → Secrets and variables → Actions → Secrets** → `DIGEST_SECRET` con lo stesso valore.
+   La variabile `SUPABASE_URL` è quella già usata da «Supabase sempre attivo».
+4. Provala da **Actions → Avvisi del mattino → Run workflow**.
+
+GitHub sospende i workflow programmati dopo 60 giorni senza modifiche al repository: ti avvisa per email, basta riattivarlo.
+Anche senza email, il gestionale mostra gli stessi avvisi quando lo apri.
