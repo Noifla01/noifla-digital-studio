@@ -185,7 +185,7 @@
   /* ---------- riepilogo ---------- */
   function needsAttention(c) {
     return c.subscription_status === 'in_rinnovo' || c.last_payment_status === 'fallito' || LATE.indexOf(c.bank_stage) >= 0 ||
-      c.loyalty_state === 'in_arrivo' || c.loyalty_state === 'da_applicare' ||
+      c.loyalty_state === 'in_arrivo' || c.loyalty_state === 'da_applicare' || c.restyling_state === 'disponibile' ||
       (c.changes_quota > 0 && c.changes_used_this_month >= c.changes_quota);
   }
   function renderStats() {
@@ -353,6 +353,7 @@
     var b = $('#drawerBadges'); b.textContent = '';
     var box = $('#loyaltyBox'); box.hidden = true; box.textContent = '';
     if (state.lateAlert) { state.lateAlert.remove(); state.lateAlert = null; }
+    if (state.restyleAlert) { state.restyleAlert.remove(); state.restyleAlert = null; }
     $$('.adm-subtabs [data-sub]').forEach(function (x) { x.disabled = !c && x.dataset.sub !== 'data'; });
     if (!c) return;
     b.appendChild(badge(LABEL.plan[c.plan] + ' · ' + euro(c.monthly_rate), 'info'));
@@ -363,6 +364,9 @@
     b.appendChild(quotaBadge(c));
     if (c.package_status === 'attivo') b.appendChild(badge('Pacchetto annuale: mese ' + c.package_months_used + ' di ' + c.package_months_total, 'info'));
     if (c.package_status === 'in_attesa') b.appendChild(badge('Pacchetto annuale da pagare', 'warn'));
+    if (c.restyling_state === 'disponibile') b.appendChild(badge('Restyling incluso da fare', 'warn-strong'));
+    if (c.restyling_state === 'fatto') b.appendChild(badge('Restyling fatto il ' + fmtDate(c.restyling_done_at), 'ok'));
+    if (c.restyling_state === 'rifiutato') b.appendChild(badge('Restyling rifiutato il ' + fmtDate(c.restyling_declined_at), 'muted'));
 
     // bonifico in ritardo: cosa fare e messaggio WhatsApp già scritto
     if (LATE.indexOf(c.bank_stage) >= 0) {
@@ -397,6 +401,67 @@
         box.appendChild(btn);
       }
     }
+
+    // restyling incluso dopo 36 mensilità pagate (una volta sola, fuori dalle 3 modifiche al mese)
+    if (c.restyling_state === 'in_arrivo' || c.restyling_state === 'disponibile' || c.restyling_state === 'rifiutato') {
+      var rs = el('div', { class: 'adm-alert' + (c.restyling_state === 'disponibile' ? ' adm-alert--strong' : '') });
+      rs.appendChild(el('p', { text: c.restyling_state === 'disponibile'
+        ? 'Ha diritto al restyling incluso: grafica nuova, stessa struttura e stessi contenuti. Non conta nelle modifiche del mese.'
+        : c.restyling_state === 'rifiutato'
+        ? 'Il cliente ha rifiutato il restyling incluso il ' + fmtDate(c.restyling_declined_at) + '. Se cambia idea, riaprilo: torna disponibile.'
+        : 'Mancano ' + c.months_to_restyling + (c.months_to_restyling === 1 ? ' mensilità' : ' mensilità') + ' al restyling incluso.' }));
+      if (c.restyling_state === 'disponibile') {
+        var row = el('div', { class: 'adm-actions' });
+        var rwa = waLink(c.phone, 'Ciao' + (c.contact_name ? ' ' + c.contact_name.split(' ')[0] : '') + ', sono passati 36 mesi insieme: ' +
+          'come previsto dal contratto il restyling del sito è incluso. Rinfreschiamo la grafica tenendo pagine e contenuti che hai già. ' +
+          'Quando ti va ci sentiamo 10 minuti e ti preparo la bozza. Grazie per la fiducia!');
+        if (rwa) row.appendChild(el('a', { class: 'pill', href: rwa, target: '_blank', rel: 'noopener noreferrer', text: 'Scrivigli su WhatsApp' }));
+        var done = el('button', { class: 'pill pill--solid', type: 'button', text: 'Segna restyling fatto' });
+        done.addEventListener('click', markRestyling);
+        row.appendChild(done);
+        var no = el('button', { class: 'pill', type: 'button', text: 'Il cliente lo rifiuta' });
+        no.addEventListener('click', declineRestyling);
+        row.appendChild(no);
+        rs.appendChild(row);
+      }
+      if (c.restyling_state === 'rifiutato') {
+        var again = el('button', { class: 'pill', type: 'button', text: 'Ha cambiato idea: riapri' });
+        again.addEventListener('click', reopenRestyling);
+        rs.appendChild(el('div', { class: 'adm-actions' }, [again]));
+      }
+      box.parentNode.insertBefore(rs, box.nextSibling);
+      state.restyleAlert = rs;
+    }
+  }
+
+  async function markRestyling() {
+    var c = state.current; if (!c) return;
+    var note = prompt('Segnare il restyling incluso di ' + c.business_name + ' come fatto?\n\nSi può fare una volta sola. Nota (facoltativa):', '');
+    if (note === null) return;
+    var d = await sb.rpc('mark_restyling_done', { p_client_id: c.id, p_note: note });
+    if (d.error) { toast(errText(d.error), true); return; }
+    toast('Restyling segnato come fatto');
+    await refreshAll();
+    loadNotes();
+  }
+  async function declineRestyling() {
+    var c = state.current; if (!c) return;
+    var note = prompt('Segnare che ' + c.business_name + ' non vuole il restyling incluso?\n\nSe cambia idea potrai riaprirlo. Nota (facoltativa):', '');
+    if (note === null) return;
+    var d = await sb.rpc('mark_restyling_declined', { p_client_id: c.id, p_note: note });
+    if (d.error) { toast(errText(d.error), true); return; }
+    toast('Restyling segnato come rifiutato');
+    await refreshAll();
+    loadNotes();
+  }
+  async function reopenRestyling() {
+    var c = state.current; if (!c) return;
+    if (!confirm('Riaprire il restyling incluso per ' + c.business_name + '?')) return;
+    var d = await sb.rpc('reopen_restyling', { p_client_id: c.id });
+    if (d.error) { toast(errText(d.error), true); return; }
+    toast('Restyling di nuovo disponibile');
+    await refreshAll();
+    loadNotes();
   }
 
   async function openClient(id, sub) {
@@ -805,7 +870,7 @@
     });
   }
 
-  /* pacchetto annuale 12+2, pagato con un solo bonifico */
+  /* pacchetto annuale a prezzo scontato, pagato con un solo bonifico */
   async function afterPackageChange(msg) {
     toast(msg);
     await afterPaymentChange();
@@ -817,7 +882,8 @@
     var who = c.contact_name ? ' ' + c.contact_name.split(' ')[0] : '';
     var reduced = c.loyalty_state === 'da_applicare';            // 36 canoni raggiunti ma tariffa non ancora applicata
     var rate = Number(reduced ? c.loyalty_rate : c.monthly_rate || 0);
-    var base = rate * st.package_paid_months, stamp = bollo(base);
+    var months = st.package_paid_months + st.package_gift_months;
+    var base = Number(reduced ? c.package_price_reduced : c.package_price), stamp = bollo(base);
     var next = new Date(ends + 'T12:00:00Z'); next.setUTCDate(next.getUTCDate() + 1);
     var nextIso = next.toISOString().slice(0, 10);
     return [
@@ -826,8 +892,7 @@
       'Per continuare senza interruzioni hai due possibilità:',
       '',
       '*1. Rinnovare il pacchetto annuale*: ' + euro(base) + (stamp ? ' (+ ' + euro(stamp) + ' di bollo)' : '') +
-        ' con un solo bonifico, e ricevi di nuovo ' + (st.package_paid_months + st.package_gift_months) + ' mesi di servizio (' +
-        st.package_paid_months + ' pagati + ' + st.package_gift_months + ' in regalo).',
+        ' con un solo bonifico per altri ' + months + ' mesi di servizio, invece di ' + euro(rate * months) + ' pagando mese per mese.',
       '',
       '*2. Passare al pagamento mensile*: imposti un bonifico periodico di ' + euro(rate) + ' al mese, con prima esecuzione il ' +
         fmtDate(nextIso) + ' e causale *' + c.payment_ref + ' – canone sito*.',
@@ -838,7 +903,7 @@
   async function getSettings() {
     if (state.settings) return state.settings;
     var r = await sb.from('settings').select('package_enabled, package_paid_months, package_gift_months').eq('id', 1).maybeSingle();
-    state.settings = r.data || { package_enabled: true, package_paid_months: 12, package_gift_months: 2 };
+    state.settings = r.data || { package_enabled: true, package_paid_months: 12, package_gift_months: 0 };
     return state.settings;
   }
   async function loadPackage() {
@@ -892,11 +957,12 @@
       });
       body.appendChild(el('div', { class: 'adm-actions' }, [close]));
     } else {
-      var rate = Number(c.monthly_rate || 0), base = rate * st.package_paid_months, tot = base + bollo(base);
+      var rate = Number(c.monthly_rate || 0), months = st.package_paid_months + st.package_gift_months;
+      var base = Number(c.package_price || 0), tot = base + bollo(base);
       sum.appendChild(badge('Nessun pacchetto aperto', 'muted'));
-      body.appendChild(el('p', { class: 'adm-muted', text: st.package_paid_months + ' canoni da ' + euro(rate) + ' = ' + euro(base) +
-        (bollo(base) ? ' + 2,00 € di bollo = ' + euro(tot) : '') + '. Il cliente riceve ' + (st.package_paid_months + st.package_gift_months) +
-        ' canoni di servizio' + (c.paid_until ? ', dal giorno dopo il ' + fmtDate(c.paid_until) : '') + '.' }));
+      body.appendChild(el('p', { class: 'adm-muted', text: 'Prezzo del pacchetto: ' + euro(base) + ' invece di ' + euro(rate * months) +
+        ' (' + months + ' canoni da ' + euro(rate) + ')' + (bollo(base) ? ' + 2,00 € di bollo = ' + euro(tot) : '') +
+        '. Copre ' + months + ' canoni' + (c.paid_until ? ', dal giorno dopo il ' + fmtDate(c.paid_until) : '') + '.' }));
       var why = !st.package_enabled ? 'Il pacchetto annuale è disattivato nelle impostazioni.'
         : c.subscription_status === 'scaduto' ? 'L\'abbonamento è scaduto.' : '';
       if (why) { body.appendChild(el('p', { class: 'adm-hint', text: why })); }
@@ -912,7 +978,7 @@
             el('div', { class: 'field' }, [el('label', { for: 'kDate', text: 'Arrivato il' }), day]),
             c.billing_anchor ? null : el('div', { class: 'field' }, [el('label', { for: 'kStart', text: 'Il servizio parte dal' }), start])
           ]),
-          el('p', { class: 'adm-hint', text: 'Dopo aver salvato, scrivi al cliente di sospendere il bonifico periodico per 14 mesi.' }),
+          el('p', { class: 'adm-hint', text: 'Dopo aver salvato, scrivi al cliente di sospendere il bonifico periodico per ' + months + ' mesi.' }),
           save
         ]);
         form.addEventListener('submit', async function (ev) {

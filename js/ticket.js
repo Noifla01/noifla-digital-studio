@@ -64,6 +64,7 @@
     updateQuotaNote();
     renderReferral(d.referral);
     renderPackage(d.package);
+    renderRestyling(d.restyling);
 
     var list = $('#tkList'); list.textContent = '';
     if (!d.tickets.length) list.appendChild(el('li', 'adm-muted', 'Non hai ancora inviato richieste.'));
@@ -107,7 +108,31 @@
     };
   }
 
-  // pacchetto annuale 12+2: stato del pacchetto o proposta
+  // restyling incluso dopo 36 canoni: quanto manca, o l'invito a prenotarlo
+  function renderRestyling(r) {
+    var box = $('#tkRestyle');
+    if (!box) return;
+    var show = r && r.state !== 'fatto' && data && data.subscription_status !== 'scaduto';
+    box.hidden = !show;
+    if (!show) return;
+    var text = $('#tkRestyleText'), act = $('#tkRestyleActions');
+    act.textContent = '';
+    if (r.state === 'disponibile' || r.state === 'rifiutato') {
+      text.textContent = r.state === 'rifiutato'
+        ? 'Il restyling incluso del sito resta disponibile: se cambi idea, scrivici e rinfreschiamo la grafica tenendo pagine e contenuti che hai già.'
+        : 'Hai superato i ' + r.after + ' canoni: il restyling del sito è incluso. Rinfreschiamo la grafica tenendo pagine e contenuti che hai già.';
+      var wa = el('a', 'pill pill--solid', 'Prenota il restyling su WhatsApp');
+      wa.href = 'https://wa.me/393522230127?text=' + encodeURIComponent('Ciao Noifla! Sono ' + (data.business_name || 'un vostro cliente') +
+        '. Vorrei prenotare il restyling incluso del sito.');
+      wa.target = '_blank'; wa.rel = 'noopener';
+      act.appendChild(wa);
+    } else {
+      text.textContent = 'Dopo ' + r.after + ' canoni il restyling del sito è incluso: grafica nuova, stesse pagine e contenuti. Mancano ' +
+        r.months_left + (r.months_left === 1 ? ' canone.' : ' canoni.');
+    }
+  }
+
+  // pacchetto annuale a prezzo scontato: stato del pacchetto o proposta
   function renderPackage(p) {
     var box = $('#tkPkg'), text = $('#tkPkgText'), stats = $('#tkPkgStats'), act = $('#tkPkgActions');
     stats.textContent = ''; act.textContent = '';
@@ -124,11 +149,13 @@
     } else if (p.status === 'in_attesa') {
       text.textContent = 'Pacchetto in attesa del bonifico: ' + p.paid_months + ' canoni pagati in anticipo, ' + total + ' mesi di servizio.';
     } else {
-      text.textContent = 'Paghi ' + p.paid_months + ' canoni con un solo bonifico e il servizio ti copre per ' + total + ' mesi: ' + p.gift_months +
-        ' mesi in regalo. Le modifiche incluse restano le stesse per ogni canone. Il pacchetto non è rimborsabile.';
+      var eur = function (n) { return Number(n).toLocaleString('it-IT', { style: 'currency', currency: 'EUR' }); };
+      text.textContent = 'Paghi ' + total + ' mesi con un solo bonifico a prezzo scontato' +
+        (p.price && p.full_price ? ': ' + eur(p.price) + ' invece di ' + eur(p.full_price) : '') +
+        '. Le modifiche incluse restano le stesse per ogni canone. Il pacchetto non è rimborsabile.';
       var wa = el('a', 'pill pill--solid', 'Lo voglio: scrivici su WhatsApp');
       wa.href = 'https://wa.me/393522230127?text=' + encodeURIComponent('Ciao Noifla! Sono ' + (data && data.business_name ? data.business_name : 'un vostro cliente') +
-        '. Vorrei passare al pacchetto annuale ' + p.paid_months + '+' + p.gift_months + '.');
+        '. Vorrei passare al pacchetto annuale.');
       wa.target = '_blank'; wa.rel = 'noopener';
       act.appendChild(wa);
     }

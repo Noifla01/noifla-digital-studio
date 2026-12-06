@@ -1,4 +1,4 @@
-// Pacchetto annuale 12+2: crea o annulla la fattura Stripe del pacchetto.
+// Pacchetto annuale a prezzo scontato: crea o annulla la fattura Stripe del pacchetto.
 // Senza dipendenze, così si può provare anche fuori da Supabase.
 //
 // deps:
@@ -35,8 +35,8 @@ export async function createPackage(clientId, deps) {
 
   const s = await deps.getSettings();
   const total = pkg.paid_months + pkg.gift_months;
-  const what = `Pacchetto annuale ${PLAN[pkg.plan] || ''}: ${pkg.paid_months} canoni da ${euro(pkg.monthly_rate_cents)} ` +
-    `pagati in anticipo, ${total} canoni di servizio (${pkg.gift_months} in regalo)`;
+  const what = `Pacchetto annuale ${PLAN[pkg.plan] || ''}: ${total} canoni da ${euro(pkg.monthly_rate_cents)} ` +
+    `pagati in anticipo a prezzo scontato` + (pkg.gift_months ? ` (${pkg.gift_months} in regalo)` : '');
   let invoice = null;
   try {
     invoice = await deps.stripe.invoices.create({
@@ -55,7 +55,7 @@ export async function createPackage(clientId, deps) {
       description: what,
     }, { idempotencyKey: `noifla-package-item-${pkg.id}` });
     // imposta di bollo: dovuta sulle fatture senza IVA sopra 77,47€, a carico del cliente (contratto, Art. 8.1).
-    // Non entra nel credito del pacchetto: il credito è sempre 12 canoni + 2 in regalo.
+    // Non entra nel credito del pacchetto: il credito copre sempre i canoni del pacchetto al prezzo pieno.
     if (pkg.amount_cents > BOLLO_SOGLIA_CENTS) {
       await deps.stripe.invoiceItems.create({
         customer: c.stripe_customer_id,

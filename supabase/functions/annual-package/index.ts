@@ -1,4 +1,4 @@
-// Noifla Digital Studio · pacchetto annuale 12+2 (Supabase Edge Function, Deno).
+// Noifla Digital Studio · pacchetto annuale a prezzo scontato (Supabase Edge Function, Deno).
 //
 // La chiamano i pulsanti del gestionale con il login dell'admin:
 //   { action: 'create', client_id }        -> crea e invia la fattura Stripe del pacchetto

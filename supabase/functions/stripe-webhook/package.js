@@ -1,4 +1,4 @@
-// Pacchetto annuale 12+2: quando la fattura del pacchetto è pagata, carica sul saldo Stripe
+// Pacchetto annuale: quando la fattura del pacchetto è pagata, carica sul saldo Stripe
 // del cliente un credito pari a 14 canoni. Il credito scala in automatico le fatture mensili
 // dell'abbonamento, che diventano da 0€ finché basta.
 // Senza dipendenze, così si può provare fuori da Supabase.
@@ -45,7 +45,8 @@ export async function applyPackageCredits(rpc, stripe) {
           {
             amount: -Math.abs(r.credit_cents), // negativo = credito a favore del cliente
             currency: 'eur',
-            description: `Pacchetto annuale: ${r.paid_months} canoni pagati + ${r.gift_months} in regalo`,
+            description: `Pacchetto annuale: ${r.paid_months + r.gift_months} canoni pagati in anticipo` +
+              (r.gift_months ? ` (${r.gift_months} in regalo)` : ''),
             metadata: { noifla_annual_package: String(r.id) },
           },
           { idempotencyKey: `noifla-annual-package-${r.id}` },

@@ -217,6 +217,8 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
   max-width: 13ch; margin-bottom: 22px;
 }
 .hero__title span { color: var(--muted); }
+/* finché GSAP non parte, l'hero non si vede (vedi lo script in <head>) */
+html.anim .hero__content > *, html.anim .hero__work, html.anim .hero__fact { visibility: hidden; }
 .hero__sub { font-size: clamp(17px, 1.4vw, 21px); max-width: 32em; margin-bottom: 28px; }
 .hero__ctas { display: flex; flex-wrap: wrap; gap: 10px; }
 .hero__work { margin: 0; }

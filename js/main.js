@@ -1,6 +1,6 @@
 /* Noifla Digital Studio — interazioni e animazioni (JavaScript vanilla).
-   Nessuna libreria tranne Bootstrap (modale). Le animazioni usano
-   IntersectionObserver, requestAnimationFrame e transizioni CSS. */
+   Librerie: Bootstrap (modale) e GSAP con ScrollTrigger e SplitText (animazioni).
+   Il resto usa IntersectionObserver, requestAnimationFrame e transizioni CSS. */
 (function () {
   'use strict';
 
@@ -181,6 +181,75 @@
     });
   })();
 
+  /* ---------- animazioni con GSAP (ScrollTrigger + SplitText), caricato da jsDelivr ---------- */
+  (function motion() {
+    var root = document.documentElement;
+    var g = window.gsap;
+    if (!g || !window.ScrollTrigger || !window.SplitText || reduced) { root.classList.remove('anim'); return; }
+    g.registerPlugin(ScrollTrigger, SplitText);
+    var ease = 'expo.out';
+
+    // hero: le parole del titolo salgono da sotto una riga alla volta, poi il resto
+    function hero() {
+      var title = $('.hero__title');
+      if (!title) return;
+      var tl = g.timeline({ defaults: { ease: ease, duration: 1.1 } });
+      SplitText.create(title, {
+        type: 'lines,words', mask: 'lines', autoSplit: true,
+        onSplit: function (self) { return g.from(self.words, { yPercent: 110, duration: 1.1, ease: ease, stagger: 0.045 }); }
+      });
+      g.set(['.hero__content > *', '.hero__work', '.hero__fact'], { visibility: 'visible' });
+      root.classList.remove('anim');
+      tl.from('.hero__kicker', { autoAlpha: 0, y: 12, duration: .8 }, 0)
+        .from(['.hero__sub', '.hero__ctas'], { autoAlpha: 0, y: 24, stagger: 0.1 }, 0.45)
+        .from('.hero__work', { autoAlpha: 0, y: 40, scale: .96, duration: 1.4 }, 0.3)
+        .from('.hero__fact', { autoAlpha: 0, y: 20, stagger: 0.08 }, 0.75);
+    }
+    // aspetta il font, così le righe del titolo si dividono nel punto giusto
+    (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(hero, hero);
+
+    // titoli delle sezioni: parole che salgono quando arrivano a schermo
+    $$('.sec__title, .close__title, .close__h').forEach(function (h) {
+      SplitText.create(h, {
+        type: 'lines,words', mask: 'lines', autoSplit: true,
+        onSplit: function (self) {
+          return g.from(self.words, { yPercent: 105, duration: 1, ease: ease, stagger: 0.04,
+            scrollTrigger: { trigger: h, start: 'top 88%', once: true } });
+        }
+      });
+    });
+
+    // gruppi di elementi che entrano uno dopo l'altro
+    function stagger(sel, from, trigger) {
+      var els = $$(sel);
+      if (!els.length) return;
+      g.from(els, Object.assign({ autoAlpha: 0, duration: 1, ease: ease, stagger: 0.09,
+        scrollTrigger: { trigger: trigger || els[0], start: 'top 85%', once: true } }, from));
+    }
+    stagger('.sector', { y: 30 }, '.sectors');
+    stagger('.plan', { y: 50 }, '.plans__grid');
+    stagger('.case__shot', { y: 60, scale: .97 });
+    stagger('.case__text > *', { y: 24 });
+    stagger('.about__text p, .about__sign', { y: 20 });
+    stagger('.faq__list .accordion-item', { y: 18 }, '.faq__list');
+
+    // sito Lum: l'immagine scorre leggermente più lenta della pagina
+    var shot = $('.case__shot img, .case__shot .pcard__mock');
+    if (shot) g.fromTo(shot, { yPercent: -4 }, { yPercent: 4, ease: 'none',
+      scrollTrigger: { trigger: '.case__shot', start: 'top bottom', end: 'bottom top', scrub: true } });
+
+    // con chi lavoro: quando una riga si apre, le voci del sito sul telefono compaiono una alla volta
+    $$('.sector__btn').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var li = btn.closest('.sector');
+        if (!li.classList.contains('is-open')) return;
+        g.from($$('.scene__site, .scene__h, .scene__list li, .scene__tiles span, .scene__cta', li),
+          { autoAlpha: 0, y: 10, duration: .6, ease: 'power3.out', stagger: 0.07, delay: 0.35, clearProps: 'all' });
+        g.from($('.scene__phone', li), { y: 24, rotate: 2, duration: 1, ease: ease, clearProps: 'transform' });
+      });
+    });
+  })();
+
   /* ---------- prezzi: su mobile le due card scorrono di lato, i pallini seguono ---------- */
   (function plans() {
     var grid = $('.plans__grid');
@@ -210,7 +279,7 @@
       var topic = t.getAttribute('data-contact');
       // il testo precompilato segue l'ultimo pulsante cliccato; se il cliente ha scritto qualcosa di suo, non lo tocchiamo
       if (topic && (!msg.value.trim() || msg.value === autoMsg)) {
-        autoMsg = /^(Piano|Pacchetto) /.test(topic) ? 'Mi interessa il ' + topic + (/^Pacchetto/.test(topic) ? ' (12 mesi + 2 in regalo).' : '.')
+        autoMsg = /^(Piano|Pacchetto) /.test(topic) ? 'Mi interessa il ' + topic + (/^Pacchetto/.test(topic) ? ' (12 mesi a prezzo scontato).' : '.')
           : 'Mi interessa un sito come il concept "' + topic + '".';
         msg.value = autoMsg;
       }

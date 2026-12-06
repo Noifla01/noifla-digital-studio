@@ -19,6 +19,7 @@ supabase/
   migrations/20261126000000_porta_un_amico.sql  promo «Porta un amico»: codici amico e mesi gratis
   migrations/20261127000000_pacchetto_annuale.sql  pacchetto annuale 12+2: fattura anticipata e credito di 14 canoni
   migrations/20261204000000_bonifici.sql        incasso con bonifico periodico: copertura, ritardi, mesi gratis, pacchetto
+  migrations/20261206000000_pacchetto_scontato_restyling.sql  pacchetto annuale a prezzo fisso scontato, restyling dopo 36 mesi
   functions/daily-digest/                       email del mattino: bonifici in ritardo, pacchetti in scadenza, 36 mesi
   functions/stripe-webhook/                     riceve i webhook Stripe e manda gli avvisi email
   functions/apply-loyalty-price/                applica la tariffa ridotta su Stripe e nel database
@@ -40,6 +41,7 @@ js/supabase-config.js                           URL e chiave anon del progetto (
 8. **Promo «Porta un amico»** con mesi gratis accreditati su Stripe: fatto
 9. **Pacchetto annuale 12+2** con fattura anticipata e credito su Stripe: fatto
 10. **Bonifico periodico al posto di Stripe**, con email del mattino: fatto
+11. **Pacchetto annuale scontato** (niente più mesi in regalo) e **restyling incluso dopo 36 mesi**: fatto
 
 ## Messa in funzione (passi 1, 2 e 3)
 
@@ -60,7 +62,7 @@ js/supabase-config.js                           URL e chiave anon del progetto (
   `20261120000000_gestionale.sql`, `20261120010000_portale_clienti.sql`, `20261120020000_stripe.sql`,
   `20261120030000_avvisi_36_mesi.sql`, `20261121000000_modifiche_dal_pagamento.sql`,
   `20261121010000_avvisi_ticket.sql`, `20261126000000_porta_un_amico.sql`, `20261127000000_pacchetto_annuale.sql`,
-  `20261204000000_bonifici.sql`.
+  `20261204000000_bonifici.sql`, `20261206000000_pacchetto_scontato_restyling.sql`.
 - In alternativa, con la Supabase CLI: `supabase link` e poi `supabase db push`.
 
 ### 3. Crea il tuo utente admin
@@ -219,8 +221,11 @@ Come si usa:
 - Per sospendere la promo: `update public.settings set referral_enabled = false;`
   I premi già creati restano validi.
 
-## Pacchetto annuale 12+2 (passo 9)
-Il cliente paga in anticipo 12 canoni e riceve 14 canoni di servizio (2 in regalo).
+## Pacchetto annuale (passi 9 e 11)
+Dal 6 dicembre 2026 il cliente paga in anticipo 12 canoni a un **prezzo fisso scontato** e riceve 12 canoni di servizio:
+Completo **499€**, Base **299€**; con la tariffa ridotta dopo 36 mesi Completo **299€**, Base **199€**
+(`settings.package_price_*`). I pacchetti aperti prima restano da 12 + 2 fino alla fine.
+Sotto, dove si parla di 14 canoni e di 2 in regalo, vale solo per quei pacchetti vecchi.
 Per attivarlo:
 1. Esegui `migrations/20261127000000_pacchetto_annuale.sql` (dopo le altre).
 2. Pubblica la nuova funzione e ripubblica il webhook:
@@ -234,11 +239,11 @@ Per attivarlo:
 Come si usa:
 - Il cliente deve avere lo **Stripe customer ID** nella scheda. Può avere già un abbonamento attivo oppure no.
 - Scheda cliente → **Pacchetto annuale** → **Crea fattura del pacchetto**:
-  - la funzione crea su Stripe una fattura da 12 canoni alla tariffa attuale del cliente (Completo 588€, Base 348€),
+  - la funzione crea su Stripe una fattura al prezzo fisso del pacchetto (Completo 499€, Base 299€),
     con scadenza a 7 giorni (`settings.package_days_until_due`);
   - Stripe la manda per email al cliente; nella scheda trovi anche il link di pagamento da girare su WhatsApp.
-- Quando il cliente paga, il webhook carica sul suo **saldo Stripe** un credito pari a 14 canoni
-  (l'importo pagato + 2 canoni in regalo).
+- Quando il cliente paga, il webhook carica sul suo **saldo Stripe** un credito pari a 12 canoni al prezzo pieno:
+  lo sconto è già nella fattura.
 - Le fatture dell'abbonamento diventano da **0€** finché il credito basta.
   - **Cliente nuovo**: crea l'abbonamento su Stripe **dopo** il pagamento del pacchetto, così anche la prima fattura è da 0€.
   - Ogni rinnovo da 0€ consuma un mese del pacchetto: i primi 12 **contano** come mensilità pagate per i 36 mesi,
@@ -300,7 +305,7 @@ Per ogni cliente il gestionale conta i **canoni coperti** a partire dal **primo 
 |---|---|---|
 | Bonifico del canone | +1 (o più, se paga più mesi insieme) | +1 per canone |
 | Mese gratis «Porta un amico» | +1, senza incasso | no |
-| Pacchetto annuale | +14 con un solo bonifico | i primi 12, uno al mese man mano che iniziano |
+| Pacchetto annuale | +12 con un solo bonifico (+14 per i pacchetti vecchi 12 + 2) | i primi 12, uno al mese man mano che iniziano |
 | Incasso che non è un canone (extra) | 0 | no |
 
 Se un cliente paga anche il mese che doveva saltare, il bonifico copre il mese dopo: il credito non si perde.
@@ -319,9 +324,12 @@ La durata di un canone è `settings.billing_period`: 1 mese, come scritto su sit
   di cambiare l'importo del bonifico.
 - **Porta un amico**: quando l'amico paga il primo canone, a tutti e due si aggiunge un canone coperto, in automatico.
   La targhetta non c'è più: le targhette promesse e non consegnate sono state annullate.
-- **Pacchetto annuale**: scheda **Pacchetto annuale** → importo (588€ + 2€ di bollo per il Completo) e data → **Segna il pacchetto come pagato**.
-  Il cliente sospende il bonifico periodico per 14 mesi. **Chiudi prima della fine** toglie i canoni non ancora iniziati;
+- **Pacchetto annuale**: scheda **Pacchetto annuale** → importo (499€ + 2€ di bollo per il Completo, già scritto) e data → **Segna il pacchetto come pagato**.
+  Il cliente sospende il bonifico periodico per 12 mesi. **Chiudi prima della fine** toglie i canoni non ancora iniziati;
   l'eventuale rimborso lo fai tu con un bonifico.
+- **Restyling incluso**: dopo 36 mensilità pagate (`settings.restyling_after_months`) la scheda mostra «Restyling incluso da fare»,
+  con il messaggio WhatsApp già scritto. Grafica nuova, stessa struttura e stessi contenuti; una volta sola e fuori dalle 3 modifiche al mese.
+  Finito il lavoro, **Segna restyling fatto**. Nell'area clienti il cliente vede quanti canoni mancano e può prenotarlo.
 - Ogni volta che apri il gestionale vengono fatti i conti del giorno (mesi dei pacchetti, mesi gratis, ritardi).
 
 ### Email del mattino
