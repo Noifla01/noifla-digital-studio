@@ -223,7 +223,7 @@ Come si usa:
 
 ## Pacchetto annuale (passi 9 e 11)
 Dal 6 dicembre 2026 il cliente paga in anticipo 12 canoni a un **prezzo fisso scontato** e riceve 12 canoni di servizio:
-Completo **499€**, Base **299€**; con la tariffa ridotta dopo 36 mesi Completo **299€**, Base **199€**
+Completo **499€**, Base **299€**; con la tariffa ridotta dopo 36 mesi Completo **299€**, Base **249€**
 (`settings.package_price_*`). I pacchetti aperti prima restano da 12 + 2 fino alla fine.
 Sotto, dove si parla di 14 canoni e di 2 in regalo, vale solo per quei pacchetti vecchi.
 Per attivarlo:

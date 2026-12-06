@@ -5,7 +5,7 @@
 -- 1. Pacchetto annuale: dal 6 dicembre 2026 non ci sono più mesi in regalo.
 --    Il cliente paga 12 canoni in anticipo a un prezzo fisso scontato:
 --      Completo 499€ (invece di 588€), Base 299€ (invece di 348€);
---      con la tariffa ridotta dopo 36 mesi: Completo 299€, Base 199€.
+--      con la tariffa ridotta dopo 36 mesi: Completo 299€, Base 249€.
 --    I pacchetti già aperti restano come sono (12 + 2).
 -- 2. Restyling incluso: dopo 36 mensilità pagate il cliente ha diritto a un
 --    restyling del sito (grafica nuova, stessa struttura), una volta sola.
@@ -18,7 +18,7 @@ alter table public.settings
   add column package_price_completo         numeric(8,2) not null default 499 check (package_price_completo > 0),
   add column package_price_base             numeric(8,2) not null default 299 check (package_price_base > 0),
   add column package_price_completo_ridotto numeric(8,2) not null default 299 check (package_price_completo_ridotto > 0),
-  add column package_price_base_ridotto     numeric(8,2) not null default 199 check (package_price_base_ridotto > 0),
+  add column package_price_base_ridotto     numeric(8,2) not null default 249 check (package_price_base_ridotto > 0),
   add column restyling_after_months         int not null default 36 check (restyling_after_months > 0);
 
 alter table public.settings alter column package_gift_months set default 0;
