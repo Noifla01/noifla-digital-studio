@@ -76,6 +76,15 @@ body {
   -moz-osx-font-smoothing: grayscale;
   overflow-x: clip;
 }
+/* luce verde tenue su tutta la pagina: resta ferma mentre si scorre */
+body { isolation: isolate; }
+body::before {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(46% 60% at 82% 30%, rgba(46, 229, 157, .10), transparent 70%),
+    radial-gradient(40% 50% at 6% 92%, rgba(46, 229, 157, .06), transparent 70%),
+    radial-gradient(34% 40% at 8% 4%, rgba(46, 229, 157, .04), transparent 70%);
+}
 [hidden] { display: none !important; }
 img, svg, canvas { display: block; max-width: 100%; }
 h1, h2, h3, h4, p, ul, ol, figure, blockquote, dl, dd { margin: 0; }
