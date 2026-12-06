@@ -1,9 +1,9 @@
 User-agent: *
 Allow: /
-Disallow: /privacy-policy.html
-Disallow: /cookie-policy.html
-Disallow: /admin.html
-Disallow: /ticket.html
+Disallow: /privacy-policy
+Disallow: /cookie-policy
+Disallow: /admin
+Disallow: /ticket
 
 # TODO: con il dominio definitivo aggiornare questo indirizzo
-Sitemap: https://noifla01.github.io/noifla-digital-studio/sitemap.xml
+Sitemap: https://noifla-digital-studio.pages.dev/sitemap.xml

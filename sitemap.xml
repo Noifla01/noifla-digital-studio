@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- TODO: con il dominio definitivo aggiornare gli indirizzi -->
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://noifla01.github.io/noifla-digital-studio/</loc><changefreq>monthly</changefreq><priority>1.0</priority></url>
-  <url><loc>https://noifla01.github.io/noifla-digital-studio/porta-un-amico.html</loc><changefreq>yearly</changefreq><priority>0.4</priority></url>
-  <url><loc>https://noifla01.github.io/noifla-digital-studio/pacchetto-annuale.html</loc><changefreq>yearly</changefreq><priority>0.4</priority></url>
+  <url><loc>https://noifla-digital-studio.pages.dev/</loc><changefreq>monthly</changefreq><priority>1.0</priority></url>
+  <url><loc>https://noifla-digital-studio.pages.dev/porta-un-amico</loc><changefreq>yearly</changefreq><priority>0.4</priority></url>
+  <url><loc>https://noifla-digital-studio.pages.dev/pacchetto-annuale</loc><changefreq>yearly</changefreq><priority>0.4</priority></url>
 </urlset>
