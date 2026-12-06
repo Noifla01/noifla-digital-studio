@@ -143,3 +143,24 @@ select.adm-input { appearance: auto; }
 #lateBox:not([hidden]) { display: block; }
 .adm-late { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; color: var(--ink); }
 .adm-late li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+
+/* ---------- ricerca clienti in zona (ricerca.html) ---------- */
+.adm-tabs a.pill { text-decoration: none; }
+.pill--sm { height: 32px; padding: 0 12px; font-size: 13px; }
+.rc-search__grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(110px, .6fr) minmax(0, 1.6fr); gap: 14px; }
+@media (max-width: 760px) { .rc-search__grid { grid-template-columns: 1fr; } }
+.rc-search .adm-actions { align-items: center; }
+.rc-search .adm-alert { display: block; color: var(--ink); border-color: var(--pill-line); background: var(--bg); }
+.rc-search .adm-alert[hidden] { display: none; }
+.rc-check { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: var(--muted); cursor: pointer; }
+.rc-check input { accent-color: var(--accent); }
+.rc-item { display: grid; gap: 10px; }
+.rc-item.is-due { border-color: #f5c451; }
+.rc-name { font-size: 16px; font-weight: 500; }
+.rc-badges { justify-content: flex-end; }
+.rc-issues { margin: 0; font-size: var(--fs-small); color: #f5c451; }
+.rc-links, .rc-status { align-items: center; }
+.rc-when { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+.rc-when[hidden] { display: none; }
+.rc-notes { min-height: 44px; resize: vertical; font-size: 14px; }
+@media (max-width: 575.98px) { .rc-item .adm-log__row { flex-direction: column; } .rc-badges { justify-content: flex-start; } }

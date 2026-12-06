@@ -20,13 +20,16 @@ supabase/
   migrations/20261127000000_pacchetto_annuale.sql  pacchetto annuale 12+2: fattura anticipata e credito di 14 canoni
   migrations/20261204000000_bonifici.sql        incasso con bonifico periodico: copertura, ritardi, mesi gratis, pacchetto
   migrations/20261206000000_pacchetto_scontato_restyling.sql  pacchetto annuale a prezzo fisso scontato, restyling dopo 36 mesi
+  migrations/20261207000000_ricerca_clienti.sql attività trovate in zona: contatti, note, ricontatti
   functions/daily-digest/                       email del mattino: bonifici in ritardo, pacchetti in scadenza, 36 mesi
   functions/stripe-webhook/                     riceve i webhook Stripe e manda gli avvisi email
   functions/apply-loyalty-price/                applica la tariffa ridotta su Stripe e nel database
   functions/ticket-notify/                      email all'admin per ogni nuova richiesta di un cliente
   functions/annual-package/                     crea o annulla la fattura Stripe del pacchetto annuale
+  functions/prospect-search/                    ricerca clienti: attività in zona da Google Maps e controllo dei siti
 admin.html, css/admin.css, js/admin.js          gestionale
 ticket.html, js/ticket.js                       area clienti: richieste e storico
+ricerca.html, js/ricerca.js                     ricerca clienti in zona (stesso login del gestionale)
 js/supabase-config.js                           URL e chiave anon del progetto (usato da entrambe)
 ```
 
@@ -42,6 +45,7 @@ js/supabase-config.js                           URL e chiave anon del progetto (
 9. **Pacchetto annuale 12+2** con fattura anticipata e credito su Stripe: fatto
 10. **Bonifico periodico al posto di Stripe**, con email del mattino: fatto
 11. **Pacchetto annuale scontato** (niente più mesi in regalo) e **restyling incluso dopo 36 mesi**: fatto
+12. **Ricerca clienti in zona** (`ricerca.html`, `functions/prospect-search`): fatto, serve la chiave Google Maps
 
 ## Messa in funzione (passi 1, 2 e 3)
 
@@ -62,7 +66,7 @@ js/supabase-config.js                           URL e chiave anon del progetto (
   `20261120000000_gestionale.sql`, `20261120010000_portale_clienti.sql`, `20261120020000_stripe.sql`,
   `20261120030000_avvisi_36_mesi.sql`, `20261121000000_modifiche_dal_pagamento.sql`,
   `20261121010000_avvisi_ticket.sql`, `20261126000000_porta_un_amico.sql`, `20261127000000_pacchetto_annuale.sql`,
-  `20261204000000_bonifici.sql`, `20261206000000_pacchetto_scontato_restyling.sql`.
+  `20261204000000_bonifici.sql`, `20261206000000_pacchetto_scontato_restyling.sql`, `20261207000000_ricerca_clienti.sql`.
 - In alternativa, con la Supabase CLI: `supabase link` e poi `supabase db push`.
 
 ### 3. Crea il tuo utente admin
@@ -349,3 +353,40 @@ e clienti vicini ai 36 mesi. Se non c'è niente, non arriva nulla.
 
 GitHub sospende i workflow programmati dopo 60 giorni senza modifiche al repository: ti avvisa per email, basta riattivarlo.
 Anche senza email, il gestionale mostra gli stessi avvisi quando lo apri.
+
+## Ricerca clienti in zona (passo 12)
+
+`ricerca.html` (link «Ricerca clienti» in alto nel gestionale, stesso login) cerca su Google Maps un tipo di attività
+entro 5, 10, 20, 30 o 50 km da una zona e tiene **solo**:
+
+| Criterio | Come lo riconosce |
+|---|---|
+| Senza sito né social | su Google Maps non c'è un sito, oppure c'è solo una scheda su un portale (TripAdvisor, PagineGialle, TheFork…) |
+| Solo social | il «sito» su Google è Facebook, Instagram, Linktree, TikTok…; oppure segni tu «Ha i social» su un'attività senza sito |
+| Sito vecchio o fatto male | la funzione apre la home e dà punti: non adatto al telefono, senza HTTPS, copyright vecchio, Flash, frame, tabelle, WordPress/Joomla vecchi, FrontPage, dominio gratuito o parcheggiato, sito in costruzione, sito che non si apre o dà errore. Da 3 punti in su resta in elenco, con i motivi |
+
+Le attività con un sito a posto, quelle chiuse per sempre e quelle fuori dal raggio non vengono salvate.
+I siti che bloccano i controlli automatici vengono scartati (la pagina dice quanti sono).
+Google non dice se un'attività ha i social: per quelle senza sito ci sono i pulsanti «Cerca Instagram» e «Cerca Facebook» e la scelta «Social: da controllare / Nessun social / Ha i social».
+
+Per ogni attività: telefono, WhatsApp (solo cellulari), sito, Google Maps, stato (**Da contattare**, **Contattata**,
+**Interessata in futuro** con la data in cui richiamare, **Non interessata**, **Cliente**) e note.
+Una nuova ricerca aggiorna i dati di Google ma non tocca mai stato, note e social.
+Chi va richiamato oggi compare per primo, evidenziato in giallo.
+
+### Chiave Google Maps
+1. Su https://console.cloud.google.com crea un progetto e collega un account di fatturazione (serve una carta).
+2. **APIs & Services → Library**: attiva **Places API (New)**.
+3. **APIs & Services → Credentials → Create credentials → API key**. Poi **Edit API key**:
+   in «API restrictions» scegli **Restrict key** e seleziona solo **Places API (New)**. Lascia «Application restrictions» su None:
+   la chiave la usa solo la funzione su Supabase, mai il browser.
+4. **Billing → Budgets & alerts**: crea un budget (es. 5 €) con avviso email, così sai subito se superi la parte gratuita.
+5. Inserisci la chiave:
+   - online: `supabase secrets set GOOGLE_MAPS_API_KEY=...` e `supabase functions deploy prospect-search`;
+   - in locale: aggiungi `GOOGLE_MAPS_API_KEY=...` in `supabase/functions/.env` (mai nel repository) e avvia
+     `npx supabase@2.20.12 functions serve` (le CLI più nuove non leggono questo `config.toml`).
+
+**Costi.** Ogni ricerca usa fino a 3 chiamate «Text Search» con sito e telefono (tariffa Enterprise di Google), più una per
+trovare la zona quando la cambi. Google regala circa 1.000 chiamate Enterprise al mese: sono circa 300 ricerche.
+Oltre si paga (circa 35 $ ogni 1.000 chiamate). Il contatore è in Google Cloud → APIs & Services → Places API (New) → Metrics.
+Ogni ricerca restituisce al massimo 60 attività: per zone grandi cerca tipi più precisi o riduci il raggio.

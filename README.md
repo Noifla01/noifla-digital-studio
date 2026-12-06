@@ -57,4 +57,6 @@ Ogni push su `main` ripubblica il sito da solo. Ogni altro branch riceve un'ante
 
 ## Gestionale (area riservata)
 `admin.html` è il gestionale clienti, ticket e abbonamenti, collegato a Supabase.
+`ricerca.html` (link «Ricerca clienti» nel gestionale) trova attività in zona senza sito, con solo i social o con un sito vecchio,
+e tiene traccia di contatti e note. Usa Google Maps: serve una chiave, vedi `supabase/README.md` (passo 12).
 Il sito pubblico non dipende da Supabase. Istruzioni e stato dei passi: `supabase/README.md`.

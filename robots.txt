@@ -4,6 +4,7 @@ Disallow: /privacy-policy
 Disallow: /cookie-policy
 Disallow: /admin
 Disallow: /ticket
+Disallow: /ricerca
 
 # TODO: con il dominio definitivo aggiornare questo indirizzo
 Sitemap: https://noifla-digital-studio.pages.dev/sitemap.xml

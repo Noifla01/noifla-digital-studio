@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <!-- regole di sicurezza del browser: solo risorse da questo sito, jsdelivr, Google Fonts e Supabase -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' https://cdn.jsdelivr.net https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co http://127.0.0.1:54321 ws://127.0.0.1:54321; object-src 'none'; base-uri 'none'; form-action 'self'">
+  <script src="js/frame-guard.js"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ricerca clienti · Noifla Digital Studio</title>
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#05080f">
+  <meta name="color-scheme" content="dark">
+  <link rel="icon" href="images/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500&display=swap">
+  <link rel="stylesheet" href="css/style.css?v=11">
+  <link rel="stylesheet" href="css/admin.css?v=8">
+</head>
+<body class="adm">
+
+<main class="adm-center" id="viewConfig" hidden>
+  <div class="adm-card adm-narrow">
+    <h1 class="adm-h1">Configura Supabase</h1>
+    <p class="adm-muted">Inserisci l'URL del progetto e la chiave <code>anon</code> in <code>js/supabase-config.js</code>. Le istruzioni sono in <code>supabase/README.md</code>.</p>
+  </div>
+</main>
+
+<main class="adm-center" id="viewLogin" hidden>
+  <div class="adm-card adm-narrow">
+    <h1 class="adm-h1">Ricerca clienti</h1>
+    <p class="adm-muted" id="loginMsg">Per usare questa pagina entra prima nel gestionale con il tuo account.</p>
+    <a class="pill pill--solid pill--lg w-100" href="admin.html">Vai al gestionale</a>
+  </div>
+</main>
+
+<div id="viewApp" hidden>
+  <header class="adm-top">
+    <a class="adm-brand" href="admin.html"><svg class="wm" viewBox="0 0 214 64" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><g fill="none" stroke="currentColor" stroke-width="7"><path d="M4 24V60M4 41A15 15 0 0 1 34 41V60"/><circle cx="63" cy="42" r="17.5"/><path d="M95 26V60M95 7V16"/><path d="M117 60V17A10 10 0 0 1 127 7H136M106 27H134"/><path d="M148 4V60"/><circle cx="178" cy="42" r="17.5"/><path d="M195.5 24V60"/></g><rect class="wm-dot" x="204" y="53" width="7" height="7" fill="currentColor"/></svg><span>Gestionale</span></a>
+    <nav class="adm-tabs" aria-label="Sezioni">
+      <a class="pill" href="admin.html">Clienti e ticket</a>
+      <a class="pill is-active" href="ricerca.html" aria-current="page">Ricerca clienti</a>
+    </nav>
+    <div class="adm-user"><span class="adm-muted" id="userEmail"></span><button class="pill" type="button" id="logoutBtn">Esci</button></div>
+  </header>
+
+  <main class="adm-main">
+    <section class="adm-stats" aria-label="Riepilogo">
+      <div class="adm-stat"><span class="adm-stat__n" id="stTodo">–</span><span class="adm-stat__l">da contattare</span></div>
+      <div class="adm-stat"><span class="adm-stat__n" id="stDone">–</span><span class="adm-stat__l">già contattate</span></div>
+      <div class="adm-stat adm-stat--warn"><span class="adm-stat__n" id="stFollow">–</span><span class="adm-stat__l">da ricontattare oggi</span></div>
+      <div class="adm-stat"><span class="adm-stat__n" id="stNo">–</span><span class="adm-stat__l">non interessate</span></div>
+    </section>
+
+    <!-- nuova ricerca su Google Maps -->
+    <form class="adm-inline-form rc-search" id="searchForm" novalidate>
+      <strong>Cerca attività in zona</strong>
+      <div class="rc-search__grid">
+        <div class="field"><label for="sZone">Zona</label><input id="sZone" maxlength="160" placeholder="Es. Ravenna, Lugo RA, via Roma 1 Faenza" autocomplete="off" required></div>
+        <div class="field"><label for="sRadius">Raggio</label>
+          <select id="sRadius">
+            <option value="5">5 km</option><option value="10" selected>10 km</option><option value="20">20 km</option><option value="30">30 km</option><option value="50">50 km</option>
+          </select>
+        </div>
+        <div class="field"><label for="sQuery">Tipo di attività</label><input id="sQuery" maxlength="120" list="sQueryList" placeholder="Es. pizzeria, parrucchiere, idraulico" autocomplete="off" required></div>
+      </div>
+      <datalist id="sQueryList">
+        <option value="ristorante"><option value="pizzeria"><option value="trattoria"><option value="bar"><option value="pasticceria"><option value="gelateria">
+        <option value="panificio"><option value="macelleria"><option value="parrucchiere"><option value="barbiere"><option value="centro estetico">
+        <option value="nail center"><option value="idraulico"><option value="elettricista"><option value="impresa edile"><option value="imbianchino">
+        <option value="falegname"><option value="fabbro"><option value="officina meccanica"><option value="carrozzeria"><option value="gommista">
+        <option value="fiorista"><option value="negozio di abbigliamento"><option value="ferramenta"><option value="palestra"><option value="bed and breakfast">
+        <option value="agriturismo"><option value="studio fisioterapico"><option value="toelettatura"><option value="lavanderia"><option value="impresa di pulizie">
+      </datalist>
+      <div class="adm-actions">
+        <button class="pill pill--solid" type="submit" id="searchBtn">Cerca su Google Maps</button>
+        <span class="adm-hint" id="searchHint">Un tipo di attività alla volta. Restano solo chi non ha un sito, chi ha solo i social e chi ha un sito vecchio o fatto male. Il controllo dei siti può richiedere un minuto.</span>
+      </div>
+      <div class="adm-alert" id="searchResult" hidden></div>
+    </form>
+
+    <!-- elenco salvato -->
+    <section>
+      <div class="adm-bar">
+        <input class="adm-input" type="search" id="fText" placeholder="Cerca per nome, indirizzo, note…" aria-label="Cerca nell'elenco">
+        <select class="adm-input adm-input--auto" id="fStatus" aria-label="Stato del contatto">
+          <option value="aperte">Da lavorare (senza i non interessati)</option>
+          <option value="da_contattare">Da contattare</option>
+          <option value="contattato">Contattate</option>
+          <option value="interessato_futuro">Interessate in futuro</option>
+          <option value="ricontattare">Da ricontattare oggi</option>
+          <option value="non_interessato">Non interessate</option>
+          <option value="cliente">Diventate clienti</option>
+          <option value="tutte">Tutte</option>
+        </select>
+        <label class="rc-check"><input type="checkbox" id="fNear" checked> Solo nel raggio della zona</label>
+        <label class="rc-check"><input type="checkbox" id="fLast"> Solo l'ultima ricerca</label>
+      </div>
+      <div class="adm-bar" role="group" aria-label="Criteri">
+        <label class="rc-check"><input type="checkbox" class="fKind" value="nessun_sito" checked> Senza sito né social</label>
+        <label class="rc-check"><input type="checkbox" class="fKind" value="solo_social" checked> Solo social</label>
+        <label class="rc-check"><input type="checkbox" class="fKind" value="sito_vecchio" checked> Sito vecchio o fatto male</label>
+        <span class="adm-hint" id="listCount"></span>
+      </div>
+      <ol class="adm-log rc-list" id="list"></ol>
+    </section>
+  </main>
+</div>
+
+<div class="adm-toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" integrity="sha256-hZaWX+kY5lZgChtWjToWj1wNPSKmAIhrtvRKZVXbAec=" crossorigin="anonymous"></script>
+<script src="js/supabase-config.js"></script>
+<script src="js/ricerca.js?v=1"></script>
+</body>
+</html>
