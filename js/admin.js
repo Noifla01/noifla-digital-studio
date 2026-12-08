@@ -270,7 +270,35 @@
     $('#stFailed').textContent = cs.filter(function (c) { return LATE.indexOf(c.bank_stage) >= 0 || c.last_payment_status === 'fallito'; }).length;
     $('#stLoyalty').textContent = cs.filter(function (c) { return c.loyalty_state === 'in_arrivo' || c.loyalty_state === 'da_applicare'; }).length;
     $('#stTickets').textContent = state.tickets.filter(function (t) { return t.status === 'aperto' || t.status === 'in_lavorazione'; }).length;
+    markStats();
   }
+  // riquadro acceso: quello che corrisponde alla scheda e al filtro in uso
+  function markStats() {
+    $$('.adm-stat--btn').forEach(function (b) {
+      var v = b.dataset.view;
+      var on = state.view === v && (v === 'clients' ? $('#clientFilter').value === b.dataset.filter
+        : $('#ticketStatusFilter').value === b.dataset.filter && !$('#ticketClientFilter').value);
+      b.classList.toggle('is-active', on);
+      b.setAttribute('aria-pressed', String(on));
+    });
+  }
+  $$('.adm-stat--btn').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var v = b.dataset.view, on = b.classList.contains('is-active');
+      showView(v);
+      if (v === 'clients') {
+        $('#clientFilter').value = on ? 'all' : b.dataset.filter;
+        if (!on) $('#clientSearch').value = '';
+        renderClients();
+      } else {
+        $('#ticketStatusFilter').value = on ? 'all' : 'open';
+        $('#ticketClientFilter').value = '';
+        renderTickets();
+      }
+      markStats();
+      $(v === 'clients' ? '#paneClients' : '#paneTickets').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  });
 
   /* ---------- badge ricorrenti ---------- */
   function loyaltyBadge(c) {
@@ -297,6 +325,9 @@
     var f = $('#clientFilter').value;
     var rows = state.clients.filter(function (c) {
       if (f === 'attention' && !needsAttention(c)) return false;
+      // stessi criteri dei riquadri in alto
+      if (f === 'late' && !(LATE.indexOf(c.bank_stage) >= 0 || c.last_payment_status === 'fallito')) return false;
+      if (f === 'loyalty' && !(c.loyalty_state === 'in_arrivo' || c.loyalty_state === 'da_applicare')) return false;
       if (['attivo', 'in_rinnovo', 'scaduto'].indexOf(f) >= 0 && c.subscription_status !== f) return false;
       if (f === 'm_stripe' && c.payment_method !== 'stripe') return false;
       if (f === 'm_bonifico' && c.payment_method !== 'bonifico') return false;
@@ -327,7 +358,7 @@
     $('#clientEmpty').hidden = rows.length > 0;
   }
   $('#clientSearch').addEventListener('input', renderClients);
-  $('#clientFilter').addEventListener('change', renderClients);
+  $('#clientFilter').addEventListener('change', function () { renderClients(); markStats(); });
 
   /* ---------- tabella ticket ---------- */
   function renderTicketFilters() {
@@ -383,17 +414,19 @@
     });
     $('#ticketEmpty').hidden = rows.length > 0;
   }
-  $('#ticketStatusFilter').addEventListener('change', renderTickets);
-  $('#ticketClientFilter').addEventListener('change', renderTickets);
+  $('#ticketStatusFilter').addEventListener('change', function () { renderTickets(); markStats(); });
+  $('#ticketClientFilter').addEventListener('change', function () { renderTickets(); markStats(); });
 
   /* ---------- schede principali ---------- */
+  function showView(v) {
+    state.view = v;
+    $$('.adm-tabs [data-view]').forEach(function (x) { var on = x.dataset.view === v; x.classList.toggle('is-active', on); x.setAttribute('aria-selected', String(on)); });
+    $('#paneClients').hidden = v !== 'clients';
+    $('#paneTickets').hidden = v !== 'tickets';
+    markStats();
+  }
   $$('.adm-tabs [data-view]').forEach(function (b) {
-    b.addEventListener('click', function () {
-      state.view = b.dataset.view;
-      $$('.adm-tabs [data-view]').forEach(function (x) { var on = x === b; x.classList.toggle('is-active', on); x.setAttribute('aria-selected', String(on)); });
-      $('#paneClients').hidden = state.view !== 'clients';
-      $('#paneTickets').hidden = state.view !== 'tickets';
-    });
+    b.addEventListener('click', function () { showView(b.dataset.view); });
   });
 
   /* ---------- scheda cliente ---------- */
