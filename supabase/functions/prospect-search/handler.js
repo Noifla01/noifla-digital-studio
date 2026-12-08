@@ -339,3 +339,17 @@ export async function searchProspects(input, deps) {
     seen: discarded,
   };
 }
+
+// «Ricontrolla»: un'attività già salvata ha messo un sito nel frattempo? Una chiamata Place Details e il controllo del sito.
+export async function recheckPlace(placeId, deps) {
+  if (!placeId) return { ok: false, status: 400, error: 'Attività non valida.' };
+  const p = await details(deps, placeId);
+  const website = p.websiteUri || null;
+  if (p.businessStatus === 'CLOSED_PERMANENTLY') {
+    return { ok: true, closed: true, kind: null, website, site_score: null, site_issues: ['su Google risulta chiusa per sempre'] };
+  }
+  const link = classifyLink(website);
+  if (link) return { ok: true, closed: false, kind: link.kind, website, site_score: null, site_issues: link.issues };
+  const s = await checkSite(website, deps);
+  return { ok: true, closed: false, kind: s.kind, website, site_score: s.score, site_issues: s.issues };
+}

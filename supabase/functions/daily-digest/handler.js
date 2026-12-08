@@ -1,4 +1,4 @@
-// Email del mattino all'admin: bonifici in ritardo, pacchetti annuali in scadenza, 36 mesi.
+// Email del mattino all'admin: pagamenti in ritardo, pacchetti annuali in scadenza, 36 mesi, attività da richiamare.
 // Logica separata da index.ts per poterla provare senza Deno.
 
 const euro = (v) => Number(v).toLocaleString('it-IT', { style: 'currency', currency: 'EUR' });
@@ -12,12 +12,13 @@ const STAGE = {
   da_chiudere: 'chiudi il contratto e segnalo come scaduto',
 };
 
-// d = risultato di bank_digest(); loyalty = righe di loyalty_pending_notifications()
-export function digestEmail(d, loyalty, adminUrl) {
+// d = risultato di bank_digest(); loyalty = righe di loyalty_pending_notifications();
+// calls = righe di prospects_followups() (ricerca clienti: chi va richiamato oggi)
+export function digestEmail(d, loyalty, adminUrl, calls = []) {
   const overdue = d?.overdue ?? [];
   const ending = d?.packages_ending ?? [];
   const unlinked = d?.unlinked_stripe ?? 0;
-  if (!overdue.length && !ending.length && !loyalty.length && !unlinked) return null;
+  if (!overdue.length && !ending.length && !loyalty.length && !unlinked && !calls.length) return null;
 
   const lines = ['Le cose da fare oggi, dal gestionale.', ''];
   if (overdue.length) {
@@ -50,6 +51,17 @@ export function digestEmail(d, loyalty, adminUrl) {
   if (unlinked) {
     lines.push(`PAGAMENTI STRIPE NON COLLEGATI (${unlinked}) · arrivati per un cliente Stripe che non è in nessuna scheda: controlla nel gestionale`, '');
   }
+  if (calls.length) {
+    const today = new Date().toISOString().slice(0, 10);
+    lines.push(`DA RICHIAMARE (${calls.length}) · ricerca clienti`);
+    for (const r of calls) {
+      const late = r.follow_up_on < today ? ` (era per il ${day(r.follow_up_on)})` : '';
+      const last = String(r.notes || '').split('\n')[0];
+      lines.push(`• ${r.name}${r.category ? ` (${r.category})` : ''}${r.phone ? `: tel. ${r.phone}` : ''}${late}.` +
+        (last ? ` Ultima nota: ${last}` : ''));
+    }
+    lines.push('');
+  }
   lines.push(adminUrl ? `Apri il gestionale: ${adminUrl}` : 'Apri il gestionale per i dettagli.');
 
   const parts = [];
@@ -57,6 +69,7 @@ export function digestEmail(d, loyalty, adminUrl) {
   if (unlinked) parts.push(unlinked === 1 ? '1 pagamento Stripe da collegare' : `${unlinked} pagamenti Stripe da collegare`);
   if (ending.length) parts.push(ending.length === 1 ? '1 pacchetto in scadenza' : `${ending.length} pacchetti in scadenza`);
   if (loyalty.length) parts.push(loyalty.length === 1 ? '1 cliente ai 36 mesi' : `${loyalty.length} clienti ai 36 mesi`);
+  if (calls.length) parts.push(calls.length === 1 ? '1 attività da richiamare' : `${calls.length} attività da richiamare`);
   return { subject: `Noifla · ${parts.join(', ')}`, text: lines.join('\n') };
 }
 
@@ -65,7 +78,9 @@ export async function runDigest(rpc, send, adminUrl) {
   const tick = await rpc('bank_tick', {});
   const d = await rpc('bank_digest', {});
   const loyalty = (await rpc('loyalty_pending_notifications', {})) || [];
-  const mail = digestEmail(d, loyalty, adminUrl);
+  let calls = [];
+  try { calls = (await rpc('prospects_followups', {})) || []; } catch (_) { calls = []; }   // senza la ricerca clienti: niente richiami
+  const mail = digestEmail(d, loyalty, adminUrl, calls);
   if (!mail) return { tick, email: 'niente da segnalare' };
   if (!send) return { tick, email: 'email non configurate', subject: mail.subject };
   await send(mail);

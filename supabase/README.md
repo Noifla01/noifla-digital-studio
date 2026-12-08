@@ -23,6 +23,7 @@ supabase/
   migrations/20261207000000_ricerca_clienti.sql attività trovate in zona: contatti, note, ricontatti
   migrations/20261208000000_stripe_principale.sql  Stripe metodo principale: metodo per cliente, link di pagamento
   migrations/20261209000000_ricerca_risparmio.sql  ricerca clienti a risparmio: attività già viste e storico ricerche
+  migrations/20261210000000_ricerca_contatti.sql   ricerca clienti: esito chiamate, tentativi, richiami nell'email, collegamento al cliente
   functions/daily-digest/                       email del mattino: bonifici in ritardo, pacchetti in scadenza, 36 mesi
   functions/stripe-webhook/                     riceve i webhook Stripe e manda gli avvisi email
   functions/stripe-checkout/                    link di pagamento Stripe (abbonamento) e link della fattura non pagata
@@ -398,6 +399,23 @@ a pagamento **solo delle attività mai viste**: fino a 2 nuove una per una (Plac
 - **Aggiorna elenco**: cambi zona o raggio e vedi le attività già salvate lì, senza cercare su Google. Il centro della zona
   si prende dalle zone già cercate o si stima dalle attività salvate in quel paese; solo una zona mai vista costa 1 chiamata.
 - **Ricerche già fatte**: lo storico (`prospect_searches`) con giorno, zona, raggio, mestieri, nuove trovate e chiamate a pagamento.
+
+**Telefonate e clienti** (`migrations/20261210000000_ricerca_contatti.sql`).
+- **Esito con un tocco**: «Non risponde», «Da richiamare» (richiamo fra 2 giorni, la data si cambia) e «Passare di persona».
+  Ogni tocco conta un tentativo e scrive una riga datata nelle note. Dopo 3 tentativi, se l'ultimo è «Non risponde», l'attività scende in fondo
+  (tranne nell'ordine alfabetico). Il filtro «Da visitare di persona» raccoglie quelle da girare a piedi.
+- **Prima da chiamare**: ordine per punteggio (senza niente > solo social > sito vecchio, più recensioni e voto ≥ 4, più vicine,
+  e prima chi va richiamato oggi).
+- Etichetta **«Senza sito da almeno…»**: da quando l'attività è stata trovata la prima volta (Google non dà la data di apertura).
+- **Ricontrolla sito**: 1 chiamata (Place Details) prima di telefonare. Se ora ha un sito a posto esce da quelle da lavorare;
+  se su Google risulta chiusa diventa «Non interessata».
+- **Mappa**: vista Elenco/Mappa con OpenStreetMap (Leaflet da jsdelivr, gratuito, nessuna chiave), colori per criterio,
+  indicazioni stradali di Google Maps nel fumetto. Per organizzare un giro di visite.
+- **Come va per mestiere**: trovate, contattate, in futuro, clienti, no e percentuale di sì per ogni mestiere cercato.
+- **Crea cliente nel gestionale**: apre `admin.html` con la scheda nuovo cliente già compilata (nome, telefono, sito vecchio).
+  Al salvataggio l'attività diventa «Cliente», si collega al cliente (poi il tasto diventa «Apri il cliente»)
+  e categoria, indirizzo, link e note della ricerca finiscono in una nota «Altro» del cliente.
+- **Email del mattino**: la sezione «Da richiamare» elenca le attività con il richiamo arrivato (anche in ritardo).
 
 ### Chiave Google Maps
 1. Su https://console.cloud.google.com crea un progetto e collega un account di fatturazione (serve una carta).

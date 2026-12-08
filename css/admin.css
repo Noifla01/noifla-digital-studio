@@ -194,3 +194,19 @@ select.adm-input { appearance: auto; }
 .rc-hist > summary { cursor: pointer; list-style: revert; }
 .rc-hist > summary .adm-hint { margin-left: 6px; }
 .rc-hist__list { margin-top: 12px; max-height: 420px; overflow: auto; }
+
+/* ricerca clienti: esito chiamata, vista mappa e statistiche per mestiere */
+.rc-outcome { margin-top: 8px; }
+.rc-view { display: inline-flex; gap: 6px; margin-left: auto; }
+.rc-map { margin-bottom: 16px; }
+.rc-map[hidden], .rc-list[hidden] { display: none !important; }
+#map { height: 520px; border-radius: 12px; border: 1px solid var(--line, rgba(255,255,255,.12)); background: #0b1220; }
+.rc-map .leaflet-popup-content { color: #0b1220; font-size: 14px; line-height: 1.4; }
+.rc-pop strong { display: block; margin-bottom: 2px; }
+.rc-pop__links { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; }
+.rc-stats-wrap { overflow-x: auto; margin-top: 12px; }
+.rc-stats { width: 100%; border-collapse: collapse; font-size: 14px; }
+.rc-stats th, .rc-stats td { padding: 6px 10px; border-bottom: 1px solid var(--line, rgba(255,255,255,.08)); text-align: right; white-space: nowrap; }
+.rc-stats th:first-child, .rc-stats tbody th { text-align: left; font-weight: 500; }
+.rc-stats thead th { color: var(--muted); font-weight: 400; }
+@media (max-width: 575.98px) { #map { height: 420px; } }

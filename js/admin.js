@@ -114,6 +114,38 @@
     $('#userEmail').textContent = session.user.email || '';
     show('#viewApp');
     await refreshAll();
+    await openFromLink();
+  }
+
+  /* ---------- arrivo dalla ricerca clienti: ?da_ricerca=<attività> o ?cliente=<cliente> ---------- */
+  var UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  async function openFromLink() {
+    var q = new URLSearchParams(location.search);
+    var cid = q.get('cliente'), pid = q.get('da_ricerca');
+    if (!cid && !pid) return;
+    history.replaceState(null, '', 'admin.html');   // ricaricando la pagina non si riapre
+    if (cid && UUID.test(cid)) { if (clientById(cid)) openClient(cid); else toast('Cliente non trovato', true); return; }
+    if (!pid || !UUID.test(pid)) return;
+    var r = await sb.from('prospects').select('*').eq('id', pid).maybeSingle();
+    if (r.error || !r.data) { toast('Attività della ricerca non trovata', true); return; }
+    var p = r.data;
+    if (p.client_id && clientById(p.client_id)) { openClient(p.client_id); return; }
+    await openClient(null);
+    state.fromProspect = p;
+    var f = $('#clientForm');
+    f.elements.business_name.value = p.name || '';
+    f.elements.phone.value = p.phone || '';
+    if (p.kind === 'sito_vecchio' && p.website) f.elements.site_url.value = p.website;
+    toast('Scheda compilata da «' + p.name + '»: completa e salva');
+  }
+  // dopo il salvataggio: l'attività diventa «Cliente» nella ricerca e i suoi dati finiscono in una nota
+  async function linkProspect(p, clientId) {
+    var l = await sb.rpc('prospect_link_client', { p_id: p.id, p_client_id: clientId });
+    if (l.error) { toast('Cliente creato, ma la ricerca non è stata aggiornata: ' + errText(l.error), true); return; }
+    var body = ['Dalla ricerca clienti (' + ({ nessun_sito: 'senza sito', sito_vecchio: 'sito vecchio' }[p.kind] || p.kind) + ')',
+      p.category, p.address, p.website ? 'Sito o pagina: ' + p.website : null, p.maps_url ? 'Google Maps: ' + p.maps_url : null,
+      p.notes ? 'Note della ricerca:\n' + p.notes : null].filter(Boolean).join('\n');
+    await sb.from('client_notes').insert({ client_id: clientId, kind: 'altro', body: body.slice(0, 5000) });
   }
 
   /* ---------- login / logout ---------- */
@@ -521,8 +553,8 @@
     getDrawer().show();
     if (state.current) { loadNotes(); loadClientTickets(); loadPayments(); loadReferral(); loadPackage(); }
   }
-  $('#newClientBtn').addEventListener('click', function () { openClient(null); });
-  $('#clientDrawer').addEventListener('hidden.bs.offcanvas', function () { state.current = null; });
+  $('#newClientBtn').addEventListener('click', function () { state.fromProspect = null; openClient(null); });
+  $('#clientDrawer').addEventListener('hidden.bs.offcanvas', function () { state.current = null; state.fromProspect = null; });
 
   function clientError(msg) { var e = $('#clientError'); e.textContent = msg || ''; e.hidden = !msg; }
   $('#clientForm').addEventListener('submit', async function (ev) {
@@ -562,6 +594,7 @@
       ? await sb.from('clients').update(data).eq('id', state.current.id).select('id').single()
       : await sb.from('clients').insert(data).select('id').single();
     if (r.error) { btn.disabled = false; clientError(errText(r.error)); return; }
+    if (!state.current && state.fromProspect) { await linkProspect(state.fromProspect, r.data.id); state.fromProspect = null; }
     // presentatore (promo «Porta un amico»): si collega dal codice amico, con i controlli nel database
     var code = f.elements.referrer_code.value.trim().toUpperCase();
     var oldCode = (state.current && state.current.referred_by_code) || '';

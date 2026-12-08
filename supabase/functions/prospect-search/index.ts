@@ -11,12 +11,13 @@
 //   { action: 'geocode', query: 'Ravenna' }                                  -> { lat, lng, label }
 //   { action: 'search', lat, lng, radius_km: 5…100, query: 'pizzeria', deep: false, zone: 'Ravenna RA' }
 //        -> attività NUOVE salvate + statistiche
+//   { action: 'recheck', id: '<uuid attività>' }   -> ricontrolla il sito (1 chiamata Place Details) e aggiorna l'attività
 // Le attività già salvate o scartate di recente non si richiedono a Google (prospects_known): costano zero.
 // Le nuove da contattare si salvano con prospects_upsert, le scartate con prospects_mark_seen, e ogni ricerca
 // finisce nello storico (prospect_searches). Tutto con il login dell'admin (valgono le regole RLS).
 
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
-import { geocode, searchProspects } from './handler.js';
+import { geocode, recheckPlace, searchProspects } from './handler.js';
 
 const apiKey = Deno.env.get('GOOGLE_MAPS_API_KEY') ?? '';
 const allowed = (Deno.env.get('ALLOWED_ORIGINS') ?? '').split(',').map((s) => s.trim()).filter(Boolean);
@@ -62,6 +63,23 @@ Deno.serve(async (req) => {
     if (body.action === 'geocode') {
       const r = await geocode(body.query, deps);
       return Response.json(r, { status: r.ok ? 200 : r.status, headers });
+    }
+    if (body.action === 'recheck') {
+      const id = typeof body.id === 'string' && /^[0-9a-f-]{36}$/i.test(body.id) ? body.id : '';
+      const { data: p, error: pErr } = await supabase.from('prospects').select('id, place_id, kind, status').eq('id', id).maybeSingle();
+      if (pErr || !p) return Response.json({ ok: false, error: 'Attività non trovata.' }, { status: 404, headers });
+      const r = await recheckPlace(p.place_id, deps);
+      if (!r.ok) return Response.json(r, { status: r.status, headers });
+      const bad = ['nessun_sito', 'solo_social', 'sito_vecchio'].includes(r.kind as string);
+      const patch: Record<string, unknown> = { website: r.website, checked_at: new Date().toISOString(), site_issues: r.site_issues };
+      let esito = 'ancora_senza';
+      if (r.closed) { patch.status = 'non_interessato'; patch.follow_up_on = null; esito = 'chiusa'; }
+      else if (bad) { patch.kind = r.kind; patch.site_score = r.site_score; patch.site_ok_now = false; }
+      else if (r.kind === 'sito_ok') { patch.site_ok_now = true; patch.site_score = r.site_score; patch.site_issues = ['ora ha un sito a posto']; esito = 'sito_ok'; }
+      else { esito = 'non_controllato'; }
+      const { data: upd, error: uErr } = await supabase.from('prospects').update(patch).eq('id', id).select().single();
+      if (uErr) throw new Error('Database: ' + uErr.message);
+      return Response.json({ ok: true, esito, prospect: upd }, { headers });
     }
     if (body.action !== 'search') return Response.json({ error: 'Azione non valida' }, { status: 400, headers });
 
