@@ -22,6 +22,7 @@ supabase/
   migrations/20261206000000_pacchetto_scontato_restyling.sql  pacchetto annuale a prezzo fisso scontato, restyling dopo 36 mesi
   migrations/20261207000000_ricerca_clienti.sql attività trovate in zona: contatti, note, ricontatti
   migrations/20261208000000_stripe_principale.sql  Stripe metodo principale: metodo per cliente, link di pagamento
+  migrations/20261209000000_ricerca_risparmio.sql  ricerca clienti a risparmio: attività già viste e storico ricerche
   functions/daily-digest/                       email del mattino: bonifici in ritardo, pacchetti in scadenza, 36 mesi
   functions/stripe-webhook/                     riceve i webhook Stripe e manda gli avvisi email
   functions/stripe-checkout/                    link di pagamento Stripe (abbonamento) e link della fattura non pagata
@@ -383,8 +384,18 @@ L'elenco salvato si sfoglia a pagine da 25 (1, 2, 3…).
 
 Per ogni attività: telefono, WhatsApp (solo cellulari), sito, Google Maps, stato (**Da contattare**, **Contattata**,
 **Interessata in futuro** con la data in cui richiamare, **Non interessata**, **Cliente**) e note.
-Una nuova ricerca aggiorna i dati di Google ma non tocca mai stato, note e social.
-Chi va richiamato oggi compare per primo, evidenziato in giallo.
+Stato, note e social li scrivi solo tu: una nuova ricerca non li tocca mai.
+
+**Ricerca a risparmio** (`migrations/20261209000000_ricerca_risparmio.sql`). Per ogni pagina la funzione chiede a Google
+prima solo gli **identificativi** delle attività (Text Search «IDs Only»: gratuita e senza limiti), poi i dettagli
+a pagamento **solo delle attività mai viste**: fino a 2 nuove una per una (Place Details), da 3 in su la pagina intera.
+- Sono «già viste» le attività salvate e quelle scartate di recente (`prospect_seen`, solo l'identificativo e il giudizio):
+  sito a posto e chiuse per 6 mesi (poi il sito si ricontrolla), sito che blocca i controlli e fuori raggio per 30 giorni.
+- Ripetere una zona già cercata costa poco o niente. Nelle zone con molte attività Google non dà sempre le stesse 60:
+  le prime ripetizioni possono trovarne ancora qualcuna nuova e pagare qualche chiamata.
+- Le attività **nuove** dell'ultima ricerca stanno in cima con l'etichetta «Nuova» (filtro «Solo le nuove dell'ultima ricerca»).
+- **Ordina per**: nuove prima (poi chi va richiamato oggi), nome dalla A alla Z, più vicine, più recensioni su Google, sito peggiore prima.
+- **Ricerche già fatte**: lo storico (`prospect_searches`) con giorno, zona, raggio, mestieri, nuove trovate e chiamate a pagamento.
 
 ### Chiave Google Maps
 1. Su https://console.cloud.google.com crea un progetto e collega un account di fatturazione (serve una carta).

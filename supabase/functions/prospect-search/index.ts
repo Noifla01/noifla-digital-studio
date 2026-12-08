@@ -9,8 +9,11 @@
 //
 // Corpo della richiesta:
 //   { action: 'geocode', query: 'Ravenna' }                                  -> { lat, lng, label }
-//   { action: 'search', lat, lng, radius_km: 5…100, query: 'pizzeria', deep: false } -> attività salvate + statistiche
-// Le attività trovate si salvano con prospects_upsert usando il login dell'admin (valgono le regole RLS).
+//   { action: 'search', lat, lng, radius_km: 5…100, query: 'pizzeria', deep: false, zone: 'Ravenna RA' }
+//        -> attività NUOVE salvate + statistiche
+// Le attività già salvate o scartate di recente non si richiedono a Google (prospects_known): costano zero.
+// Le nuove da contattare si salvano con prospects_upsert, le scartate con prospects_mark_seen, e ogni ricerca
+// finisce nello storico (prospect_searches). Tutto con il login dell'admin (valgono le regole RLS).
 
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
 import { geocode, searchProspects } from './handler.js';
@@ -46,7 +49,14 @@ Deno.serve(async (req) => {
 
   let body: Record<string, unknown> = {};
   try { body = await req.json(); } catch { /* corpo non valido */ }
-  const deps = { fetch, apiKey, now: new Date() };
+  const deps = {
+    fetch, apiKey, now: new Date(),
+    known: async (ids: string[], c: { lat: number; lng: number }, radiusKm: number) => {
+      const { data, error } = await supabase.rpc('prospects_known', { p_ids: ids, p_lat: c.lat, p_lng: c.lng, p_radius_km: radiusKm });
+      if (error) throw new Error('Database: ' + error.message);
+      return (data ?? []) as string[];
+    },
+  };
 
   try {
     if (body.action === 'geocode') {
@@ -65,6 +75,17 @@ Deno.serve(async (req) => {
       if (error) throw new Error('Database: ' + error.message);
       saved = data ?? [];
     }
+    if (r.seen.length) {
+      const { error } = await supabase.rpc('prospects_mark_seen', { p_rows: r.seen });
+      if (error) console.error('prospect-search scartate', error.message);   // non blocca: al massimo si ricontrollano
+    }
+    const { error: histErr } = await supabase.from('prospect_searches').insert({
+      zone: typeof body.zone === 'string' ? body.zone.slice(0, 200) : null,
+      lat: r.center.lat, lng: r.center.lng, radius_km: r.radius_km, query: r.query, deep: body.deep === true,
+      calls_paid: r.stats.chiamate, calls_free: r.stats.gratuite, in_radius: r.stats.in_raggio,
+      saved: saved.length, known: r.stats.gia_note, zone_full: r.stats.limite,
+    });
+    if (histErr) console.error('prospect-search storico', histErr.message);
     console.log('prospect-search', r.query, r.radius_km, JSON.stringify(r.stats));
     return Response.json({ ok: true, query: r.query, center: r.center, radius_km: r.radius_km, stats: r.stats, prospects: saved }, { headers });
   } catch (err) {

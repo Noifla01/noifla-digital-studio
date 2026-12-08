@@ -89,14 +89,18 @@
 
   var saved = {};
   try { saved = JSON.parse(localStorage.getItem(STORE) || '{}') || {}; } catch (e) { saved = {}; }
-  var state = { rows: [], center: saved.center || null, radius: saved.radius || 10, zone: saved.zone || '', lastIds: saved.lastIds || [] };
+  // newIds: le attività nuove dell'ultima ricerca (mai trovate prima), in alto con l'etichetta «Nuova»
+  var state = { rows: [], center: saved.center || null, radius: saved.radius || 10, zone: saved.zone || '', newIds: saved.newIds || [],
+    sort: saved.sort || 'nuove', hist: [] };
   state.page = 0;
   function persist() {
     localStorage.setItem(STORE, JSON.stringify({
-      center: state.center, radius: state.radius, zone: state.zone, lastIds: state.lastIds,
+      center: state.center, radius: state.radius, zone: state.zone, newIds: state.newIds, sort: state.sort,
       query: $('#sQuery').value, trades: checkedTrades(), deep: $('#sDeep').checked
     }));
   }
+  $('#fSort').value = state.sort;
+  $('#fSort').addEventListener('change', function () { state.sort = $('#fSort').value; persist(); state.page = 0; render(); });
 
   /* ---------- chiamate a Google del mese (contate da questo browser) ---------- */
   function monthKey() { return todayIso().slice(0, 7); }
@@ -181,16 +185,62 @@
     showCalls();
     show('#viewApp');
     await load();
+    loadHist();
   }
   $('#logoutBtn').addEventListener('click', async function () { await sb.auth.signOut(); location.href = 'admin.html'; });
 
   // keepPage: durante una ricerca l'elenco si aggiorna senza tornare alla prima pagina
   async function load(keepPage) {
-    var r = await sb.from('prospects').select('*').order('first_seen_at', { ascending: false }).limit(10000);
-    if (r.error) { toast('Elenco non caricato: ' + r.error.message, true); return; }
-    state.rows = r.data || [];
+    // Supabase ne dà al massimo 1000 per volta: le carico a blocchi
+    var all = [], STEP = 1000;
+    for (var from = 0; from < 50000; from += STEP) {
+      var r = await sb.from('prospects').select('*').order('first_seen_at', { ascending: false }).order('id').range(from, from + STEP - 1);
+      if (r.error) { toast('Elenco non caricato: ' + r.error.message, true); return; }
+      all = all.concat(r.data || []);
+      if (!r.data || r.data.length < STEP) break;
+    }
+    state.rows = all;
     if (!keepPage) state.page = 0;
     render();
+  }
+
+  /* ---------- storico delle ricerche ---------- */
+  async function loadHist() {
+    var r = await sb.from('prospect_searches').select('*').order('created_at', { ascending: false }).limit(500);
+    if (r.error) { $('#histSum').textContent = '(storico non caricato)'; return; }
+    state.hist = r.data || [];
+    renderHist();
+  }
+  // una riga per giorno, zona e raggio, con i mestieri cercati
+  function renderHist() {
+    var groups = [], by = {};
+    state.hist.forEach(function (h) {
+      var key = h.created_at.slice(0, 10) + '|' + (h.zone || '') + '|' + h.radius_km;
+      var g = by[key];
+      if (!g) { g = by[key] = { day: h.created_at, zone: h.zone || (h.lat.toFixed(3) + ', ' + h.lng.toFixed(3)), radius: h.radius_km, trades: [], paid: 0, saved: 0, known: 0, full: [] }; groups.push(g); }
+      if (g.trades.indexOf(h.query) < 0) g.trades.push(h.query);
+      g.paid += h.calls_paid; g.saved += h.saved; g.known += h.known;
+      if (h.zone_full && g.full.indexOf(h.query) < 0) g.full.push(h.query);
+    });
+    $('#histSum').textContent = groups.length ? '· ' + groups.length + (groups.length === 1 ? ' ricerca' : ' ricerche') + ', l\'ultima il ' + fmtDate(groups[0].day) : '· ancora nessuna';
+    var ul = $('#histList'); ul.textContent = '';
+    if (!groups.length) { ul.appendChild(el('li', { class: 'adm-empty', text: 'Le ricerche che fai compaiono qui.' })); return; }
+    groups.slice(0, 60).forEach(function (g) {
+      var t = g.trades.length > ALL_TRADES.length / 2 ? 'quasi tutti i mestieri (' + g.trades.length + ')'
+        : g.trades.length > 6 ? g.trades.slice(0, 6).join(', ') + ' e altri ' + (g.trades.length - 6) : g.trades.join(', ');
+      ul.appendChild(el('li', { class: 'adm-log__item' }, [
+        el('div', { class: 'adm-log__meta' }, [el('time', { text: fmtDate(g.day) }), el('span', { text: g.zone + ' · ' + g.radius + ' km' })]),
+        el('div', { class: 'adm-log__row' }, [
+          el('span', { text: t }),
+          el('div', { class: 'adm-badges' }, [
+            badge(g.saved + (g.saved === 1 ? ' nuova da contattare' : ' nuove da contattare'), g.saved ? 'ok' : 'muted'),
+            g.known ? badge(g.known + ' già note', 'muted') : null,
+            badge(g.paid + (g.paid === 1 ? ' chiamata a pagamento' : ' chiamate a pagamento'), 'muted'),
+            g.full.length ? badge('Zona piena: ' + g.full.length, 'warn') : null
+          ])
+        ])
+      ]));
+    });
   }
 
   /* ---------- ricerca su Google Maps ---------- */
@@ -218,10 +268,11 @@
     var trades = generic ? ALL_TRADES.slice() : chosen;
     var needGeo = !state.center || zone !== state.zone;
     var maxCalls = trades.length * (deep ? CALLS.ampia : CALLS.normale) + (needGeo ? 1 : 0);
+    // con le attività già salvate le chiamate vere sono molte meno: questo è il caso peggiore (zona mai cercata)
     if (maxCalls > 30) {
       var after = callsThisMonth() + maxCalls - FREE_CALLS;
       var msg = (generic ? 'Nessun mestiere scelto: cerco tutti i ' + trades.length + ' mestieri dell\'elenco.\n' : 'Cerco ' + trades.length + ' mestieri.\n') +
-        'Userà fino a ' + maxCalls + ' chiamate a Google (questo mese ne hai usate ' + callsThisMonth() + ' su circa ' + FREE_CALLS + ' gratuite).\n' +
+        'Userà al massimo ' + maxCalls + ' chiamate a pagamento, molte meno se la zona l\'hai già cercata (questo mese ne hai usate ' + callsThisMonth() + ' su circa ' + FREE_CALLS + ' gratuite).\n' +
         (after > 0 ? 'Oltre la parte gratuita potrebbe costare fino a circa ' + (Math.min(after, maxCalls) * 0.035).toFixed(2).replace('.', ',') + ' $.\n' : '') +
         'Può richiedere diversi minuti. Continuo?';
       if (!window.confirm(msg)) return;
@@ -232,7 +283,8 @@
     stop.hidden = false; stop.disabled = false; stop.textContent = 'Ferma';
     running = { stop: false };
     persist();
-    var tot = { tenute: 0, in_raggio: 0, sito_ok: 0, non_controllati: 0, chiamate: 0 }, full = [], errors = [], done = 0, ids = [];
+    var tot = { tenute: 0, in_raggio: 0, sito_ok: 0, non_controllati: 0, chiamate: 0, gia_note: 0 }, full = [], errors = [], done = 0, ids = [];
+    state.newIds = [];   // le «Nuove» sono solo quelle di questa ricerca
     try {
       if (needGeo) {
         btn.textContent = 'Cerco la zona…';
@@ -248,7 +300,7 @@
           var t = trades[next++];
           btn.textContent = 'Cerco ' + (done + 1) + ' di ' + trades.length + ': ' + t + '…';
           try {
-            var res = await callFn({ action: 'search', lat: state.center.lat, lng: state.center.lng, radius_km: radius, query: t, deep: deep });
+            var res = await callFn({ action: 'search', lat: state.center.lat, lng: state.center.lng, radius_km: radius, query: t, deep: deep, zone: state.center.label });
             var s = res.stats;
             Object.keys(tot).forEach(function (k) { tot[k] += s[k] || 0; });
             addCalls(s.chiamate || 0);
@@ -258,19 +310,23 @@
             errors.push(t + ': ' + (e.message || 'errore'));
           }
           done++;
-          state.lastIds = ids.slice();
+          state.newIds = ids.slice();
           persist();
           await load(true);
         }
       }
       await Promise.all([worker(), worker()]);
       state.page = 0;   // a ricerca finita l'elenco riparte dalla prima pagina
+      if (ids.length && state.sort !== 'nuove') { state.sort = 'nuove'; $('#fSort').value = 'nuove'; persist(); }   // le nuove in alto
       render();
+      loadHist();
       box.textContent = '';
       box.appendChild(el('p', null, [
-        el('strong', { text: tot.tenute + ' attività da contattare' }),
-        ' su ' + tot.in_raggio + ' trovate entro ' + radius + ' km da ' + state.center.label +
-        ' (' + (generic ? 'tutti i mestieri, ' : '') + done + (done === 1 ? ' mestiere' : ' mestieri') + ', ' + tot.chiamate + ' chiamate a Google). ' +
+        el('strong', { text: tot.tenute + (tot.tenute === 1 ? ' attività nuova da contattare' : ' attività nuove da contattare') }),
+        ' su ' + tot.in_raggio + ' mai viste prima entro ' + radius + ' km da ' + state.center.label +
+        ' (' + (generic ? 'tutti i mestieri, ' : '') + done + (done === 1 ? ' mestiere' : ' mestieri') + ', ' + tot.chiamate +
+        (tot.chiamate === 1 ? ' chiamata' : ' chiamate') + ' a pagamento). ' +
+        (tot.gia_note ? 'Saltate senza costi ' + tot.gia_note + ' già trovate o scartate prima. ' : '') +
         (tot.sito_ok ? 'Scartate ' + tot.sito_ok + ' con un sito a posto. ' : '') +
         (tot.non_controllati ? 'Scartate ' + tot.non_controllati + ' con un sito che non si lascia controllare. ' : '') +
         (done < trades.length ? 'Fermata dopo ' + done + ' mestieri su ' + trades.length + '. ' : '')
@@ -310,16 +366,35 @@
       if (st === 'aperte' && (p.status === 'non_interessato' || p.status === 'cliente')) return false;
       if (st === 'ricontattare' && !dueToday(p)) return false;
       if (['aperte', 'tutte', 'ricontattare'].indexOf(st) < 0 && p.status !== st) return false;
-      if (last && state.lastIds.indexOf(p.id) < 0) return false;
+      if (last && state.newIds.indexOf(p.id) < 0) return false;
       if (near && km(state.center, p) > state.radius) return false;
       if (text && [p.name, p.address, p.category, p.notes, p.phone].join(' ').toLowerCase().indexOf(text) < 0) return false;
       return true;
-    }).sort(function (a, b) {
-      // prima chi va ricontattato oggi, poi i più vicini
-      var da = dueToday(a) ? 0 : 1, db = dueToday(b) ? 0 : 1;
-      if (da !== db) return da - db;
-      return state.center ? km(state.center, a) - km(state.center, b) : 0;
-    });
+    }).sort(sorter());
+  }
+  function isNew(p) { return p.status === 'da_contattare' && state.newIds.indexOf(p.id) >= 0; }
+  var coll = new Intl.Collator('it', { sensitivity: 'base', numeric: true, ignorePunctuation: true });
+  function sorter() {
+    var dist = function (p) { return state.center ? km(state.center, p) : 0; };
+    var near = function (a, b) { return dist(a) - dist(b); };
+    switch (state.sort) {
+      case 'alfa': return function (a, b) { return coll.compare(a.name || '', b.name || ''); };
+      case 'vicine': return near;
+      case 'recensioni': return function (a, b) { return (b.reviews || 0) - (a.reviews || 0) || near(a, b); };
+      // senza sito e solo social prima (non hanno niente), poi i siti con più problemi
+      case 'sito': return function (a, b) {
+        var w = function (p) { return p.kind === 'sito_vecchio' ? (p.site_score || 0) : 100; };
+        return w(b) - w(a) || near(a, b);
+      };
+      default:   // nuove dell'ultima ricerca, poi da ricontattare oggi, poi dalla più recente trovata
+        return function (a, b) {
+          var na = isNew(a) ? 0 : 1, nb = isNew(b) ? 0 : 1;
+          if (na !== nb) return na - nb;
+          var da = dueToday(a) ? 0 : 1, db = dueToday(b) ? 0 : 1;
+          if (da !== db) return da - db;
+          return String(b.first_seen_at).localeCompare(String(a.first_seen_at)) || near(a, b);
+        };
+    }
   }
   function refilter() { state.page = 0; render(); }
   ['#fText', '#fStatus', '#fNear', '#fLast'].forEach(function (s) { $(s).addEventListener('input', refilter); });
@@ -387,6 +462,7 @@
         el('span', { class: 'adm-sub-line', text: [p.category, p.address].filter(Boolean).join(' · ') })
       ]),
       el('div', { class: 'adm-badges rc-badges' }, [
+        isNew(p) ? badge('Nuova', 'ok') : null,
         badge(KIND[g][0], KIND[g][1]),
         badge(STATUS[p.status][0], STATUS[p.status][1]),
         dueToday(p) ? badge('Da ricontattare', 'warn-strong') : null,

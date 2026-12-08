@@ -187,3 +187,10 @@ select.adm-input { appearance: auto; }
 
 /* campi della scheda cliente che valgono solo per un metodo di pagamento */
 .adm-grid > .field[hidden], .adm-hint[hidden], .adm-token[hidden] { display: none !important; }
+
+/* ricerca clienti: ordinamento e storico delle ricerche */
+.rc-sort { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: var(--fs-small, .875rem); margin-left: auto; }
+.rc-hist { margin: 0 0 20px; }
+.rc-hist > summary { cursor: pointer; list-style: revert; }
+.rc-hist > summary .adm-hint { margin-left: 6px; }
+.rc-hist__list { margin-top: 12px; max-height: 420px; overflow: auto; }

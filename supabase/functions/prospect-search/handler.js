@@ -5,8 +5,19 @@
 //   fetch(url, init)   -> fetch vero o finto
 //   apiKey             -> chiave Google Maps (segreto GOOGLE_MAPS_API_KEY)
 //   now                -> Date (per gli anni del copyright)
+//   known(ids, center, radiusKm) -> identificativi già noti (salvati o scartati di recente), facoltativo
+//
+// Risparmio: per ogni pagina chiede a Google prima solo gli identificativi (Text Search Essentials «IDs Only»,
+// gratuita e senza limiti), poi i dettagli a pagamento solo delle attività mai viste:
+//   - poche nuove (fino a DETAIL_MAX): una chiamata Place Details per ognuna;
+//   - di più: la stessa pagina di nuovo con tutti i campi (una sola chiamata per 20 attività).
 
 const PLACES = 'https://places.googleapis.com/v1/places:searchText';
+const DETAILS = 'https://places.googleapis.com/v1/places/';
+const ID_FIELDS = 'places.id,nextPageToken';
+const DETAIL_FIELDS = 'id,displayName,formattedAddress,location,websiteUri,nationalPhoneNumber,internationalPhoneNumber,' +
+  'googleMapsUri,primaryTypeDisplayName,businessStatus,rating,userRatingCount';
+const DETAIL_MAX = 2;         // fino a 2 nuove in una pagina: dettagli uno per uno; da 3 in su: la pagina intera
 const FIELDS = [
   'places.id', 'places.displayName', 'places.formattedAddress', 'places.location', 'places.websiteUri',
   'places.nationalPhoneNumber', 'places.internationalPhoneNumber', 'places.googleMapsUri',
@@ -14,8 +25,10 @@ const FIELDS = [
 ].join(',');
 export const RADII = [5, 10, 20, 30, 50, 75, 100];
 const MAX_PAGES = 3;          // Google dà al massimo 60 risultati (3 pagine da 20) per ricerca
-// chiamate a Google al massimo per un mestiere: normale = una ricerca (60 risultati);
-// «più risultati» = quando una zona arriva a 60 la divide in 4 zone più piccole e cerca in ognuna
+// pagine di Google al massimo per un mestiere: normale = una ricerca (60 risultati);
+// «più risultati» = quando una zona arriva a 60 la divide in 4 zone più piccole e cerca in ognuna.
+// Le pagine di soli identificativi sono gratuite: si pagano solo i dettagli delle attività nuove (al massimo
+// una chiamata per pagina, o DETAIL_MAX con i dettagli uno per uno).
 export const CALLS = { normale: 3, ampia: 15 };
 const MIN_TILE_KM = 1.5;      // sotto questa misura una zona non si divide più
 const SITE_TIMEOUT = 8000;
@@ -161,6 +174,16 @@ async function places(deps, fields, payload) {
   return data;
 }
 
+// dettagli di una sola attività (Place Details), nello stesso formato dei risultati di Text Search
+async function details(deps, id) {
+  const res = await deps.fetch(DETAILS + encodeURIComponent(id) + '?languageCode=it&regionCode=IT', {
+    headers: { 'X-Goog-Api-Key': deps.apiKey, 'X-Goog-FieldMask': DETAIL_FIELDS },
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error('Google Maps: ' + ((data.error && data.error.message) || 'HTTP ' + res.status));
+  return data;
+}
+
 // Coordinate di una zona scritta a mano (es. «Ravenna», «Lugo RA», «via Roma 1, Faenza»).
 export async function geocode(query, deps) {
   const q = String(query || '').trim().slice(0, 160);
@@ -221,18 +244,37 @@ export async function searchProspects(input, deps) {
   // Google dà al massimo 60 attività per zona: con «più risultati» una zona piena si divide in 4 e si cerca in ognuna
   const found = [];
   const queue = [boxAround(center, radius)];
-  let calls = 0, full = false;
-  while (queue.length && calls < maxCalls) {
+  const knownIds = new Set();
+  let pages = 0, paid = 0, full = false;
+  const isNew = (id) => id && !knownIds.has(id) && !found.some((p) => p.id === id);
+  while (queue.length && pages < maxCalls) {
     const box = queue.shift();
     let token = '', got = 0;
-    for (let page = 0; page < MAX_PAGES && calls < maxCalls; page++) {
+    for (let page = 0; page < MAX_PAGES && pages < maxCalls; page++) {
       const payload = { textQuery: query, languageCode: 'it', regionCode: 'IT', pageSize: 20, locationRestriction: { rectangle: box } };
       if (token) payload.pageToken = token;
-      calls++;
-      const data = await places(deps, FIELDS, payload);
-      (data.places || []).forEach((p) => found.push(p));
-      got += (data.places || []).length;
-      token = data.nextPageToken || '';
+      pages++;
+      // 1. solo gli identificativi: gratis
+      const ids = await places(deps, ID_FIELDS, payload);
+      const list = (ids.places || []).map((p) => p.id).filter(Boolean);
+      got += list.length;
+      // 2. quali sono già noti (salvati o scartati di recente)
+      const fresh = list.filter((id) => !knownIds.has(id));
+      if (fresh.length && deps.known) (await deps.known(fresh, center, radius)).forEach((id) => knownIds.add(id));
+      const unknown = list.filter(isNew);
+      // 3. dettagli a pagamento solo delle nuove
+      if (unknown.length > DETAIL_MAX) {
+        paid++;
+        let rich = null;
+        try { rich = await places(deps, FIELDS, payload); } catch (_) { rich = null; }
+        const want = new Set(unknown);
+        if (rich) (rich.places || []).forEach((p) => { if (want.has(p.id)) { found.push(p); want.delete(p.id); } });
+        // la pagina ripetuta non le ha date tutte: le ultime (poche) una per una
+        for (const id of [...want].slice(0, DETAIL_MAX)) { paid++; found.push(await details(deps, id)); }
+      } else {
+        for (const id of unknown) { paid++; found.push(await details(deps, id)); }
+      }
+      token = ids.nextPageToken || '';
       if (!token) break;
     }
     if (got >= MAX_PAGES * 20 || token) {   // zona piena (o finita a metà): ci sono altre attività che Google non ha dato
@@ -240,18 +282,20 @@ export async function searchProspects(input, deps) {
       else full = true;
     }
   }
-  if (queue.length) full = true;   // zone rimaste da cercare: finite le chiamate previste
+  if (queue.length) full = true;   // zone rimaste da cercare: finite le pagine previste
 
-  // dentro il raggio, non chiuse per sempre, senza doppioni
+  // dentro il raggio, non chiuse per sempre, senza doppioni; le altre si ricordano come scartate
   const seen = new Set();
   const inside = [];
+  const discarded = [];
   for (const p of found) {
-    if (!p.id || seen.has(p.id) || !p.location) continue;
+    if (!p || !p.id || seen.has(p.id) || !p.location) continue;
     seen.add(p.id);
-    if (p.businessStatus === 'CLOSED_PERMANENTLY') continue;
     const pos = { lat: p.location.latitude, lng: p.location.longitude };
+    if (p.businessStatus === 'CLOSED_PERMANENTLY') { discarded.push({ place_id: p.id, kind: 'chiusa' }); continue; }
     const d = km(center, pos);
     if (d <= radius) inside.push({ p, pos, d });
+    else discarded.push({ place_id: p.id, kind: 'fuori_raggio', lat: pos.lat, lng: pos.lng });
   }
 
   const rows = await pool(inside, PARALLEL, async ({ p, pos, d }) => {
@@ -274,13 +318,16 @@ export async function searchProspects(input, deps) {
   });
 
   const keep = rows.filter((r) => ['nessun_sito', 'solo_social', 'sito_vecchio'].includes(r.kind));
+  rows.filter((r) => r.kind === 'sito_ok' || r.kind === 'non_controllato').forEach((r) => discarded.push({ place_id: r.place_id, kind: r.kind }));
   return {
     ok: true,
     query,
     center,
     radius_km: radius,
     stats: {
-      chiamate: calls,
+      chiamate: paid,              // a pagamento
+      gratuite: pages,             // pagine di soli identificativi
+      gia_note: knownIds.size,     // attività già salvate o scartate di recente: saltate
       google: seen.size,
       in_raggio: inside.length,
       sito_ok: rows.filter((r) => r.kind === 'sito_ok').length,
@@ -289,5 +336,6 @@ export async function searchProspects(input, deps) {
       limite: full,
     },
     rows: keep,
+    seen: discarded,
   };
 }
