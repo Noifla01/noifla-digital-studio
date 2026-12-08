@@ -26,6 +26,10 @@
 .adm-brand a:hover svg, .adm-brand a:focus-visible svg { opacity: .75; }
 .adm-brand__sep { width: 1px; height: 26px; background: var(--rule); }
 .adm-brand__app span { color: var(--muted); }
+/* «Gestionale» sulla stessa linea di base delle lettere di noifla (il fondo delle lettere è a 60/64 del logo) */
+.adm-brand__app { align-items: flex-end; }
+.adm-brand__app svg { display: block; }
+.adm-brand__app span { line-height: 1; position: relative; top: .3em; }
 .adm-tabs, .adm-user { display: flex; align-items: center; gap: 8px; }
 .pill.is-active { background: var(--ink); color: var(--bg); border-color: var(--ink); }
 
