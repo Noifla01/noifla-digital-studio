@@ -27,6 +27,9 @@
     return r.status === 'applicato' ? ['Applicato', 'ok'] : ['In attesa del pagamento', 'warn'];
   }
   function isStripe(c) { return c && c.payment_method !== 'bonifico'; }
+  // i clienti arrivati dalla ricerca clienti hanno il metodo vuoto finché non lo scegli
+  function noMethod(c) { return !!c && !c.payment_method; }
+  function methodName(c) { return noMethod(c) ? 'Metodo da scegliere' : isStripe(c) ? 'Stripe' : 'Bonifico'; }
   // cosa fare quando un bonifico è in ritardo (i giorni sono nelle impostazioni del database)
   var STAGE_TODO = {
     promemoria: 'Mandagli un promemoria gentile.',
@@ -136,6 +139,8 @@
     f.elements.business_name.value = p.name || '';
     f.elements.phone.value = p.phone || '';
     if (p.kind === 'sito_vecchio' && p.website) f.elements.site_url.value = p.website;
+    f.elements.payment_method.value = '';   // il metodo di pagamento lo scegli tu
+    showMethodFields();
     toast('Scheda compilata da «' + p.name + '»: completa e salva');
   }
   // dopo il salvataggio: l'attività diventa «Cliente» nella ricerca e i suoi dati finiscono in una nota
@@ -187,7 +192,7 @@
     list.forEach(function (c) {
       var name = el('button', { class: 'adm-link', type: 'button', text: c.business_name });
       name.addEventListener('click', function () { openClient(c.id, 'payments'); });
-      ul.appendChild(el('li', null, [name, ' ', badge(isStripe(c) ? 'Stripe' : 'Bonifico', 'muted'), ' ', stageBadge(c), ' ', el('span', { text: stageTodo(c) })]));
+      ul.appendChild(el('li', null, [name, ' ', badge(methodName(c), 'muted'), ' ', stageBadge(c), ' ', el('span', { text: stageTodo(c) })]));
     });
     box.appendChild(ul);
   }
@@ -275,8 +280,9 @@
     var rows = state.clients.filter(function (c) {
       if (f === 'attention' && !needsAttention(c)) return false;
       if (['attivo', 'in_rinnovo', 'scaduto'].indexOf(f) >= 0 && c.subscription_status !== f) return false;
-      if (f === 'm_stripe' && !isStripe(c)) return false;
-      if (f === 'm_bonifico' && isStripe(c)) return false;
+      if (f === 'm_stripe' && c.payment_method !== 'stripe') return false;
+      if (f === 'm_bonifico' && c.payment_method !== 'bonifico') return false;
+      if (f === 'm_none' && !noMethod(c)) return false;
       if (!q) return true;
       return [c.business_name, c.contact_name, c.email, c.phone, c.site_url].join(' ').toLowerCase().indexOf(q) >= 0;
     });
@@ -289,11 +295,11 @@
       var months = el('td', null, [el('span', { class: 'adm-num', text: String(c.paid_months_count) }), ' ', loyaltyBadge(c)]);
       body.appendChild(el('tr', { class: needsAttention(c) ? 'is-attention' : null }, [
         el('td', null, [name, sub]),
-        el('td', null, [LABEL.plan[c.plan] + ' · ' + euro(c.monthly_rate), el('span', { class: 'adm-sub-line', text: isStripe(c) ? 'Stripe' : 'Bonifico' })]),
+        el('td', null, [LABEL.plan[c.plan] + ' · ' + euro(c.monthly_rate), el('span', { class: 'adm-sub-line', text: methodName(c) })]),
         el('td', null, [badge(LABEL.sub[c.subscription_status], TONE.sub[c.subscription_status])]),
         el('td', null, c.paid_until
           ? [el('span', { text: fmtDate(c.paid_until) }), el('span', { class: 'adm-sub-line' }, [stageBadge(c)])]
-          : [el('span', { class: 'adm-muted', text: checkoutOpen(c) ? 'link di pagamento inviato' : isStripe(c) ? 'nessun pagamento' : 'nessun bonifico' })]),
+          : [el('span', { class: 'adm-muted', text: checkoutOpen(c) ? 'link di pagamento inviato' : noMethod(c) ? 'metodo da scegliere' : isStripe(c) ? 'nessun pagamento' : 'nessun bonifico' })]),
         months,
         el('td', null, [quotaBadge(c)]),
         el('td', null, [c.open_tickets ? badge(String(c.open_tickets), 'info') : el('span', { class: 'adm-muted', text: '0' })])
@@ -407,13 +413,13 @@
   }
   // campi e pulsanti del metodo scelto nel menu (anche prima di salvare)
   function showMethodFields() {
-    var c = state.current, stripe = $('#fMethod').value !== 'bonifico';
+    var c = state.current, m = $('#fMethod').value, stripe = m === 'stripe';
     $$('#clientForm .m-stripe').forEach(function (x) { x.hidden = !stripe; });
-    $$('#clientForm .m-bank').forEach(function (x) { x.hidden = stripe; });
-    var saved = c && isStripe(c) === stripe;   // i pulsanti valgono per il metodo già salvato
+    $$('#clientForm .m-bank').forEach(function (x) { x.hidden = m !== 'bonifico'; });
+    var saved = c && (c.payment_method || '') === m;   // i pulsanti valgono per il metodo già salvato
     $('#checkoutBtn').hidden = !(c && stripe && saved);
     $('#invoiceLinkBtn').hidden = !(c && stripe && saved && c.stripe_customer_id && (c.stripe_failed_open || c.subscription_status === 'in_rinnovo'));
-    $('#transferMsgBtn').hidden = !(c && !stripe && saved);
+    $('#transferMsgBtn').hidden = !(c && m === 'bonifico' && saved);
   }
   $('#fMethod').addEventListener('change', showMethodFields);
   function checkoutOpen(c) { return !!(c && c.checkout_url && c.checkout_expires_at && new Date(c.checkout_expires_at) > new Date()); }
@@ -429,8 +435,8 @@
     if (!c) return;
     b.appendChild(badge(LABEL.plan[c.plan] + ' · ' + euro(c.monthly_rate), 'info'));
     b.appendChild(badge(LABEL.sub[c.subscription_status], TONE.sub[c.subscription_status]));
-    b.appendChild(badge(isStripe(c) ? 'Stripe' : 'Bonifico', isStripe(c) ? 'info' : 'muted'));
-    b.appendChild(c.paid_until ? badge('Coperto fino al ' + fmtDate(c.paid_until), 'muted')
+    b.appendChild(badge(methodName(c), noMethod(c) ? 'warn' : isStripe(c) ? 'info' : 'muted'));
+    if (!noMethod(c)) b.appendChild(c.paid_until ? badge('Coperto fino al ' + fmtDate(c.paid_until), 'muted')
       : badge(checkoutOpen(c) ? 'Link di pagamento inviato' : isStripe(c) ? 'Nessun pagamento Stripe' : 'Nessun bonifico registrato', checkoutOpen(c) ? 'warn' : 'muted'));
     if (isStripe(c) && c.stripe_failed_open && LATE.indexOf(c.bank_stage) < 0) b.appendChild(badge('Ultimo pagamento Stripe non riuscito', 'bad'));
     if (c.bank_stage && c.bank_stage !== 'in_regola') b.appendChild(stageBadge(c));
@@ -578,7 +584,8 @@
     if (data.stripe_customer_id && !/^cus_[A-Za-z0-9]+$/.test(data.stripe_customer_id)) { clientError('Lo Stripe customer ID comincia con cus_.'); return; }
     if (data.stripe_subscription_id && !/^sub_[A-Za-z0-9]+$/.test(data.stripe_subscription_id)) { clientError('Lo Stripe subscription ID comincia con sub_.'); return; }
     // cambio di metodo: con Stripe attivo l'abbonamento va chiuso su Stripe, altrimenti continua ad addebitare
-    if (cur && cur.payment_method !== data.payment_method) {
+    if (cur && cur.payment_method && !data.payment_method) { clientError('Scegli il metodo di pagamento: Stripe o bonifico.'); return; }
+    if (cur && cur.payment_method && cur.payment_method !== data.payment_method) {
       var warn = data.payment_method === 'bonifico'
         ? 'Passare ' + cur.business_name + ' al bonifico periodico?' + (cur.stripe_subscription_id && cur.subscription_status !== 'scaduto'
           ? '\n\nRicordati di annullare l\'abbonamento su Stripe (Dashboard → Clienti → Abbonamento → Annulla), altrimenti continua ad addebitare.' : '') +
@@ -911,6 +918,16 @@
   async function loadPayments() {
     var c = state.current; if (!c) return;
     var sum = $('#paySummary'); sum.textContent = '';
+    if (noMethod(c)) {
+      sum.appendChild(badge('Metodo da scegliere', 'warn'));
+      $('#payForm').hidden = true;
+      var nh = $('#stripePayHint');
+      nh.hidden = false;
+      nh.textContent = 'Prima scegli il metodo di pagamento (Stripe o bonifico) nella scheda Dati e salva: poi qui compaiono i pagamenti.';
+      var pl = $('#paymentList'); pl.textContent = '';
+      pl.appendChild(el('li', { class: 'adm-muted', text: 'Nessun pagamento registrato.' }));
+      return;
+    }
     if (isStripe(c)) {
       sum.appendChild(badge('Stripe', 'info'));
       sum.appendChild(badge(c.stripe_subscription_id ? 'Abbonamento collegato' : 'Abbonamento non ancora attivato', c.stripe_subscription_id ? 'ok' : 'warn'));
