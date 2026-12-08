@@ -195,6 +195,10 @@
     var r = await sb.from('tickets').select('*').order('created_at', { ascending: false }).limit(1000);
     if (r.error) throw r.error;
     state.tickets = r.data || [];
+    // quante foto ha ogni ticket (per il segno nella tabella)
+    var p = await sb.from('ticket_photos').select('ticket_id').limit(5000);
+    state.photoCount = {};
+    (p.data || []).forEach(function (x) { state.photoCount[x.ticket_id] = (state.photoCount[x.ticket_id] || 0) + 1; });
   }
   // bonifici in ritardo: chi è oltre la scadenza, con cosa fare
   function renderLate() {
@@ -409,7 +413,9 @@
         el('td', { text: fmtTime(t.created_at) }),
         el('td', null, [cl]),
         el('td', null, [el('strong', { text: t.title }), t.description ? el('span', { class: 'adm-sub-line adm-pre', text: t.description }) : null,
-          t.source === 'cliente' ? badge('dal cliente', 'info') : null]),
+          t.source === 'cliente' ? badge('dal cliente', 'info') : null,
+          state.photoCount && state.photoCount[t.id] ? ' ' : null,
+          state.photoCount && state.photoCount[t.id] ? badge(state.photoCount[t.id] + ' foto', 'muted') : null]),
         el('td', null, [ticketSelect(t, 'category')]),
         el('td', null, [statusSelect(t)]),
         el('td', { text: fmtTime(t.closed_at) })
@@ -1171,9 +1177,11 @@
     var ids = r.data.map(function (t) { return t.id; });
     var w = ids.length ? await sb.from('ticket_work').select('*').in('ticket_id', ids).order('worked_on').order('id') : { data: [] };
     var s = await getSettings();
+    var photos = await loadTicketPhotos(ids);
     if (state.current !== c) return;
     list.textContent = '';
     if (w.error) list.appendChild(el('li', { class: 'adm-error', text: 'Registro ore: ' + errText(w.error) }));
+    if (photos.error) list.appendChild(el('li', { class: 'adm-error', text: 'Foto: ' + photos.error }));
     if (!r.data.length) list.appendChild(el('li', { class: 'adm-muted', text: 'Nessun ticket.' }));
     r.data.forEach(function (t) {
       var entries = (w.data || []).filter(function (x) { return x.ticket_id === t.id; });
@@ -1187,9 +1195,93 @@
           el('div', null, [el('strong', { text: t.title }), t.description ? el('p', { class: 'adm-pre adm-muted', text: t.description }) : null]),
           el('div', { class: 'adm-log__ctl' }, [ticketSelect(t, 'category'), statusSelect(t)])
         ]),
+        photoBlock(t, photos.filter(function (x) { return x.ticket_id === t.id; }), c),
         workBlock(t, entries, Number(s.hourly_rate), c)
       ]));
     });
+  }
+
+  /* foto dei ticket: spazio privato «ticket-photos», indirizzi validi un'ora */
+  var PHOTO_BUCKET = 'ticket-photos', PHOTO_MAX = 12;
+  async function loadTicketPhotos(ids) {
+    var out = [];
+    if (!ids.length) return out;
+    var r = await sb.from('ticket_photos').select('*').in('ticket_id', ids).order('created_at');
+    if (r.error) { out.error = errText(r.error); return out; }
+    if (!r.data.length) return out;
+    var sg = await sb.storage.from(PHOTO_BUCKET).createSignedUrls(r.data.map(function (p) { return p.path; }), 3600);
+    if (sg.error) { out.error = errText(sg.error); return out; }
+    var urlOf = {};
+    (sg.data || []).forEach(function (x) { if (x.signedUrl) urlOf[x.path] = x.signedUrl; });
+    r.data.forEach(function (p) { if (urlOf[p.path]) { p.url = urlOf[p.path]; out.push(p); } });
+    return out;
+  }
+  // foto rimpicciolita nel browser: lato lungo 1600 px, JPEG (pesa poco e si apre ovunque)
+  function shrinkImage(file) {
+    return createImageBitmap(file).then(function (bmp) {
+      var k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+      var cv = document.createElement('canvas');
+      cv.width = Math.round(bmp.width * k); cv.height = Math.round(bmp.height * k);
+      cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height);
+      if (bmp.close) bmp.close();
+      return new Promise(function (ok, ko) { cv.toBlob(function (b) { b ? ok(b) : ko(new Error('foto non leggibile')); }, 'image/jpeg', 0.82); });
+    }, function () { throw new Error('«' + file.name + '» non è una foto che il browser sa aprire'); });
+  }
+  function photoBlock(t, photos, c) {
+    var box = el('div', { class: 'adm-photos' });
+    var grid = el('div', { class: 'adm-photos__grid' });
+    photos.forEach(function (p) {
+      var del = el('button', { class: 'adm-photos__del', type: 'button', title: 'Elimina la foto', 'aria-label': 'Elimina la foto', text: '×' });
+      del.addEventListener('click', async function () {
+        if (!confirm('Eliminare questa foto? Non si può recuperare.')) return;
+        del.disabled = true;
+        var a = await sb.storage.from(PHOTO_BUCKET).remove([p.path]);
+        var b = a.error ? a : await sb.from('ticket_photos').delete().eq('id', p.id);
+        if (b.error) { toast(errText(b.error), true); del.disabled = false; return; }
+        toast('Foto eliminata');
+        if (state.photoCount && state.photoCount[t.id]) state.photoCount[t.id]--;
+        loadClientTickets(); renderTickets();
+      });
+      grid.appendChild(el('figure', { class: 'adm-photos__item' }, [
+        el('a', { href: p.url, target: '_blank', rel: 'noopener', title: 'Apri la foto' }, [el('img', { src: p.url, alt: 'Foto del ticket «' + t.title + '»', loading: 'lazy' })]),
+        p.source === 'cliente' ? el('figcaption', { text: 'dal cliente' }) : null,
+        del
+      ]));
+    });
+    if (photos.length) box.appendChild(grid);
+    var input = el('input', { type: 'file', accept: 'image/*', multiple: 'multiple', hidden: 'hidden', 'aria-label': 'Scegli le foto da allegare' });
+    var pick = el('button', { class: 'pill pill--sm', type: 'button', text: photos.length ? 'Aggiungi foto' : 'Allega foto' });
+    pick.addEventListener('click', function () { input.click(); });
+    input.addEventListener('change', async function () {
+      var files = Array.prototype.slice.call(input.files || []);
+      input.value = '';
+      if (!files.length) return;
+      if (photos.length + files.length > PHOTO_MAX) { toast('Al massimo ' + PHOTO_MAX + ' foto per ticket', true); return; }
+      pick.disabled = true;
+      var done = 0;
+      for (var i = 0; i < files.length; i++) {
+        pick.textContent = 'Carico ' + (i + 1) + ' di ' + files.length + '…';
+        try {
+          var blob = await shrinkImage(files[i]);
+          var path = c.id + '/' + t.id + '/' + crypto.randomUUID() + '.jpg';
+          var up = await sb.storage.from(PHOTO_BUCKET).upload(path, blob, { contentType: 'image/jpeg', upsert: false });
+          if (up.error) throw up.error;
+          var ins = await sb.from('ticket_photos').insert({ ticket_id: t.id, path: path, source: 'admin', size_bytes: blob.size });
+          if (ins.error) { await sb.storage.from(PHOTO_BUCKET).remove([path]); throw ins.error; }
+          done++;
+        } catch (e) { toast(errText(e), true); }
+      }
+      if (done) {
+        toast(done === 1 ? 'Foto allegata: la vede anche il cliente' : done + ' foto allegate: le vede anche il cliente');
+        state.photoCount = state.photoCount || {};
+        state.photoCount[t.id] = (state.photoCount[t.id] || 0) + done;
+        renderTickets();
+      }
+      loadClientTickets();
+    });
+    box.appendChild(el('div', { class: 'adm-work__row' }, [pick, input,
+      el('span', { class: 'adm-hint', text: photos.length ? photos.length + ' foto · le vede anche il cliente' : 'Per esempio il prima e dopo del lavoro: le vede anche il cliente' })]));
+    return box;
   }
 
   /* registro ore del ticket: stima da far approvare al cliente, sessioni di lavoro, totale a quarti d'ora */

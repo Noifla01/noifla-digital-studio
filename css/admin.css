@@ -288,3 +288,20 @@ select.adm-input { appearance: auto; }
   .adm-rev__d { min-height: 52px; padding: 4px; border-radius: 8px; }
   .adm-rev__amt { font-size: 10.5px; }
 }
+
+/* foto dei ticket (gestionale e area clienti) */
+.adm-photos { margin-top: 10px; display: grid; gap: 8px; }
+.adm-photos__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }
+.adm-photos__grid:empty { display: none; }
+.adm-photos__item { position: relative; margin: 0; aspect-ratio: 1; border-radius: 12px; overflow: hidden; border: 1px solid var(--rule); background: var(--bg-2); }
+.adm-photos__item a, .adm-photos__item img { display: block; width: 100%; height: 100%; }
+.adm-photos__item img { object-fit: cover; transition: transform .2s; }
+.adm-photos__item a:hover img { transform: scale(1.04); }
+.adm-photos__item a:focus-visible { outline: 2px solid #38bdf8; outline-offset: -2px; }
+.adm-photos__item figcaption { position: absolute; left: 6px; bottom: 6px; padding: 1px 7px; border-radius: 99px; font-size: 11px; background: rgba(0,0,0,.7); color: #fff; pointer-events: none; }
+.adm-photos__del { position: absolute; top: 5px; right: 5px; width: 26px; height: 26px; border: 0; border-radius: 50%; background: rgba(0,0,0,.72); color: #fff; font-size: 17px; line-height: 1; cursor: pointer; }
+.adm-photos__del:hover { background: #c0392b; }
+.adm-photos__del:focus-visible { outline: 2px solid #38bdf8; outline-offset: 1px; }
+.tk-photos { display: grid; gap: 8px; }
+.tk-photos__label { font-size: 14px; }
+.tk-photos__row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }

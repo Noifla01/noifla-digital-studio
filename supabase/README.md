@@ -204,6 +204,20 @@ supabase functions deploy ticket-notify --no-verify-jwt
   alla richiesta successiva di un qualsiasi cliente. Le richieste inserite da te nel gestionale non generano email.
 - Per la notifica sul telefono basta l'app Gmail (o della tua casella) con le notifiche attive.
 
+### Foto nei ticket
+Migrazione `20261218000000_foto_ticket.sql`: spazio privato `ticket-photos` (solo JPEG, PNG, WebP, massimo 5 MB)
+e tabella `ticket_photos`. Il cliente allega fino a 6 foto per richiesta aperta (massimo 20 in 24 ore), tu dal
+gestionale fino a 12 per ticket e puoi eliminarle. Il browser rimpicciolisce le foto (lato lungo 1600 px, JPEG):
+pesano circa 20–300 KB, quindi il GB gratuito di Supabase basta per migliaia di foto.
+Pubblica la funzione dell'area clienti:
+```bash
+supabase functions deploy ticket-photos --no-verify-jwt
+```
+- La funzione accetta solo un codice cliente valido, solo richieste di quel cliente, e controlla il tipo vero del file.
+- Le foto non sono pubbliche: si vedono con indirizzi firmati che valgono un'ora.
+- Online la CSP delle pagine ammette già le immagini da `https://*.supabase.co`; `http://127.0.0.1:54321` in `img-src`
+  serve solo in locale (vedi i controlli alla messa online).
+
 ## Promo «Porta un amico» (passo 8)
 Regolamento pubblico: `porta-un-amico.html`. Per attivarla:
 1. Esegui `migrations/20261126000000_porta_un_amico.sql` (dopo le altre).
@@ -525,7 +539,7 @@ Quando il progetto va online, nella dashboard di Supabase e su Cloudflare:
 3. **Segreto `ALLOWED_ORIGINS`** delle funzioni = indirizzo del sito (es. `https://noifla-digital-studio.pages.dev`):
    senza, le funzioni rispondono a qualsiasi sito (il login resta comunque obbligatorio).
 4. **CSP:** in `admin.html`, `ricerca.html` e `ticket.html` togliere `http://127.0.0.1:54321 ws://127.0.0.1:54321`,
-   che servono solo in locale.
+   che servono solo in locale (anche in `img-src`, per le foto dei ticket).
 5. **Repository pubblico:** mai chiavi nei file. I segreti stanno in Supabase (`supabase secrets set`) e su
    GitHub (Settings → Secrets). I log delle Actions sono pubblici: scrivono solo il codice di risposta.
 6. **Backup:** attivare i backup giornalieri del database.

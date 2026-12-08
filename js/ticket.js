@@ -90,6 +90,8 @@
       row.appendChild(txt);
       row.appendChild(badge(st[0], st[1]));
       li.appendChild(meta); li.appendChild(row);
+      var ph = photoBlock(t);
+      if (ph) li.appendChild(ph);
       var work = workBlock(t, Number(d.hourly_rate));
       if (work) li.appendChild(work);
       list.appendChild(li);
@@ -271,6 +273,131 @@
     } catch (e) { /* nessun avviso: la richiesta è comunque salvata */ }
   }
 
+  /* ---------- foto delle richieste ---------- */
+  // le foto passano dalla funzione ticket-photos, che controlla il codice del link
+  var MAX_PHOTOS = 6;
+  var photos = {};      // id richiesta → [{ id, url, source, created_at }]
+  function photosApi(body) {
+    var isForm = body instanceof FormData;
+    var headers = { apikey: cfg.supabaseAnonKey, Authorization: 'Bearer ' + cfg.supabaseAnonKey };
+    if (!isForm) headers['Content-Type'] = 'application/json';
+    return fetch(cfg.supabaseUrl.replace(/\/$/, '') + '/functions/v1/ticket-photos', {
+      method: 'POST', headers: headers, body: isForm ? body : JSON.stringify(body)
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (b) {
+        if (!r.ok) { var e = new Error(b.error || 'Errore ' + r.status); e.invalid = r.status === 403 && /link non valido/.test(b.error || ''); throw e; }
+        return b;
+      });
+    });
+  }
+  function loadPhotos() {
+    return photosApi({ token: token }).then(function (b) { setPhotos(b); if (data) render(data); }, function () { /* senza foto la pagina funziona lo stesso */ });
+  }
+  // la funzione dà percorso e firma delle foto: l'indirizzo di Supabase lo mette la pagina
+  function setPhotos(b) {
+    var base = cfg.supabaseUrl.replace(/\/$/, ''), out = {};
+    Object.keys((b && b.photos) || {}).forEach(function (k) {
+      out[k] = b.photos[k].filter(function (p) { return /^\/storage\/v1\/object\/sign\//.test(p.url); })
+        .map(function (p) { return { id: p.id, source: p.source, created_at: p.created_at, url: base + p.url }; });
+    });
+    photos = out;
+  }
+  // foto rimpicciolita nel telefono prima dell'invio: lato lungo 1600 px, JPEG
+  function shrinkImage(file) {
+    return createImageBitmap(file).then(function (bmp) {
+      var k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+      var cv = document.createElement('canvas');
+      cv.width = Math.round(bmp.width * k); cv.height = Math.round(bmp.height * k);
+      cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height);
+      if (bmp.close) bmp.close();
+      return new Promise(function (ok, ko) { cv.toBlob(function (b) { b ? ok(b) : ko(new Error('Foto non leggibile')); }, 'image/jpeg', 0.82); });
+    }, function () { throw new Error('«' + file.name + '» non è una foto che riusciamo ad aprire: prova con un’altra.'); });
+  }
+  // invia le foto una alla volta; si ferma al primo errore e lo dice
+  function uploadPhotos(ticketId, files, progress) {
+    var i = 0;
+    function next() {
+      if (i >= files.length) return Promise.resolve(i);
+      if (progress) progress(i + 1, files.length);
+      var f = files[i];
+      return shrinkImage(f).then(function (blob) {
+        var fd = new FormData();
+        fd.append('token', token); fd.append('ticket_id', String(ticketId)); fd.append('file', blob, 'foto.jpg');
+        return photosApi(fd);
+      }).then(function (b) { setPhotos(b); i++; return next(); });
+    }
+    return next();
+  }
+  function photoBlock(t) {
+    var list = photos[t.id] || [];
+    var open = (t.status === 'aperto' || t.status === 'in_lavorazione') && data && data.can_open;
+    var mine = list.filter(function (p) { return p.source === 'cliente'; }).length;
+    if (!list.length && !open) return null;
+    var box = el('div', 'adm-photos');
+    if (list.length) {
+      var grid = el('div', 'adm-photos__grid');
+      list.forEach(function (p) {
+        var fig = el('figure', 'adm-photos__item');
+        var a = el('a'); a.href = p.url; a.target = '_blank'; a.rel = 'noopener'; a.title = 'Apri la foto';
+        var img = el('img'); img.src = p.url; img.alt = 'Foto della richiesta «' + t.title + '»'; img.loading = 'lazy';
+        a.appendChild(img); fig.appendChild(a);
+        if (p.source === 'admin') fig.appendChild(el('figcaption', null, 'da Noifla'));
+        grid.appendChild(fig);
+      });
+      box.appendChild(grid);
+    }
+    if (open && mine < MAX_PHOTOS) {
+      var input = el('input'); input.type = 'file'; input.accept = 'image/*'; input.multiple = true; input.hidden = true;
+      var btn = el('button', 'pill pill--sm', list.length ? 'Aggiungi foto' : 'Allega foto'); btn.type = 'button';
+      btn.onclick = function () { input.click(); };
+      input.onchange = function () {
+        var files = Array.prototype.slice.call(input.files || []);
+        input.value = '';
+        if (!files.length) return;
+        if (mine + files.length > MAX_PHOTOS) { toast('Puoi allegare al massimo ' + MAX_PHOTOS + ' foto per richiesta.'); return; }
+        btn.disabled = true;
+        uploadPhotos(t.id, files, function (n, tot) { btn.textContent = 'Invio ' + n + ' di ' + tot + '…'; }).then(function (n) {
+          toast(n === 1 ? 'Foto inviata. Grazie!' : n + ' foto inviate. Grazie!');
+          render(data);
+        }, function (e) {
+          if (e.invalid) { invalid(); return; }
+          toast(e.message); render(data);
+        });
+      };
+      var row = el('div', 'adm-work__row');
+      row.appendChild(btn); row.appendChild(input);
+      box.appendChild(row);
+    }
+    return box;
+  }
+
+  // foto scelte nel modulo della nuova richiesta (partono dopo l'invio della richiesta)
+  var picked = [];
+  function renderPicked() {
+    var g = $('#tkPhotosPreview'); g.textContent = '';
+    picked.forEach(function (f, i) {
+      var fig = el('figure', 'adm-photos__item');
+      var img = el('img'); img.alt = f.name; img.src = URL.createObjectURL(f);
+      img.onload = function () { URL.revokeObjectURL(img.src); };
+      var del = el('button', 'adm-photos__del', '×'); del.type = 'button'; del.title = 'Togli la foto'; del.setAttribute('aria-label', 'Togli ' + f.name);
+      del.onclick = function () { picked.splice(i, 1); renderPicked(); };
+      fig.appendChild(img); fig.appendChild(del); g.appendChild(fig);
+    });
+    $('#tkPhotosInfo').textContent = picked.length
+      ? (picked.length === 1 ? '1 foto scelta' : picked.length + ' foto scelte') + ': partono con la richiesta.'
+      : 'Per esempio la foto del nuovo menu o della parte del sito da cambiare.';
+    $('#tkPhotosBtn').textContent = picked.length ? 'Aggiungi altre foto' : 'Allega foto';
+    $('#tkPhotosBtn').disabled = picked.length >= MAX_PHOTOS;
+  }
+  $('#tkPhotosBtn').addEventListener('click', function () { $('#tkPhotos').click(); });
+  $('#tkPhotos').addEventListener('change', function () {
+    var files = Array.prototype.slice.call(this.files || []);
+    this.value = '';
+    files.forEach(function (f) { if (picked.length < MAX_PHOTOS) picked.push(f); });
+    if (files.length && picked.length >= MAX_PHOTOS) toast('Puoi allegare al massimo ' + MAX_PHOTOS + ' foto per richiesta.');
+    renderPicked();
+  });
+
   function formError(msg) { var e = $('#tkError'); e.textContent = msg || ''; e.hidden = !msg; }
   $('#tkForm').addEventListener('submit', function (ev) {
     ev.preventDefault();
@@ -278,6 +405,7 @@
     var title = $('#tkTitle').value.trim();
     if (title.length < 3) { formError('Scrivi un titolo di almeno 3 caratteri.'); $('#tkTitle').focus(); return; }
     var btn = $('#tkSubmit'); btn.disabled = true;
+    var files = picked.slice();
     rpc('client_portal_create_ticket', {
       p_token: token,
       p_kind: document.querySelector('input[name="kind"]:checked').value,
@@ -285,17 +413,26 @@
       p_description: $('#tkDesc').value.trim()
     }).then(function (d) {
       $('#tkTitle').value = ''; $('#tkDesc').value = '';
+      picked = []; renderPicked();
       render(d);
-      toast('Richiesta inviata. Grazie!');
       notifyNewTicket();
+      var created = d.tickets && d.tickets[0];
+      if (!files.length || !created) { toast('Richiesta inviata. Grazie!'); return; }
+      return uploadPhotos(created.id, files, function (n, tot) { btn.textContent = 'Invio foto ' + n + ' di ' + tot + '…'; }).then(function () {
+        render(data);
+        toast('Richiesta e foto inviate. Grazie!');
+      }, function (e) {
+        render(data);
+        formError('La richiesta è stata inviata, ma una foto no: ' + e.message + ' Puoi riprovare da «Aggiungi foto» sotto la richiesta.');
+      });
     }, function (e) {
       if (e.invalid) invalid(); else formError(e.message);
-    }).then(function () { btn.disabled = false; });
+    }).then(function () { btn.disabled = false; btn.textContent = 'Invia la richiesta'; });
   });
 
   var configured = cfg.supabaseUrl && cfg.supabaseAnonKey && !/TUO-PROGETTO|INCOLLA/.test(cfg.supabaseUrl + cfg.supabaseAnonKey);
   if (!configured || !/^[0-9a-f]{64}$/.test(token)) { invalid(); return; }
-  rpc('client_portal', { p_token: token }).then(render, function (e) {
+  rpc('client_portal', { p_token: token }).then(function (d) { render(d); loadPhotos(); }, function (e) {
     if (e.invalid) invalid();
     else { $('#tkLoading').textContent = 'Non riusciamo a caricare la pagina in questo momento. Riprova tra poco.'; }
   });
