@@ -16,20 +16,22 @@ const STAGE = {
 export function digestEmail(d, loyalty, adminUrl) {
   const overdue = d?.overdue ?? [];
   const ending = d?.packages_ending ?? [];
-  if (!overdue.length && !ending.length && !loyalty.length) return null;
+  const unlinked = d?.unlinked_stripe ?? 0;
+  if (!overdue.length && !ending.length && !loyalty.length && !unlinked) return null;
 
   const lines = ['Le cose da fare oggi, dal gestionale.', ''];
   if (overdue.length) {
-    lines.push(`BONIFICI IN RITARDO (${overdue.length}) · prima di scrivere controlla il conto, potrebbe essere già arrivato`);
+    lines.push(`PAGAMENTI IN RITARDO (${overdue.length}) · bonifico: prima di scrivere controlla il conto; Stripe: manda il link per pagare la fattura`);
     for (const r of overdue) {
       lines.push(`• ${r.business_name}: ${euro(r.monthly_rate)}, coperto fino al ${day(r.paid_until)}, ` +
-        `${r.days_overdue} ${r.days_overdue === 1 ? 'giorno' : 'giorni'} di ritardo. Causale ${r.payment_ref}. ` +
+        `${r.days_overdue} ${r.days_overdue === 1 ? 'giorno' : 'giorni'} di ritardo. ` +
+        (r.method === 'stripe' ? 'Pagamento Stripe non riuscito. ' : `Bonifico, causale ${r.payment_ref}. `) +
         `Da fare: ${STAGE[r.stage] ?? r.stage}.${r.phone ? ` Tel. ${r.phone}` : ''}`);
     }
     lines.push('');
   }
   if (ending.length) {
-    lines.push('PACCHETTI ANNUALI IN SCADENZA · scrivi al cliente di riattivare il bonifico periodico o di rinnovare il pacchetto');
+    lines.push('PACCHETTI ANNUALI IN SCADENZA · scrivi al cliente di rinnovare il pacchetto o di passare al mensile (link Stripe o bonifico periodico)');
     for (const r of ending) {
       lines.push(`• ${r.business_name}: finisce il ${day(r.ends_at)} (tra ${r.days_left} giorni). Dopo, canone di ${euro(r.monthly_rate)}.` +
         (r.phone ? ` Tel. ${r.phone}` : ''));
@@ -40,15 +42,19 @@ export function digestEmail(d, loyalty, adminUrl) {
     lines.push('36 MESI');
     for (const r of loyalty) {
       lines.push(r.loyalty_state === 'da_applicare'
-        ? `• ${r.business_name}: ${r.paid_months_count} mensilità pagate. Applica la tariffa ${euro(r.loyalty_rate)} e scrivigli di cambiare il bonifico.`
+        ? `• ${r.business_name}: ${r.paid_months_count} mensilità pagate. Applica la tariffa ${euro(r.loyalty_rate)} dal gestionale (su Stripe cambia da sola; chi paga con bonifico deve cambiare l'importo).`
         : `• ${r.business_name}: mancano ${r.months_to_loyalty} canoni ai 36 mesi (poi ${euro(r.monthly_rate)} → ${euro(r.loyalty_rate)}).`);
     }
     lines.push('');
   }
+  if (unlinked) {
+    lines.push(`PAGAMENTI STRIPE NON COLLEGATI (${unlinked}) · arrivati per un cliente Stripe che non è in nessuna scheda: controlla nel gestionale`, '');
+  }
   lines.push(adminUrl ? `Apri il gestionale: ${adminUrl}` : 'Apri il gestionale per i dettagli.');
 
   const parts = [];
-  if (overdue.length) parts.push(overdue.length === 1 ? '1 bonifico in ritardo' : `${overdue.length} bonifici in ritardo`);
+  if (overdue.length) parts.push(overdue.length === 1 ? '1 pagamento in ritardo' : `${overdue.length} pagamenti in ritardo`);
+  if (unlinked) parts.push(unlinked === 1 ? '1 pagamento Stripe da collegare' : `${unlinked} pagamenti Stripe da collegare`);
   if (ending.length) parts.push(ending.length === 1 ? '1 pacchetto in scadenza' : `${ending.length} pacchetti in scadenza`);
   if (loyalty.length) parts.push(loyalty.length === 1 ? '1 cliente ai 36 mesi' : `${loyalty.length} clienti ai 36 mesi`);
   return { subject: `Noifla · ${parts.join(', ')}`, text: lines.join('\n') };

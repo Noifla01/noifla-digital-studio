@@ -3,7 +3,7 @@
 // La chiamano i pulsanti del gestionale con il login dell'admin:
 //   { action: 'create', client_id }        -> crea e invia la fattura Stripe del pacchetto
 //   { action: 'cancel', package_id, note } -> annulla la fattura non pagata o chiude il pacchetto (disdetta)
-// Il credito di 14 canoni lo carica il webhook stripe-webhook quando la fattura viene pagata.
+// Il credito dei canoni del pacchetto lo carica il webhook stripe-webhook quando la fattura viene pagata.
 //
 // Pubblicazione:  supabase functions deploy annual-package
 //   (il controllo del login Supabase resta ATTIVO: senza sessione la richiesta è rifiutata)
@@ -61,6 +61,10 @@ Deno.serve(async (req) => {
       const { data, error } = await supabase.from('annual_packages').select('*').eq('id', id).maybeSingle();
       if (error) throw new Error(error.message);
       return data;
+    },
+    setCustomer: async (id: string, customer: string) => {
+      const { error } = await supabase.from('clients').update({ stripe_customer_id: customer }).eq('id', id);
+      if (error) throw new Error(error.message);
     },
     getSettings: async () => {
       const { data } = await supabase.from('settings').select('*').eq('id', 1).maybeSingle();

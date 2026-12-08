@@ -31,3 +31,8 @@
   X-Frame-Options: DENY
   Content-Security-Policy: frame-ancestors 'none'
   X-Robots-Tag: noindex, nofollow
+# pagina di ritorno dopo il pagamento Stripe
+/pagamento
+  X-Robots-Tag: noindex, nofollow
+/pagamento.html
+  X-Robots-Tag: noindex, nofollow

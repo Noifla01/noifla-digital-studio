@@ -9,7 +9,7 @@
 //
 // Corpo della richiesta:
 //   { action: 'geocode', query: 'Ravenna' }                                  -> { lat, lng, label }
-//   { action: 'search', lat, lng, radius_km: 5|10|20|30|50, query: 'pizzeria' } -> attività salvate + statistiche
+//   { action: 'search', lat, lng, radius_km: 5…100, query: 'pizzeria', deep: false } -> attività salvate + statistiche
 // Le attività trovate si salvano con prospects_upsert usando il login dell'admin (valgono le regole RLS).
 
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';

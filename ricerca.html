@@ -15,7 +15,7 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500&display=swap">
   <link rel="stylesheet" href="css/style.css?v=11">
-  <link rel="stylesheet" href="css/admin.css?v=8">
+  <link rel="stylesheet" href="css/admin.css?v=9">
 </head>
 <body class="adm">
 
@@ -59,23 +59,33 @@
         <div class="field"><label for="sZone">Zona</label><input id="sZone" maxlength="160" placeholder="Es. Ravenna, Lugo RA, via Roma 1 Faenza" autocomplete="off" required></div>
         <div class="field"><label for="sRadius">Raggio</label>
           <select id="sRadius">
-            <option value="5">5 km</option><option value="10" selected>10 km</option><option value="20">20 km</option><option value="30">30 km</option><option value="50">50 km</option>
+            <option value="5">5 km</option><option value="10" selected>10 km</option><option value="20">20 km</option><option value="30">30 km</option>
+            <option value="50">50 km</option><option value="75">75 km</option><option value="100">100 km</option>
           </select>
         </div>
-        <div class="field"><label for="sQuery">Tipo di attività</label><input id="sQuery" maxlength="120" list="sQueryList" placeholder="Es. pizzeria, parrucchiere, idraulico" autocomplete="off" required></div>
+        <div class="field"><span class="rc-label" id="sTradesLbl">Mestieri</span>
+          <details class="rc-dd" id="sTrades">
+            <summary class="adm-input" aria-labelledby="sTradesLbl" id="sTradesSum">Tutti i mestieri dell'elenco</summary>
+            <div class="rc-dd__panel">
+              <div class="rc-dd__tools">
+                <input class="adm-input adm-input--sm" type="search" id="sTradeFilter" placeholder="Filtra i mestieri…" aria-label="Filtra i mestieri" autocomplete="off">
+                <button class="pill pill--sm" type="button" id="sTradeAll">Seleziona tutti</button>
+                <button class="pill pill--sm" type="button" id="sTradeNone">Nessuno</button>
+              </div>
+              <div class="rc-dd__list" id="sTradeList"></div>
+              <div class="field"><label for="sQuery">Altri mestieri non in elenco (facoltativo, separati da virgola)</label>
+                <input id="sQuery" maxlength="200" placeholder="Es. tatuatore, sartoria" autocomplete="off"></div>
+            </div>
+          </details>
+        </div>
       </div>
-      <datalist id="sQueryList">
-        <option value="ristorante"><option value="pizzeria"><option value="trattoria"><option value="bar"><option value="pasticceria"><option value="gelateria">
-        <option value="panificio"><option value="macelleria"><option value="parrucchiere"><option value="barbiere"><option value="centro estetico">
-        <option value="nail center"><option value="idraulico"><option value="elettricista"><option value="impresa edile"><option value="imbianchino">
-        <option value="falegname"><option value="fabbro"><option value="officina meccanica"><option value="carrozzeria"><option value="gommista">
-        <option value="fiorista"><option value="negozio di abbigliamento"><option value="ferramenta"><option value="palestra"><option value="bed and breakfast">
-        <option value="agriturismo"><option value="studio fisioterapico"><option value="toelettatura"><option value="lavanderia"><option value="impresa di pulizie">
-      </datalist>
+      <label class="rc-check"><input type="checkbox" id="sDeep"> Più risultati: oltre le 60 attività per mestiere (divide la zona e usa più chiamate a Google)</label>
       <div class="adm-actions">
         <button class="pill pill--solid" type="submit" id="searchBtn">Cerca su Google Maps</button>
-        <span class="adm-hint" id="searchHint">Un tipo di attività alla volta. Restano solo chi non ha un sito, chi ha solo i social e chi ha un sito vecchio o fatto male. Il controllo dei siti può richiedere un minuto.</span>
+        <button class="pill" type="button" id="stopBtn" hidden>Ferma</button>
+        <span class="adm-hint" id="searchHint">Senza mestieri scelti cerca tutti quelli dell'elenco. Restano solo chi non ha un sito, chi ha solo i social e chi ha un sito vecchio o fatto male.</span>
       </div>
+      <p class="adm-hint" id="callsHint"></p>
       <div class="adm-alert" id="searchResult" hidden></div>
     </form>
 
@@ -103,6 +113,7 @@
         <span class="adm-hint" id="listCount"></span>
       </div>
       <ol class="adm-log rc-list" id="list"></ol>
+      <nav class="rc-pager" id="pager" aria-label="Pagine dell'elenco" hidden></nav>
     </section>
   </main>
 </div>
@@ -111,6 +122,6 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" integrity="sha256-hZaWX+kY5lZgChtWjToWj1wNPSKmAIhrtvRKZVXbAec=" crossorigin="anonymous"></script>
 <script src="js/supabase-config.js"></script>
-<script src="js/ricerca.js?v=1"></script>
+<script src="js/ricerca.js?v=2"></script>
 </body>
 </html>

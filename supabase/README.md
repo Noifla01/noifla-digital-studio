@@ -4,9 +4,9 @@ Il sito pubblico resta statico su Cloudflare Pages. Il gestionale (`admin.html`)
 sono pagine statiche in più che leggono e scrivono su Supabase: database Postgres, login e regole di accesso (RLS) nel database.
 Questa cartella non viene pubblicata online (vedi il comando di build nel `README.md` principale).
 
-> **Dal 4 dicembre 2026 i clienti pagano con bonifico periodico, non con Stripe** (vedi il passo 10).
-> Le parti su Stripe (passi 4, 5, 8 e 9) restano qui sotto per il futuro, ma oggi non servono:
-> non pubblicare `stripe-webhook`, `apply-loyalty-price` e `annual-package`.
+> **Dal 7 dicembre 2026 il metodo principale è di nuovo Stripe** (carta o addebito SEPA, vedi il passo 13).
+> Il **bonifico periodico** (passo 10) resta come alternativa per chi lo chiede: ogni cliente ha il suo metodo nella scheda.
+> Prima di partire servono le funzioni `stripe-webhook`, `stripe-checkout`, `apply-loyalty-price` e `annual-package`.
 
 ```
 supabase/
@@ -21,8 +21,10 @@ supabase/
   migrations/20261204000000_bonifici.sql        incasso con bonifico periodico: copertura, ritardi, mesi gratis, pacchetto
   migrations/20261206000000_pacchetto_scontato_restyling.sql  pacchetto annuale a prezzo fisso scontato, restyling dopo 36 mesi
   migrations/20261207000000_ricerca_clienti.sql attività trovate in zona: contatti, note, ricontatti
+  migrations/20261208000000_stripe_principale.sql  Stripe metodo principale: metodo per cliente, link di pagamento
   functions/daily-digest/                       email del mattino: bonifici in ritardo, pacchetti in scadenza, 36 mesi
   functions/stripe-webhook/                     riceve i webhook Stripe e manda gli avvisi email
+  functions/stripe-checkout/                    link di pagamento Stripe (abbonamento) e link della fattura non pagata
   functions/apply-loyalty-price/                applica la tariffa ridotta su Stripe e nel database
   functions/ticket-notify/                      email all'admin per ogni nuova richiesta di un cliente
   functions/annual-package/                     crea o annulla la fattura Stripe del pacchetto annuale
@@ -46,6 +48,7 @@ js/supabase-config.js                           URL e chiave anon del progetto (
 10. **Bonifico periodico al posto di Stripe**, con email del mattino: fatto
 11. **Pacchetto annuale scontato** (niente più mesi in regalo) e **restyling incluso dopo 36 mesi**: fatto
 12. **Ricerca clienti in zona** (`ricerca.html`, `functions/prospect-search`): fatto, serve la chiave Google Maps
+13. **Stripe di nuovo metodo principale** (carta + SEPA), con link di pagamento dal gestionale: fatto
 
 ## Messa in funzione (passi 1, 2 e 3)
 
@@ -108,7 +111,7 @@ Prova tutto prima in **modalità test** di Stripe, poi ripeti con le chiavi live
    `--no-verify-jwt` serve perché Stripe non ha un login Supabase: ogni richiesta è verificata con la firma Stripe.
 3. **Crea il webhook su Stripe**: Developers → Webhooks → Add endpoint.
    - URL: `https://<id-progetto>.supabase.co/functions/v1/stripe-webhook`
-   - Eventi: `invoice.paid`, `invoice.payment_failed`, `customer.subscription.updated`, `customer.subscription.deleted`
+   - Eventi: `checkout.session.completed`, `invoice.paid`, `invoice.payment_failed`, `customer.subscription.updated`, `customer.subscription.deleted`
 4. **Inserisci i segreti** in Supabase: la chiave segreta Stripe e il «Signing secret» del webhook appena creato.
    ```bash
    supabase secrets set STRIPE_SECRET_KEY=sk_test_... STRIPE_WEBHOOK_SECRET=whsec_...
@@ -124,6 +127,7 @@ Prova tutto prima in **modalità test** di Stripe, poi ripeti con le chiavi live
 ### Cosa fa ogni evento
 | Evento | Effetto |
 |---|---|
+| `checkout.session.completed` | Il cliente ha pagato dal link del gestionale: customer e abbonamento si collegano da soli alla scheda (`noifla_client_id`). |
 | `invoice.paid` | Registra il pagamento. Se è un rinnovo o la prima fattura di un abbonamento con importo, aggiunge **+1 mensilità** (una sola volta per fattura). Il cliente torna «Attivo». |
 | `invoice.payment_failed` | Il pagamento risulta «Fallito» e il cliente passa a «In rinnovo». Se la fattura era già pagata, l'evento viene ignorato. |
 | `customer.subscription.updated` | Aggiorna lo stato: active diventa Attivo; past_due, unpaid o paused diventano In rinnovo; canceled diventa Scaduto. Copia anche il prezzo attuale come tariffa. |
@@ -298,7 +302,7 @@ Come si usa:
 - **Permessi**: solo gli utenti in `public.admins` leggono e scrivono. Gli altri utenti autenticati e i visitatori anonimi non vedono nulla.
 
 ## Bonifico periodico (passo 10)
-Nel primo anno niente Stripe: il cliente imposta nella sua banca un bonifico periodico mensile e tu segni nel
+Alternativa a Stripe per chi la chiede (nella scheda, Metodo di pagamento = Bonifico): il cliente imposta nella sua banca un bonifico periodico mensile e tu segni nel
 gestionale quelli arrivati. Esegui `migrations/20261204000000_bonifici.sql` (dopo le altre).
 
 ### L'idea
@@ -356,8 +360,8 @@ Anche senza email, il gestionale mostra gli stessi avvisi quando lo apri.
 
 ## Ricerca clienti in zona (passo 12)
 
-`ricerca.html` (link «Ricerca clienti» in alto nel gestionale, stesso login) cerca su Google Maps un tipo di attività
-entro 5, 10, 20, 30 o 50 km da una zona e tiene **solo**:
+`ricerca.html` (link «Ricerca clienti» in alto nel gestionale, stesso login) cerca su Google Maps le attività
+entro 5, 10, 20, 30, 50, 75 o 100 km da una zona e tiene **solo**:
 
 | Criterio | Come lo riconosce |
 |---|---|
@@ -368,6 +372,14 @@ entro 5, 10, 20, 30 o 50 km da una zona e tiene **solo**:
 Le attività con un sito a posto, quelle chiuse per sempre e quelle fuori dal raggio non vengono salvate.
 I siti che bloccano i controlli automatici vengono scartati (la pagina dice quanti sono).
 Google non dice se un'attività ha i social: per quelle senza sito ci sono i pulsanti «Cerca Instagram» e «Cerca Facebook» e la scelta «Social: da controllare / Nessun social / Ha i social».
+
+**Mestieri.** Il menu a tendina «Mestieri» ha un elenco per gruppi (ristorazione, casa e cantiere, bellezza…) da spuntare,
+più un campo per scriverne altri separati da virgola. Senza nessun mestiere scelto cerca **tutti** quelli dell'elenco,
+uno dopo l'altro (due alla volta); il pulsante «Ferma» interrompe dopo quelli in corso.
+
+**Oltre le 60 attività.** Google dà al massimo 60 attività per ricerca. Con «Più risultati» la funzione, quando una zona
+arriva a 60, la divide in 4 zone più piccole e cerca in ognuna, fino a 15 chiamate per mestiere invece di 3.
+L'elenco salvato si sfoglia a pagine da 25 (1, 2, 3…).
 
 Per ogni attività: telefono, WhatsApp (solo cellulari), sito, Google Maps, stato (**Da contattare**, **Contattata**,
 **Interessata in futuro** con la data in cui richiamare, **Non interessata**, **Cliente**) e note.
@@ -386,7 +398,58 @@ Chi va richiamato oggi compare per primo, evidenziato in giallo.
    - in locale: aggiungi `GOOGLE_MAPS_API_KEY=...` in `supabase/functions/.env` (mai nel repository) e avvia
      `npx supabase@2.20.12 functions serve` (le CLI più nuove non leggono questo `config.toml`).
 
-**Costi.** Ogni ricerca usa fino a 3 chiamate «Text Search» con sito e telefono (tariffa Enterprise di Google), più una per
-trovare la zona quando la cambi. Google regala circa 1.000 chiamate Enterprise al mese: sono circa 300 ricerche.
+**Costi.** Ogni mestiere usa fino a 3 chiamate «Text Search» con sito e telefono (tariffa Enterprise di Google), 15 con
+«Più risultati», più una per trovare la zona quando la cambi. Google regala circa 1.000 chiamate Enterprise al mese.
+Cercare tutti i mestieri dell'elenco ne usa fino a circa 180 (fino a circa 900 con «Più risultati»): prima di partire la
+pagina dice quante chiamate al massimo userà e chiede conferma; sotto il pulsante mostra quante ne hai usate nel mese
+(contate da quel browser).
 Oltre si paga (circa 35 $ ogni 1.000 chiamate). Il contatore è in Google Cloud → APIs & Services → Places API (New) → Metrics.
-Ogni ricerca restituisce al massimo 60 attività: per zone grandi cerca tipi più precisi o riduci il raggio.
+Senza «Più risultati» ogni mestiere restituisce al massimo 60 attività: la pagina dice per quali mestieri è successo.
+
+## Stripe metodo principale (passo 13)
+Dal 7 dicembre 2026 i clienti pagano con **Stripe**: abbonamento mensile con **carta** (anche Apple Pay e Google Pay)
+o **addebito SEPA** sul conto. Il bonifico periodico resta per chi lo chiede. La fattura elettronica si emette come sempre
+con Fiscozen: la ricevuta di Stripe non è una fattura.
+
+### Per partire (dopo la P.IVA)
+1. Esegui `migrations/20261208000000_stripe_principale.sql` (dopo le altre). I clienti con bonifici già registrati
+   restano «Bonifico», tutti gli altri diventano «Stripe».
+2. Su Stripe, **Impostazioni → Metodi di pagamento**: attiva **Carte** e **Addebito diretto SEPA**.
+3. Su Stripe, nei due prodotti, crea (o recupera) i **prezzi mensili pieni**: Completo **49€**, Base **29€**, in euro, ricorrenti mensili.
+4. **Segreti** (oltre a quelli del passo 4 e 5):
+   ```bash
+   supabase secrets set STRIPE_PRICE_COMPLETO=price_... STRIPE_PRICE_BASE=price_... SITE_URL=https://noifla-digital-studio.pages.dev
+   ```
+   `SITE_URL` è il sito dove torna il cliente dopo il pagamento (`pagamento.html`). Con il dominio definitivo aggiornalo.
+5. **Pubblica le funzioni**:
+   ```bash
+   supabase functions deploy stripe-checkout
+   supabase functions deploy stripe-webhook --no-verify-jwt
+   supabase functions deploy apply-loyalty-price
+   supabase functions deploy annual-package
+   ```
+6. Nel webhook su Stripe aggiungi l'evento **`checkout.session.completed`** (vedi passo 4).
+7. Su Stripe, **Impostazioni → Fatturazione → Abbonamenti ed email**: attiva le email ai clienti per i **pagamenti non riusciti**
+   e i **tentativi automatici** (Smart Retries), così Stripe riprova e avvisa il cliente da solo.
+
+### Come si usa
+- Bozza approvata → scheda del cliente → **Link di pagamento Stripe** → **Manda su WhatsApp**.
+  - Il link vale 23 ore (massimo di Stripe). Se scade, ne crei un altro.
+  - Quando il cliente paga, la scheda si collega da sola a Stripe (customer e abbonamento): non devi copiare ID.
+  - Se il cliente era già coperto (bonifici, pacchetto, mese gratis), il primo addebito parte **il giorno dopo la copertura**:
+    il link si può creare solo nell'ultimo mese coperto.
+- **Pagamento non riuscito**: Stripe riprova e scrive al cliente. Nella scheda trovi **Link per pagare la fattura**, da mandare
+  su WhatsApp: il cliente può pagare con un'altra carta o con il conto. Gli avvisi di ritardo per i clienti Stripe partono solo
+  se un pagamento è davvero fallito (l'addebito SEPA impiega qualche giorno: non è un ritardo).
+- **Cambio di metodo**: nella scheda cambia «Metodo di pagamento» e salva.
+  - Da Stripe a bonifico: annulla l'abbonamento su Stripe, poi «Messaggio bonifico».
+  - Da bonifico a Stripe: «Link di pagamento Stripe»; il primo addebito parte dopo l'ultimo canone coperto.
+- **Porta un amico**: per i clienti Stripe il mese gratis diventa un credito sul saldo Stripe al pagamento successivo.
+- **Pacchetto annuale**: per i clienti Stripe la fattura del pacchetto parte da Stripe (passo 9); per chi paga con bonifico
+  si registra il bonifico unico (passo 10).
+- **Tariffa ridotta dopo 36 mesi**: per i clienti Stripe cambia anche il prezzo dell'abbonamento (passo 5).
+
+### Prova in locale
+Con le chiavi **test** in `functions/.env` (`STRIPE_SECRET_KEY=sk_test_...`, `STRIPE_PRICE_COMPLETO`, `STRIPE_PRICE_BASE`):
+crea un link dal gestionale, pagalo con la carta di prova `4242 4242 4242 4242` e inoltra i webhook alla funzione locale con
+`stripe listen --forward-to http://127.0.0.1:54321/functions/v1/stripe-webhook`.

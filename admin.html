@@ -15,7 +15,7 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500&display=swap">
   <link rel="stylesheet" href="css/style.css?v=11">
-  <link rel="stylesheet" href="css/admin.css?v=8">
+  <link rel="stylesheet" href="css/admin.css?v=9">
 </head>
 <body class="adm">
 
@@ -62,6 +62,7 @@
 
     <div class="adm-alert" id="lateBox" role="status" hidden></div>
     <p class="adm-alert" id="referralBox" role="status" hidden></p>
+    <div class="adm-alert" id="unlinkedBox" role="status" hidden></div>
 
     <!-- clienti -->
     <section id="paneClients" role="tabpanel" aria-label="Clienti">
@@ -71,7 +72,9 @@
           <option value="all">Tutti</option>
           <option value="attention">Da guardare</option>
           <option value="attivo">Attivi</option>
-          <option value="in_rinnovo">In ritardo con il bonifico</option>
+          <option value="in_rinnovo">In ritardo con il pagamento</option>
+          <option value="m_stripe">Pagano con Stripe</option>
+          <option value="m_bonifico">Pagano con bonifico</option>
           <option value="scaduto">Scaduti</option>
         </select>
         <button class="pill pill--solid" type="button" id="newClientBtn">+ Nuovo cliente</button>
@@ -146,20 +149,31 @@
         <div class="field"><label for="fStart">Inizio contratto</label><input id="fStart" name="contract_start_date" type="date"></div>
         <div class="field"><label for="fPaid">Mensilità pagate</label><input id="fPaid" name="paid_months_count" type="number" min="0" step="1"></div>
         <div class="field"><label for="fStatus">Stato abbonamento</label><select id="fStatus" name="subscription_status"><option value="attivo">Attivo</option><option value="in_rinnovo">In rinnovo</option><option value="scaduto">Scaduto</option></select></div>
-        <div class="field"><label for="fRef">Causale del bonifico</label><input id="fRef" readonly placeholder="creata al salvataggio"></div>
-        <div class="field"><label for="fAnchor">Primo giorno di servizio pagato</label><input id="fAnchor" name="billing_anchor" type="date"></div>
-        <div class="field"><label for="fCovered">Canoni coperti dall'inizio</label><input id="fCovered" name="covered_periods" type="number" min="0" step="1"></div>
-        <div class="field"><label for="fUntil">Coperto fino al</label><input id="fUntil" readonly placeholder="dopo il primo bonifico"></div>
+        <div class="field"><label for="fMethod">Metodo di pagamento</label><select id="fMethod" name="payment_method"><option value="stripe">Stripe (carta o addebito SEPA)</option><option value="bonifico">Bonifico periodico</option></select></div>
+        <div class="field"><label for="fUntil">Coperto fino al</label><input id="fUntil" readonly placeholder="dopo il primo pagamento"></div>
+        <div class="field m-stripe"><label for="fCus">Stripe customer ID</label><input id="fCus" name="stripe_customer_id" autocomplete="off" placeholder="si collega da solo al pagamento"></div>
+        <div class="field m-stripe"><label for="fSub">Stripe subscription ID</label><input id="fSub" name="stripe_subscription_id" autocomplete="off" placeholder="si collega da solo al pagamento"></div>
+        <div class="field m-bank"><label for="fRef">Causale del bonifico</label><input id="fRef" readonly placeholder="creata al salvataggio"></div>
+        <div class="field m-bank"><label for="fAnchor">Primo giorno di servizio pagato</label><input id="fAnchor" name="billing_anchor" type="date"></div>
+        <div class="field m-bank"><label for="fCovered">Canoni coperti dall'inizio</label><input id="fCovered" name="covered_periods" type="number" min="0" step="1"></div>
         <div class="field"><label for="fReferrer">Presentato da (codice amico)</label><input id="fReferrer" name="referrer_code" maxlength="12" autocomplete="off" placeholder="Es. K7M2QX" class="adm-upper"></div>
         <div class="field"><label for="fOwnCode">Il suo codice amico</label><input id="fOwnCode" readonly placeholder="creato al salvataggio"></div>
       </div>
       <p class="adm-hint" id="referrerHint" hidden></p>
-      <p class="adm-hint">I bonifici si segnano nella scheda <strong>Pagamenti</strong>: copertura, mensilità e stato si aggiornano da soli. Primo giorno e canoni coperti si cambiano a mano solo per un cliente che pagava già prima del gestionale.</p>
+      <p class="adm-hint m-stripe"><strong>Stripe:</strong> a bozza approvata premi «Link di pagamento Stripe» e mandalo al cliente. Quando paga, customer e abbonamento si collegano da soli a questa scheda; pagamenti, mensilità e copertura arrivano da Stripe. Gli ID si scrivono a mano solo per un abbonamento creato direttamente su Stripe.</p>
+      <p class="adm-hint m-bank"><strong>Bonifico:</strong> i bonifici si segnano nella scheda <strong>Pagamenti</strong>: copertura, mensilità e stato si aggiornano da soli. Primo giorno e canoni coperti si cambiano a mano solo per un cliente che pagava già prima del gestionale.</p>
       <p class="adm-error" id="clientError" role="alert" hidden></p>
       <div class="adm-actions">
         <button class="pill pill--solid" type="submit" id="clientSave">Salva</button>
         <button class="pill" type="button" id="tokenBtn" hidden>Genera link ticket</button>
+        <button class="pill" type="button" id="checkoutBtn" hidden>Link di pagamento Stripe</button>
+        <button class="pill" type="button" id="invoiceLinkBtn" hidden>Link per pagare la fattura</button>
         <button class="pill" type="button" id="transferMsgBtn" hidden>Messaggio bonifico</button>
+      </div>
+      <div class="adm-token" id="checkoutBox" hidden>
+        <p class="adm-hint" id="checkoutHint"></p>
+        <div class="adm-token__row"><input class="adm-input" id="checkoutUrl" readonly aria-label="Link di pagamento"><button class="pill" type="button" id="checkoutCopy">Copia</button></div>
+        <div class="adm-actions"><a class="pill pill--solid" id="checkoutWa" target="_blank" rel="noopener noreferrer" hidden>Mandalo su WhatsApp</a></div>
       </div>
       <div class="adm-token" id="tokenBox" hidden>
         <p class="adm-hint">Link personale per i ticket del cliente. Copialo ora: per sicurezza non viene salvato e non sarà più mostrato. Generarne uno nuovo disattiva il precedente.</p>
@@ -201,6 +215,7 @@
     <!-- pagamenti -->
     <div class="adm-sub" data-pane="payments" hidden>
       <div class="adm-quota" id="paySummary"></div>
+      <p class="adm-hint" id="stripePayHint" hidden></p>
       <form class="adm-inline-form" id="payForm" novalidate>
         <strong>Segna un bonifico arrivato</strong>
         <div class="adm-grid">
@@ -219,7 +234,7 @@
     <!-- porta un amico -->
     <div class="adm-sub" data-pane="referral" hidden>
       <div class="adm-quota" id="referralSummary"></div>
-      <p class="adm-hint">Quando l'amico paga il primo canone, il gestionale aggiunge un canone coperto a tutti e due: la data «coperto fino al» si sposta di un mese. Chi ha il bonifico automatico può saltarne uno; se lo paga lo stesso, copre il mese dopo.</p>
+      <p class="adm-hint">Quando l'amico paga il primo canone, tutti e due ricevono un mese gratis. Chi paga con Stripe lo riceve come credito: il canone successivo diventa da 0 € da solo. Chi paga con bonifico riceve un canone coperto in più («coperto fino al» si sposta di un mese): può saltare un bonifico, e se lo paga lo stesso copre il mese dopo.</p>
       <h3 class="adm-h3">Premi</h3>
       <ol class="adm-log" id="rewardList"></ol>
       <h3 class="adm-h3">Amici presentati</h3>
@@ -230,7 +245,7 @@
     <div class="adm-sub" data-pane="package" hidden>
       <div class="adm-quota" id="packageSummary"></div>
       <div id="packageBody"></div>
-      <p class="adm-hint">Il cliente paga 12 canoni con un solo bonifico a prezzo scontato (Completo 499€, Base 299€; con la tariffa ridotta 299€ e 249€) e per 12 mesi sospende il bonifico periodico. Tutti i 12 mesi contano per i 36. I pacchetti aperti prima del 6 dicembre 2026 restano da 12 + 2. Le modifiche incluse restano 3 per canone. Il pacchetto non è rimborsabile. Ti arriva un'email 30 e 7 giorni prima della fine.</p>
+      <p class="adm-hint">Il cliente paga 12 canoni in anticipo a prezzo scontato (Completo 499€, Base 299€; con la tariffa ridotta 299€ e 249€). Con Stripe riceve una fattura da pagare con carta o SEPA e il credito scala da solo i 12 canoni dell'abbonamento; con il bonifico paga con un bonifico unico e per 12 mesi sospende il bonifico periodico. Tutti i 12 mesi contano per i 36. I pacchetti aperti prima del 6 dicembre 2026 restano da 12 + 2. Le modifiche incluse restano 3 per canone. Il pacchetto non è rimborsabile. Ti arriva un'email 30 e 7 giorni prima della fine.</p>
       <h3 class="adm-h3">Storico</h3>
       <ol class="adm-log" id="packageList"></ol>
     </div>
@@ -242,6 +257,6 @@
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" integrity="sha256-hZaWX+kY5lZgChtWjToWj1wNPSKmAIhrtvRKZVXbAec=" crossorigin="anonymous"></script>
 <script src="js/supabase-config.js"></script>
-<script src="js/admin.js?v=14"></script>
+<script src="js/admin.js?v=15"></script>
 </body>
 </html>

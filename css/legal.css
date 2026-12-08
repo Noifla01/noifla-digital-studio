@@ -19,6 +19,9 @@
 .legal-page strong { color: var(--ink); font-weight: 500; }
 .legal-page .updated { font-size: var(--fs-small); }
 .legal-page a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.legal-page a.pill { text-decoration: none; color: var(--ink); }
+.legal-page a.pill--solid { color: var(--accent-ink); }
+.legal-page a.pill--solid:hover { color: var(--bg); }
 
 .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 16px 0; }
 .legal-table { width: 100%; border-collapse: collapse; font-size: 14px; }

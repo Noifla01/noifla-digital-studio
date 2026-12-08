@@ -6,7 +6,7 @@
 // Segreti:        supabase secrets set STRIPE_SECRET_KEY=sk_... STRIPE_WEBHOOK_SECRET=whsec_...
 // SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY sono già disponibili nelle Edge Functions.
 //
-// Eventi gestiti: invoice.paid, invoice.payment_failed,
+// Eventi gestiti: checkout.session.completed, invoice.paid, invoice.payment_failed,
 //                 customer.subscription.updated, customer.subscription.deleted
 // Dopo ogni invoice.paid accredita anche i mesi gratis della promo «Porta un amico»
 // e il credito dei pacchetti annuali pagati.

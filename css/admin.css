@@ -148,6 +148,26 @@ select.adm-input { appearance: auto; }
 .adm-tabs a.pill { text-decoration: none; }
 .pill--sm { height: 32px; padding: 0 12px; font-size: 13px; }
 .rc-search__grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(110px, .6fr) minmax(0, 1.6fr); gap: 14px; }
+.rc-label { font-size: var(--fs-small); color: var(--muted); }
+.rc-dd { position: relative; }
+.rc-dd > summary { list-style: none; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 12px 34px 12px 14px; font-size: 16px; position: relative; }
+.rc-dd > summary::-webkit-details-marker { display: none; }
+.rc-dd > summary::after { content: "▾"; position: absolute; right: 14px; top: 50%; transform: translateY(-50%); color: var(--muted); }
+.rc-dd[open] > summary { border-color: var(--accent); }
+.rc-dd__panel { position: absolute; z-index: 20; top: calc(100% + 6px); right: 0; width: min(560px, 92vw); display: grid; gap: 12px;
+  padding: 14px; background: var(--bg); border: 1px solid var(--pill-line); border-radius: 14px; box-shadow: 0 18px 40px rgba(0,0,0,.55); }
+.rc-dd__tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.rc-dd__tools input { flex: 1 1 180px; width: auto; }
+.rc-dd__list { max-height: 320px; overflow-y: auto; display: grid; gap: 10px; padding-right: 4px; }
+.rc-dd__group { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 4px 12px; }
+.rc-dd__group > strong { grid-column: 1 / -1; font-size: 12px; font-weight: 500; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.rc-dd__group[hidden], .rc-dd__group label[hidden] { display: none; }
+.rc-dd__group .rc-check { color: var(--ink); justify-content: flex-start; }
+.rc-dd__group .rc-check input { width: auto; flex: none; margin: 0; }
+@media (max-width: 760px) { .rc-dd__panel { left: 0; right: auto; } }
+.rc-pager { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; align-items: center; margin-top: 16px; }
+.rc-pager[hidden] { display: none; }
+.rc-pager .gap { color: var(--muted); padding: 0 4px; }
 @media (max-width: 760px) { .rc-search__grid { grid-template-columns: 1fr; } }
 .rc-search .adm-actions { align-items: center; }
 .rc-search .adm-alert { display: block; color: var(--ink); border-color: var(--pill-line); background: var(--bg); }
@@ -164,3 +184,6 @@ select.adm-input { appearance: auto; }
 .rc-when[hidden] { display: none; }
 .rc-notes { min-height: 44px; resize: vertical; font-size: 14px; }
 @media (max-width: 575.98px) { .rc-item .adm-log__row { flex-direction: column; } .rc-badges { justify-content: flex-start; } }
+
+/* campi della scheda cliente che valgono solo per un metodo di pagamento */
+.adm-grid > .field[hidden], .adm-hint[hidden], .adm-token[hidden] { display: none !important; }

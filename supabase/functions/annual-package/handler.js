@@ -7,6 +7,7 @@
 //   getPackage(id)      -> riga di annual_packages letta come admin, o null
 //   getSettings()       -> riga di settings letta come admin
 //   stripe              -> client Stripe, o null
+//   setCustomer(id, cus)-> salva lo Stripe customer ID sulla scheda (come admin)
 
 const euro = (cents) => (cents / 100).toLocaleString('it-IT', { style: 'currency', currency: 'EUR' });
 const PLAN = { piano_completo: 'Piano Completo', piano_base: 'Piano Base' };
@@ -18,8 +19,21 @@ export async function createPackage(clientId, deps) {
   const c = await deps.getClient(clientId);
   if (!c) return { ok: false, status: 404, error: 'Cliente non trovato o accesso non consentito.' };
 
+  if (c.payment_method === 'bonifico') {
+    return { ok: false, status: 409, error: 'Il cliente paga con bonifico: registra il pacchetto con il bonifico unico qui sotto, oppure passa il cliente a Stripe nella scheda Dati.' };
+  }
+  // cliente nuovo che parte dal pacchetto: lo creo su Stripe (poi l'abbonamento userà il credito del pacchetto)
+  if (!c.stripe_customer_id) {
+    if (!c.email) return { ok: false, status: 409, error: 'Serve un\'email: inseriscila nella scheda Dati (campo Email), salva e riprova.' };
+    const cus = await deps.stripe.customers.create({
+      email: c.email, name: c.business_name, phone: c.phone || undefined,
+      metadata: { noifla_client_id: c.id },
+    }, { idempotencyKey: `noifla-customer-${c.id}` });
+    await deps.setCustomer(c.id, cus.id);
+    c.stripe_customer_id = cus.id;
+  }
   // Stripe manda la fattura per email: se su Stripe manca, uso quella della scheda cliente
-  if (c.stripe_customer_id) {
+  {
     const cus = await deps.stripe.customers.retrieve(c.stripe_customer_id);
     if (cus.deleted) return { ok: false, status: 409, error: 'Il cliente Stripe collegato è stato eliminato.' };
     if (!cus.email) {

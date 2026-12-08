@@ -16,8 +16,8 @@ export async function applyLoyaltyPrice(clientId, deps) {
       : `Il cliente ha pagato ${c.paid_months_count} mensilità: la tariffa ridotta si applica dalla 36ª.` };
   }
 
-  // nessun abbonamento Stripe collegato: si registra solo nel database
-  if (!c.stripe_subscription_id) {
+  // paga con bonifico o non ha un abbonamento Stripe collegato: si registra solo nel database
+  if (!c.stripe_subscription_id || c.payment_method === 'bonifico') {
     const rate = await deps.applyInDb(clientId);
     return { ok: true, stripe: 'non collegato', rate };
   }

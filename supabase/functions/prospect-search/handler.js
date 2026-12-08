@@ -12,11 +12,15 @@ const FIELDS = [
   'places.nationalPhoneNumber', 'places.internationalPhoneNumber', 'places.googleMapsUri',
   'places.primaryTypeDisplayName', 'places.businessStatus', 'places.rating', 'places.userRatingCount', 'nextPageToken',
 ].join(',');
-export const RADII = [5, 10, 20, 30, 50];
+export const RADII = [5, 10, 20, 30, 50, 75, 100];
 const MAX_PAGES = 3;          // Google dà al massimo 60 risultati (3 pagine da 20) per ricerca
+// chiamate a Google al massimo per un mestiere: normale = una ricerca (60 risultati);
+// «più risultati» = quando una zona arriva a 60 la divide in 4 zone più piccole e cerca in ognuna
+export const CALLS = { normale: 3, ampia: 15 };
+const MIN_TILE_KM = 1.5;      // sotto questa misura una zona non si divide più
 const SITE_TIMEOUT = 8000;
 const MAX_HTML = 1_500_000;
-const PARALLEL = 6;
+const PARALLEL = 10;
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36';
 
 // il «sito» su Google è in realtà un social
@@ -177,6 +181,29 @@ async function pool(items, n, fn) {
   return out;
 }
 
+// Rettangolo che contiene il cerchio (Google accetta solo rettangoli come limite rigido della zona).
+export function boxAround(c, radiusKm) {
+  const dLat = radiusKm / 111.32;
+  const dLng = radiusKm / (111.32 * Math.max(Math.cos(c.lat * Math.PI / 180), 0.01));
+  return { low: { latitude: c.lat - dLat, longitude: c.lng - dLng }, high: { latitude: c.lat + dLat, longitude: c.lng + dLng } };
+}
+function splitBox(b) {
+  const mLat = (b.low.latitude + b.high.latitude) / 2, mLng = (b.low.longitude + b.high.longitude) / 2;
+  return [
+    { low: { latitude: b.low.latitude, longitude: b.low.longitude }, high: { latitude: mLat, longitude: mLng } },
+    { low: { latitude: b.low.latitude, longitude: mLng }, high: { latitude: mLat, longitude: b.high.longitude } },
+    { low: { latitude: mLat, longitude: b.low.longitude }, high: { latitude: b.high.latitude, longitude: mLng } },
+    { low: { latitude: mLat, longitude: mLng }, high: { latitude: b.high.latitude, longitude: b.high.longitude } },
+  ];
+}
+// il punto del rettangolo più vicino al centro: se è fuori dal raggio, la zona non serve
+function touchesCircle(b, c, radiusKm) {
+  const lat = Math.min(Math.max(c.lat, b.low.latitude), b.high.latitude);
+  const lng = Math.min(Math.max(c.lng, b.low.longitude), b.high.longitude);
+  return km(c, { lat, lng }) <= radiusKm;
+}
+const boxKm = (b) => (b.high.latitude - b.low.latitude) * 111.32;
+
 // Cerca un tipo di attività intorno a un punto e tiene solo quelle senza sito, solo social o con sito vecchio.
 export async function searchProspects(input, deps) {
   const center = { lat: Number(input.lat), lng: Number(input.lng) };
@@ -188,19 +215,32 @@ export async function searchProspects(input, deps) {
   if (!RADII.includes(radius)) return { ok: false, status: 400, error: 'Raggio non valido.' };
   if (query.length < 2) return { ok: false, status: 400, error: 'Scrivi che tipo di attività cercare.' };
 
+  const deep = input.deep === true;
+  const maxCalls = deep ? CALLS.ampia : CALLS.normale;
+
+  // Google dà al massimo 60 attività per zona: con «più risultati» una zona piena si divide in 4 e si cerca in ognuna
   const found = [];
-  let token = '';
-  for (let page = 0; page < MAX_PAGES; page++) {
-    const payload = {
-      textQuery: query, languageCode: 'it', regionCode: 'IT', pageSize: 20,
-      locationBias: { circle: { center: { latitude: center.lat, longitude: center.lng }, radius: Math.min(radius * 1000, 50000) } },
-    };
-    if (token) payload.pageToken = token;
-    const data = await places(deps, FIELDS, payload);
-    (data.places || []).forEach((p) => found.push(p));
-    token = data.nextPageToken || '';
-    if (!token) break;
+  const queue = [boxAround(center, radius)];
+  let calls = 0, full = false;
+  while (queue.length && calls < maxCalls) {
+    const box = queue.shift();
+    let token = '', got = 0;
+    for (let page = 0; page < MAX_PAGES && calls < maxCalls; page++) {
+      const payload = { textQuery: query, languageCode: 'it', regionCode: 'IT', pageSize: 20, locationRestriction: { rectangle: box } };
+      if (token) payload.pageToken = token;
+      calls++;
+      const data = await places(deps, FIELDS, payload);
+      (data.places || []).forEach((p) => found.push(p));
+      got += (data.places || []).length;
+      token = data.nextPageToken || '';
+      if (!token) break;
+    }
+    if (got >= MAX_PAGES * 20 || token) {   // zona piena (o finita a metà): ci sono altre attività che Google non ha dato
+      if (deep && boxKm(box) / 2 >= MIN_TILE_KM) splitBox(box).filter((b) => touchesCircle(b, center, radius)).forEach((b) => queue.push(b));
+      else full = true;
+    }
   }
+  if (queue.length) full = true;   // zone rimaste da cercare: finite le chiamate previste
 
   // dentro il raggio, non chiuse per sempre, senza doppioni
   const seen = new Set();
@@ -240,12 +280,13 @@ export async function searchProspects(input, deps) {
     center,
     radius_km: radius,
     stats: {
-      google: found.length,
+      chiamate: calls,
+      google: seen.size,
       in_raggio: inside.length,
       sito_ok: rows.filter((r) => r.kind === 'sito_ok').length,
       non_controllati: rows.filter((r) => r.kind === 'non_controllato').length,
       tenute: keep.length,
-      limite: found.length >= MAX_PAGES * 20,
+      limite: full,
     },
     rows: keep,
   };

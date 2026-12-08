@@ -9,6 +9,23 @@
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var STORE = 'noifla-ricerca';
+  var CALLS_STORE = 'noifla-ricerca-chiamate';
+  var PAGE = 25;              // attività per pagina nell'elenco
+  var FREE_CALLS = 1000;      // chiamate «Text Search Enterprise» gratuite al mese su Google
+  var CALLS = { normale: 3, ampia: 15 };   // come in supabase/functions/prospect-search/handler.js
+
+  // mestieri del menu a tendina, per gruppi
+  var TRADES = [
+    ['Ristorazione', ['ristorante', 'pizzeria', 'trattoria', 'osteria', 'piadineria', 'sushi', 'kebab', 'bar', 'pub', 'enoteca', 'pasticceria', 'gelateria', 'panificio']],
+    ['Alimentari', ['macelleria', 'pescheria', 'frutta e verdura', 'alimentari', 'gastronomia']],
+    ['Bellezza e benessere', ['parrucchiere', 'barbiere', 'centro estetico', 'nail center', 'tatuatore', 'massaggi', 'palestra']],
+    ['Casa e cantiere', ['idraulico', 'elettricista', 'impresa edile', 'muratore', 'imbianchino', 'piastrellista', 'falegname', 'fabbro', 'serramenti', 'giardiniere', 'impresa di pulizie']],
+    ['Auto e moto', ['officina meccanica', 'carrozzeria', 'gommista', 'elettrauto', 'autolavaggio', 'concessionaria moto']],
+    ['Negozi', ['negozio di abbigliamento', 'calzature', 'ferramenta', 'fiorista', 'ottico', 'gioielleria', 'cartoleria', 'negozio di animali', 'sartoria', 'calzolaio']],
+    ['Salute e servizi', ['studio fisioterapico', 'veterinario', 'toelettatura', 'lavanderia', 'scuola guida', 'fotografo']],
+    ['Ospitalità', ['bed and breakfast', 'agriturismo', 'affittacamere', 'hotel']]
+  ];
+  var ALL_TRADES = [].concat.apply([], TRADES.map(function (g) { return g[1]; }));
 
   var KIND = {
     nessun_sito: ['Senza sito né social', 'bad'],
@@ -73,9 +90,77 @@
   var saved = {};
   try { saved = JSON.parse(localStorage.getItem(STORE) || '{}') || {}; } catch (e) { saved = {}; }
   var state = { rows: [], center: saved.center || null, radius: saved.radius || 10, zone: saved.zone || '', lastIds: saved.lastIds || [] };
+  state.page = 0;
   function persist() {
-    localStorage.setItem(STORE, JSON.stringify({ center: state.center, radius: state.radius, zone: state.zone, lastIds: state.lastIds, query: $('#sQuery').value }));
+    localStorage.setItem(STORE, JSON.stringify({
+      center: state.center, radius: state.radius, zone: state.zone, lastIds: state.lastIds,
+      query: $('#sQuery').value, trades: checkedTrades(), deep: $('#sDeep').checked
+    }));
   }
+
+  /* ---------- chiamate a Google del mese (contate da questo browser) ---------- */
+  function monthKey() { return todayIso().slice(0, 7); }
+  function callsThisMonth() {
+    try { var c = JSON.parse(localStorage.getItem(CALLS_STORE) || '{}'); return c.month === monthKey() ? c.n || 0 : 0; }
+    catch (e) { return 0; }
+  }
+  function addCalls(n) {
+    if (!n) return;
+    localStorage.setItem(CALLS_STORE, JSON.stringify({ month: monthKey(), n: callsThisMonth() + n }));
+    showCalls();
+  }
+  function showCalls() {
+    var n = callsThisMonth();
+    $('#callsHint').textContent = 'Chiamate a Google questo mese: ' + n + ' su circa ' + FREE_CALLS + ' gratuite' +
+      (n > FREE_CALLS ? ' (oltre si paga, circa 3,5 centesimi l\'una)' : '') + '. Contate da questo browser: il dato preciso è in Google Cloud.';
+  }
+
+  /* ---------- menu dei mestieri ---------- */
+  function buildTrades(selected) {
+    var box = $('#sTradeList');
+    TRADES.forEach(function (g) {
+      var grp = el('div', { class: 'rc-dd__group' }, [el('strong', { text: g[0] })]);
+      g[1].forEach(function (t) {
+        var cb = el('input', { type: 'checkbox', class: 'sTrade', value: t });
+        cb.checked = selected.indexOf(t) >= 0;
+        grp.appendChild(el('label', { class: 'rc-check' }, [cb, ' ' + t]));
+      });
+      box.appendChild(grp);
+    });
+    $$('.sTrade').forEach(function (c) { c.addEventListener('change', tradesChanged); });
+    tradesChanged();
+  }
+  function checkedTrades() { return $$('.sTrade').filter(function (c) { return c.checked; }).map(function (c) { return c.value; }); }
+  function extraTrades() {
+    return $('#sQuery').value.split(',').map(function (t) { return t.trim().slice(0, 120); }).filter(function (t) { return t.length >= 2; });
+  }
+  // i mestieri da cercare: quelli spuntati più quelli scritti a mano; nessuno = tutti quelli dell'elenco
+  function chosenTrades() {
+    var list = checkedTrades().concat(extraTrades());
+    var out = [];
+    list.forEach(function (t) { if (out.indexOf(t.toLowerCase()) < 0) out.push(t.toLowerCase()); });
+    return out;
+  }
+  function tradesChanged() {
+    var list = chosenTrades();
+    $('#sTradesSum').textContent = !list.length ? 'Tutti i mestieri dell\'elenco (' + ALL_TRADES.length + ')'
+      : list.length <= 2 ? list.join(', ')
+      : list.length + ' mestieri: ' + list.slice(0, 2).join(', ') + '…';
+  }
+  $('#sTradeFilter').addEventListener('input', function () {
+    var q = this.value.trim().toLowerCase();
+    $$('.rc-dd__group').forEach(function (g) {
+      var any = false;
+      $$('label', g).forEach(function (l) { var ok = !q || l.textContent.toLowerCase().indexOf(q) >= 0; l.hidden = !ok; any = any || ok; });
+      g.hidden = !any;
+    });
+  });
+  $('#sTradeAll').addEventListener('click', function () { $$('.sTrade').forEach(function (c) { if (!c.parentNode.hidden) c.checked = true; }); tradesChanged(); });
+  $('#sTradeNone').addEventListener('click', function () { $$('.sTrade').forEach(function (c) { c.checked = false; }); tradesChanged(); });
+  $('#sQuery').addEventListener('input', tradesChanged);
+  // il menu si chiude cliccando fuori o con Esc
+  document.addEventListener('click', function (ev) { var d = $('#sTrades'); if (d.open && !d.contains(ev.target)) d.open = false; });
+  document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && $('#sTrades').open) { $('#sTrades').open = false; $('#sTradesSum').focus(); } });
 
   async function boot() {
     var res = await sb.auth.getSession();
@@ -91,15 +176,20 @@
     $('#sZone').value = state.zone;
     $('#sRadius').value = String(state.radius);
     $('#sQuery').value = saved.query || '';
+    $('#sDeep').checked = saved.deep === true;
+    buildTrades(saved.trades || []);
+    showCalls();
     show('#viewApp');
     await load();
   }
   $('#logoutBtn').addEventListener('click', async function () { await sb.auth.signOut(); location.href = 'admin.html'; });
 
-  async function load() {
-    var r = await sb.from('prospects').select('*').order('first_seen_at', { ascending: false }).limit(5000);
+  // keepPage: durante una ricerca l'elenco si aggiorna senza tornare alla prima pagina
+  async function load(keepPage) {
+    var r = await sb.from('prospects').select('*').order('first_seen_at', { ascending: false }).limit(10000);
     if (r.error) { toast('Elenco non caricato: ' + r.error.message, true); return; }
     state.rows = r.data || [];
+    if (!keepPage) state.page = 0;
     render();
   }
 
@@ -114,43 +204,94 @@
     return r.data;
   }
 
+  var running = null;   // ricerca in corso: { stop: bool }
+  $('#stopBtn').addEventListener('click', function () {
+    if (running) { running.stop = true; $('#stopBtn').disabled = true; $('#stopBtn').textContent = 'Mi fermo dopo i mestieri in corso…'; }
+  });
+
   $('#searchForm').addEventListener('submit', async function (ev) {
     ev.preventDefault();
-    var zone = $('#sZone').value.trim(), query = $('#sQuery').value.trim(), radius = Number($('#sRadius').value);
+    if (running) return;
+    var zone = $('#sZone').value.trim(), radius = Number($('#sRadius').value), deep = $('#sDeep').checked;
     if (zone.length < 2) { toast('Scrivi la zona: città, paese o indirizzo.', true); $('#sZone').focus(); return; }
-    if (query.length < 2) { toast('Scrivi che tipo di attività cercare.', true); $('#sQuery').focus(); return; }
-    var btn = $('#searchBtn'), box = $('#searchResult');
+    var chosen = chosenTrades(), generic = !chosen.length;
+    var trades = generic ? ALL_TRADES.slice() : chosen;
+    var needGeo = !state.center || zone !== state.zone;
+    var maxCalls = trades.length * (deep ? CALLS.ampia : CALLS.normale) + (needGeo ? 1 : 0);
+    if (maxCalls > 30) {
+      var after = callsThisMonth() + maxCalls - FREE_CALLS;
+      var msg = (generic ? 'Nessun mestiere scelto: cerco tutti i ' + trades.length + ' mestieri dell\'elenco.\n' : 'Cerco ' + trades.length + ' mestieri.\n') +
+        'Userà fino a ' + maxCalls + ' chiamate a Google (questo mese ne hai usate ' + callsThisMonth() + ' su circa ' + FREE_CALLS + ' gratuite).\n' +
+        (after > 0 ? 'Oltre la parte gratuita potrebbe costare fino a circa ' + (Math.min(after, maxCalls) * 0.035).toFixed(2).replace('.', ',') + ' $.\n' : '') +
+        'Può richiedere diversi minuti. Continuo?';
+      if (!window.confirm(msg)) return;
+    }
+    $('#sTrades').open = false;
+    var btn = $('#searchBtn'), stop = $('#stopBtn'), box = $('#searchResult');
     btn.disabled = true; box.hidden = true;
+    stop.hidden = false; stop.disabled = false; stop.textContent = 'Ferma';
+    running = { stop: false };
+    persist();
+    var tot = { tenute: 0, in_raggio: 0, sito_ok: 0, non_controllati: 0, chiamate: 0 }, full = [], errors = [], done = 0, ids = [];
     try {
-      if (!state.center || zone !== state.zone) {
+      if (needGeo) {
         btn.textContent = 'Cerco la zona…';
         var g = await callFn({ action: 'geocode', query: zone });
+        addCalls(1);
         state.center = { lat: g.lat, lng: g.lng, label: g.label };
         state.zone = zone;
       }
       state.radius = radius;
-      btn.textContent = 'Cerco e controllo i siti…';
-      var res = await callFn({ action: 'search', lat: state.center.lat, lng: state.center.lng, radius_km: radius, query: query });
-      state.lastIds = (res.prospects || []).map(function (p) { return p.id; });
-      persist();
-      var s = res.stats;
+      var next = 0;
+      async function worker() {
+        while (next < trades.length && !running.stop && errors.length < 3) {
+          var t = trades[next++];
+          btn.textContent = 'Cerco ' + (done + 1) + ' di ' + trades.length + ': ' + t + '…';
+          try {
+            var res = await callFn({ action: 'search', lat: state.center.lat, lng: state.center.lng, radius_km: radius, query: t, deep: deep });
+            var s = res.stats;
+            Object.keys(tot).forEach(function (k) { tot[k] += s[k] || 0; });
+            addCalls(s.chiamate || 0);
+            if (s.limite) full.push(t);
+            (res.prospects || []).forEach(function (p) { if (ids.indexOf(p.id) < 0) ids.push(p.id); });
+          } catch (e) {
+            errors.push(t + ': ' + (e.message || 'errore'));
+          }
+          done++;
+          state.lastIds = ids.slice();
+          persist();
+          await load(true);
+        }
+      }
+      await Promise.all([worker(), worker()]);
+      state.page = 0;   // a ricerca finita l'elenco riparte dalla prima pagina
+      render();
       box.textContent = '';
       box.appendChild(el('p', null, [
-        el('strong', { text: s.tenute + (s.tenute === 1 ? ' attività da contattare' : ' attività da contattare') }),
-        ' su ' + s.in_raggio + ' «' + res.query + '» entro ' + radius + ' km da ' + state.center.label + '. ' +
-        (s.sito_ok ? 'Scartate ' + s.sito_ok + ' con un sito a posto. ' : '') +
-        (s.non_controllati ? 'Scartate ' + s.non_controllati + ' con un sito che non si lascia controllare. ' : '') +
-        (s.limite ? 'Google ne dà al massimo 60 per ricerca: per vederne altre riduci il raggio o cerca un tipo più preciso.' : '')
+        el('strong', { text: tot.tenute + ' attività da contattare' }),
+        ' su ' + tot.in_raggio + ' trovate entro ' + radius + ' km da ' + state.center.label +
+        ' (' + (generic ? 'tutti i mestieri, ' : '') + done + (done === 1 ? ' mestiere' : ' mestieri') + ', ' + tot.chiamate + ' chiamate a Google). ' +
+        (tot.sito_ok ? 'Scartate ' + tot.sito_ok + ' con un sito a posto. ' : '') +
+        (tot.non_controllati ? 'Scartate ' + tot.non_controllati + ' con un sito che non si lascia controllare. ' : '') +
+        (done < trades.length ? 'Fermata dopo ' + done + ' mestieri su ' + trades.length + '. ' : '')
       ]));
+      if (full.length) box.appendChild(el('p', { class: 'adm-hint', text: (deep
+        ? 'Anche con «Più risultati» Google non ha dato tutto per: '
+        : 'Google si è fermato a 60 attività per: ') + full.join(', ') + '. ' +
+        (deep ? 'Riduci il raggio o cerca da una zona più vicina.' : 'Spunta «Più risultati» e cerca di nuovo questi mestieri per vederne altre.') }));
+      if (errors.length) box.appendChild(el('p', { class: 'adm-hint', text: 'Non riuscite: ' + errors.join(' · ') }));
       box.hidden = false;
-      await load();
+      if (errors.length && !done) toast(errors[0], true);
     } catch (e) {
       toast(e.message || 'Errore nella ricerca', true);
     } finally {
+      running = null;
       btn.disabled = false; btn.textContent = 'Cerca su Google Maps';
+      stop.hidden = true;
     }
   });
-  $('#sRadius').addEventListener('change', function () { state.radius = Number($('#sRadius').value); persist(); render(); });
+  $('#sRadius').addEventListener('change', function () { state.radius = Number($('#sRadius').value); state.page = 0; persist(); render(); });
+  $('#sDeep').addEventListener('change', persist);
 
   /* ---------- filtri ---------- */
   function group(p) {   // in quale dei tre criteri cade l'attività
@@ -180,8 +321,9 @@
       return state.center ? km(state.center, a) - km(state.center, b) : 0;
     });
   }
-  ['#fText', '#fStatus', '#fNear', '#fLast'].forEach(function (s) { $(s).addEventListener('input', render); });
-  $$('.fKind').forEach(function (c) { c.addEventListener('change', render); });
+  function refilter() { state.page = 0; render(); }
+  ['#fText', '#fStatus', '#fNear', '#fLast'].forEach(function (s) { $(s).addEventListener('input', refilter); });
+  $$('.fKind').forEach(function (c) { c.addEventListener('change', refilter); });
 
   /* ---------- elenco ---------- */
   function render() {
@@ -193,14 +335,45 @@
 
     var list = visible(), ul = $('#list');
     ul.textContent = '';
+    var pages = Math.max(1, Math.ceil(list.length / PAGE));
+    if (state.page >= pages) state.page = pages - 1;
     $('#listCount').textContent = list.length + ' attività' +
       ($('#fNear').checked && state.center ? ' entro ' + state.radius + ' km da ' + state.center.label : '');
     if (!list.length) {
       ul.appendChild(el('li', { class: 'adm-empty', text: rows.length ? 'Nessuna attività con questi filtri.' : 'Ancora nessuna attività: fai una ricerca qui sopra.' }));
+      pager(0, 0);
       return;
     }
-    list.slice(0, 300).forEach(function (p) { ul.appendChild(card(p)); });
-    if (list.length > 300) ul.appendChild(el('li', { class: 'adm-hint', text: 'Ne mostro 300: usa i filtri per vedere le altre.' }));
+    list.slice(state.page * PAGE, (state.page + 1) * PAGE).forEach(function (p) { ul.appendChild(card(p)); });
+    if (pages > 1) $('#listCount').textContent += ' · pagina ' + (state.page + 1) + ' di ' + pages;
+    pager(pages, list.length);
+  }
+
+  // pagine 1, 2, 3 … con le frecce; con tante pagine mostra la prima, l'ultima e quelle vicine
+  function pager(pages) {
+    var nav = $('#pager');
+    nav.textContent = '';
+    nav.hidden = pages <= 1;
+    if (pages <= 1) return;
+    function go(i) { state.page = i; render(); $('#list').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+    function btn(label, i, opts) {
+      var b = el('button', { type: 'button', class: 'pill pill--sm' + (opts && opts.active ? ' is-active' : ''), text: label,
+        'aria-label': opts && opts.aria, 'aria-current': opts && opts.active ? 'page' : null });
+      b.disabled = i < 0 || i >= pages || (opts && opts.active);
+      b.addEventListener('click', function () { go(i); });
+      return b;
+    }
+    var cur = state.page;
+    nav.appendChild(btn('‹', cur - 1, { aria: 'Pagina precedente' }));
+    var last = -1;
+    for (var i = 0; i < pages; i++) {
+      if (i === 0 || i === pages - 1 || Math.abs(i - cur) <= 2) {
+        if (last >= 0 && i - last > 1) nav.appendChild(el('span', { class: 'gap', text: '…' }));
+        nav.appendChild(btn(String(i + 1), i, { active: i === cur, aria: 'Pagina ' + (i + 1) }));
+        last = i;
+      }
+    }
+    nav.appendChild(btn('›', cur + 1, { aria: 'Pagina successiva' }));
   }
 
   function card(p) {

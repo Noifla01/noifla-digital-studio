@@ -55,10 +55,16 @@
     } else {
       b.appendChild(badge('Modifiche a parte: 20€/ora', 'muted'));
     }
-    // canone con bonifico: fino a quando è pagato e causale da usare
+    // canone: fino a quando è pagato e come paga (Stripe in automatico, oppure bonifico con la sua causale)
     var bl = d.billing || {};
     if (bl.paid_until) b.appendChild(badge('Pagato fino al ' + dayText(bl.paid_until), 'muted'));
-    if (bl.payment_ref) b.appendChild(badge('Causale del bonifico: ' + bl.payment_ref, 'muted'));
+    if (bl.method === 'bonifico') {
+      if (bl.payment_ref) b.appendChild(badge('Causale del bonifico: ' + bl.payment_ref, 'muted'));
+    } else if (bl.failed) {
+      b.appendChild(badge('Ultimo pagamento non riuscito: controlla l’email di Stripe o scrivici', 'bad'));
+    } else if (bl.method === 'stripe' && bl.paid_until) {
+      b.appendChild(badge('Rinnovo automatico con Stripe', 'muted'));
+    }
     $('#tkForm').hidden = !d.can_open;
     $('#tkClosed').hidden = d.can_open;
     updateQuotaNote();
@@ -140,17 +146,25 @@
     box.hidden = !(p && (p.offer || p.status === 'in_attesa' || p.status === 'pagato' || p.status === 'attivo'));
     if (box.hidden) return;
     if (p.status === 'attivo') {
-      text.textContent = 'I tuoi canoni sono già pagati: fino alla fine del pacchetto non devi fare bonifici. Un mese prima ti avvisiamo, così riattivi il bonifico periodico oppure rinnovi il pacchetto.';
+      text.textContent = p.method === 'stripe'
+        ? 'I tuoi canoni sono già pagati: fino alla fine del pacchetto gli addebiti mensili sono da 0 €. Poi l’abbonamento riparte da solo, oppure rinnovi il pacchetto.'
+        : 'I tuoi canoni sono già pagati: fino alla fine del pacchetto non devi fare bonifici. Un mese prima ti avvisiamo, così riattivi il bonifico periodico oppure rinnovi il pacchetto.';
       stats.appendChild(badge('Mese ' + p.months_used + ' di ' + p.months_total, 'ok'));
       stats.appendChild(badge((p.months_total - p.months_used) + ' mesi rimasti', 'muted'));
       if (p.ends_at) stats.appendChild(badge('Fino al ' + new Date(p.ends_at).toLocaleDateString('it-IT', { timeZone: 'Europe/Rome' }), 'muted'));
     } else if (p.status === 'pagato') {
       text.textContent = 'Pagamento ricevuto, grazie! Stiamo attivando il pacchetto.';
     } else if (p.status === 'in_attesa') {
-      text.textContent = 'Pacchetto in attesa del bonifico: ' + p.paid_months + ' canoni pagati in anticipo, ' + total + ' mesi di servizio.';
+      text.textContent = 'Pacchetto in attesa del pagamento: ' + p.paid_months + ' canoni pagati in anticipo, ' + total + ' mesi di servizio.' +
+        (p.invoice_url ? ' Puoi pagarlo con carta o addebito sul conto:' : '');
+      if (p.invoice_url && /^https:\/\//.test(p.invoice_url)) {
+        var pay = el('a', 'pill pill--solid', 'Paga il pacchetto');
+        pay.href = p.invoice_url; pay.target = '_blank'; pay.rel = 'noopener noreferrer';
+        act.appendChild(pay);
+      }
     } else {
       var eur = function (n) { return Number(n).toLocaleString('it-IT', { style: 'currency', currency: 'EUR' }); };
-      text.textContent = 'Paghi ' + total + ' mesi con un solo bonifico a prezzo scontato' +
+      text.textContent = 'Paghi ' + total + ' mesi con un solo pagamento a prezzo scontato (carta, addebito sul conto o bonifico)' +
         (p.price && p.full_price ? ': ' + eur(p.price) + ' invece di ' + eur(p.full_price) : '') +
         '. Le modifiche incluse restano le stesse per ogni canone. Il pacchetto non è rimborsabile.';
       var wa = el('a', 'pill pill--solid', 'Lo voglio: scrivici su WhatsApp');

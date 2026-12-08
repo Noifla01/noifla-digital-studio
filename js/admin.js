@@ -24,8 +24,9 @@
   function rewardStatus(r) {
     if (r.status === 'annullato') return ['Annullato', 'muted'];
     if (r.kind === 'targhetta') return r.status === 'applicato' ? ['Consegnata', 'ok'] : ['Da consegnare', 'warn'];
-    return r.status === 'applicato' ? ['Applicato', 'ok'] : ['In attesa del primo bonifico', 'warn'];
+    return r.status === 'applicato' ? ['Applicato', 'ok'] : ['In attesa del pagamento', 'warn'];
   }
+  function isStripe(c) { return c && c.payment_method !== 'bonifico'; }
   // cosa fare quando un bonifico è in ritardo (i giorni sono nelle impostazioni del database)
   var STAGE_TODO = {
     promemoria: 'Mandagli un promemoria gentile.',
@@ -33,6 +34,11 @@
     da_sospendere: 'Sospendi il sito: metti la pagina «sito momentaneamente non disponibile».',
     da_chiudere: 'Chiudi il contratto e segna il cliente come scaduto.'
   };
+  // con Stripe il primo passo è diverso: Stripe riprova da solo, il cliente può pagare la fattura con un altro metodo
+  function stageTodo(c) {
+    if (isStripe(c) && c.bank_stage === 'promemoria') return 'Stripe riprova da solo: mandagli il link per pagare la fattura con un\'altra carta o con il conto.';
+    return STAGE_TODO[c.bank_stage] || '';
+  }
   var LATE = ['promemoria', 'secondo_avviso', 'da_sospendere', 'da_chiudere'];
   var TONE = {
     sub: { attivo: 'ok', in_rinnovo: 'bad', scaduto: 'muted' },
@@ -72,7 +78,7 @@
   }
   function stageBadge(c) {
     if (!c.bank_stage) return null;
-    var t = LABEL.stage[c.bank_stage];
+    var t = isStripe(c) && c.bank_stage === 'in_ritardo' ? 'Pagamento non riuscito' : LABEL.stage[c.bank_stage];
     if (c.days_overdue > 0) t += ' · ' + c.days_overdue + (c.days_overdue === 1 ? ' giorno' : ' giorni');
     return badge(t, TONE.stage[c.bank_stage]);
   }
@@ -143,13 +149,13 @@
     box.textContent = '';
     box.hidden = !list.length;
     if (!list.length) return;
-    box.appendChild(el('p', null, [el('strong', { text: list.length === 1 ? '1 bonifico in ritardo' : list.length + ' bonifici in ritardo' }),
-      document.createTextNode(': prima di scrivere controlla il conto, potrebbe essere già arrivato.')]));
+    box.appendChild(el('p', null, [el('strong', { text: list.length === 1 ? '1 pagamento in ritardo' : list.length + ' pagamenti in ritardo' }),
+      document.createTextNode(': per i bonifici prima di scrivere controlla il conto, potrebbe essere già arrivato.')]));
     var ul = el('ul', { class: 'adm-late' });
     list.forEach(function (c) {
       var name = el('button', { class: 'adm-link', type: 'button', text: c.business_name });
       name.addEventListener('click', function () { openClient(c.id, 'payments'); });
-      ul.appendChild(el('li', null, [name, ' ', stageBadge(c), ' ', el('span', { text: STAGE_TODO[c.bank_stage] })]));
+      ul.appendChild(el('li', null, [name, ' ', badge(isStripe(c) ? 'Stripe' : 'Bonifico', 'muted'), ' ', stageBadge(c), ' ', el('span', { text: stageTodo(c) })]));
     });
     box.appendChild(ul);
   }
@@ -167,14 +173,29 @@
     var names = list.map(function (r) { var c = clientById(r.beneficiary_id); return c ? c.business_name : null; })
       .filter(function (v, i, a) { return v && a.indexOf(v) === i; });
     if (names.length) box.appendChild(document.createTextNode('Clienti: ' + names.join(', ') + '. '));
-    box.appendChild(document.createTextNode('Si applicano da soli appena il cliente ha pagato il primo canone.'));
+    box.appendChild(document.createTextNode('Si applicano da soli: con Stripe al prossimo pagamento, con il bonifico appena il cliente ha pagato il primo canone.'));
+  }
+  // pagamenti Stripe arrivati per un customer che non è in nessuna scheda (abbonamento creato a mano su Stripe)
+  async function loadUnlinked() {
+    var r = await sb.from('payments').select('stripe_customer_id, amount_cents, created_at').is('client_id', null)
+      .not('stripe_customer_id', 'is', null).order('created_at', { ascending: false }).limit(50);
+    state.unlinked = r.error ? [] : (r.data || []);
+  }
+  function renderUnlinked() {
+    var box = $('#unlinkedBox'), list = state.unlinked || [];
+    box.textContent = '';
+    box.hidden = !list.length;
+    if (!list.length) return;
+    var ids = list.map(function (p) { return p.stripe_customer_id; }).filter(function (v, i, a) { return a.indexOf(v) === i; });
+    box.appendChild(el('p', null, [el('strong', { text: list.length === 1 ? '1 pagamento Stripe non collegato' : list.length + ' pagamenti Stripe non collegati' }),
+      document.createTextNode(': arrivano da un cliente Stripe che non è in nessuna scheda. Incolla il customer ID nella scheda giusta (Dati) e salva: si collegano da soli. Customer: ' + ids.join(', '))]));
   }
   async function refreshAll() {
     // conti di oggi: mesi dei pacchetti, mesi gratis, ritardi (se la migrazione dei bonifici non c'è, si va avanti lo stesso)
     try { await sb.rpc('admin_bank_tick'); } catch (e) { /* niente */ }
-    try { await Promise.all([loadClients(), loadTickets(), loadPendingRewards()]); }
+    try { await Promise.all([loadClients(), loadTickets(), loadPendingRewards(), loadUnlinked()]); }
     catch (e) { toast('Impossibile caricare i dati: ' + errText(e), true); return; }
-    renderStats(); renderLate(); renderPendingRewards(); renderClients(); renderTicketFilters(); renderTickets();
+    renderStats(); renderLate(); renderPendingRewards(); renderUnlinked(); renderClients(); renderTicketFilters(); renderTickets();
     if (state.current) {
       var fresh = clientById(state.current.id);
       if (fresh) { state.current = fresh; renderDrawerHead(); }
@@ -184,7 +205,7 @@
 
   /* ---------- riepilogo ---------- */
   function needsAttention(c) {
-    return c.subscription_status === 'in_rinnovo' || c.last_payment_status === 'fallito' || LATE.indexOf(c.bank_stage) >= 0 ||
+    return c.subscription_status === 'in_rinnovo' || c.last_payment_status === 'fallito' || c.stripe_failed_open || LATE.indexOf(c.bank_stage) >= 0 ||
       c.loyalty_state === 'in_arrivo' || c.loyalty_state === 'da_applicare' || c.restyling_state === 'disponibile' ||
       (c.changes_quota > 0 && c.changes_used_this_month >= c.changes_quota);
   }
@@ -222,6 +243,8 @@
     var rows = state.clients.filter(function (c) {
       if (f === 'attention' && !needsAttention(c)) return false;
       if (['attivo', 'in_rinnovo', 'scaduto'].indexOf(f) >= 0 && c.subscription_status !== f) return false;
+      if (f === 'm_stripe' && !isStripe(c)) return false;
+      if (f === 'm_bonifico' && isStripe(c)) return false;
       if (!q) return true;
       return [c.business_name, c.contact_name, c.email, c.phone, c.site_url].join(' ').toLowerCase().indexOf(q) >= 0;
     });
@@ -234,11 +257,11 @@
       var months = el('td', null, [el('span', { class: 'adm-num', text: String(c.paid_months_count) }), ' ', loyaltyBadge(c)]);
       body.appendChild(el('tr', { class: needsAttention(c) ? 'is-attention' : null }, [
         el('td', null, [name, sub]),
-        el('td', null, [LABEL.plan[c.plan] + ' · ' + euro(c.monthly_rate)]),
+        el('td', null, [LABEL.plan[c.plan] + ' · ' + euro(c.monthly_rate), el('span', { class: 'adm-sub-line', text: isStripe(c) ? 'Stripe' : 'Bonifico' })]),
         el('td', null, [badge(LABEL.sub[c.subscription_status], TONE.sub[c.subscription_status])]),
         el('td', null, c.paid_until
           ? [el('span', { text: fmtDate(c.paid_until) }), el('span', { class: 'adm-sub-line' }, [stageBadge(c)])]
-          : [el('span', { class: 'adm-muted', text: 'nessun bonifico' })]),
+          : [el('span', { class: 'adm-muted', text: checkoutOpen(c) ? 'link di pagamento inviato' : isStripe(c) ? 'nessun pagamento' : 'nessun bonifico' })]),
         months,
         el('td', null, [quotaBadge(c)]),
         el('td', null, [c.open_tickets ? badge(String(c.open_tickets), 'info') : el('span', { class: 'adm-muted', text: '0' })])
@@ -327,9 +350,11 @@
   function fillForm(c) {
     var f = $('#clientForm');
     ['business_name', 'contact_name', 'phone', 'email', 'site_url', 'plan', 'monthly_rate', 'contract_start_date',
-      'paid_months_count', 'subscription_status', 'billing_anchor', 'covered_periods'].forEach(function (k) {
+      'paid_months_count', 'subscription_status', 'billing_anchor', 'covered_periods',
+      'payment_method', 'stripe_customer_id', 'stripe_subscription_id'].forEach(function (k) {
       var v = c ? c[k] : null;
       if (!c && k === 'plan') v = 'piano_completo';
+      if (!c && k === 'payment_method') v = 'stripe';
       if (!c && k === 'subscription_status') v = 'attivo';
       if (!c && (k === 'paid_months_count' || k === 'covered_periods')) v = 0;
       f.elements[k].value = v == null ? '' : v;
@@ -344,9 +369,23 @@
     clientError('');
     $('#tokenBox').hidden = true;
     $('#tokenBtn').hidden = !c;
-    $('#transferMsgBtn').hidden = !c;
+    showMethodFields();
+    renderCheckoutBox();
     $('#tokenBtn').textContent = c && c.ticket_token_created_at ? 'Rigenera link ticket' : 'Genera link ticket';
   }
+  // campi e pulsanti del metodo scelto nel menu (anche prima di salvare)
+  function showMethodFields() {
+    var c = state.current, stripe = $('#fMethod').value !== 'bonifico';
+    $$('#clientForm .m-stripe').forEach(function (x) { x.hidden = !stripe; });
+    $$('#clientForm .m-bank').forEach(function (x) { x.hidden = stripe; });
+    var saved = c && isStripe(c) === stripe;   // i pulsanti valgono per il metodo già salvato
+    $('#checkoutBtn').hidden = !(c && stripe && saved);
+    $('#invoiceLinkBtn').hidden = !(c && stripe && saved && c.stripe_customer_id && (c.stripe_failed_open || c.subscription_status === 'in_rinnovo'));
+    $('#transferMsgBtn').hidden = !(c && !stripe && saved);
+  }
+  $('#fMethod').addEventListener('change', showMethodFields);
+  function checkoutOpen(c) { return !!(c && c.checkout_url && c.checkout_expires_at && new Date(c.checkout_expires_at) > new Date()); }
+
   function renderDrawerHead() {
     var c = state.current;
     $('#drawerTitle').textContent = c ? c.business_name : 'Nuovo cliente';
@@ -358,7 +397,10 @@
     if (!c) return;
     b.appendChild(badge(LABEL.plan[c.plan] + ' · ' + euro(c.monthly_rate), 'info'));
     b.appendChild(badge(LABEL.sub[c.subscription_status], TONE.sub[c.subscription_status]));
-    b.appendChild(c.paid_until ? badge('Coperto fino al ' + fmtDate(c.paid_until), 'muted') : badge('Nessun bonifico registrato', 'muted'));
+    b.appendChild(badge(isStripe(c) ? 'Stripe' : 'Bonifico', isStripe(c) ? 'info' : 'muted'));
+    b.appendChild(c.paid_until ? badge('Coperto fino al ' + fmtDate(c.paid_until), 'muted')
+      : badge(checkoutOpen(c) ? 'Link di pagamento inviato' : isStripe(c) ? 'Nessun pagamento Stripe' : 'Nessun bonifico registrato', checkoutOpen(c) ? 'warn' : 'muted'));
+    if (isStripe(c) && c.stripe_failed_open && LATE.indexOf(c.bank_stage) < 0) b.appendChild(badge('Ultimo pagamento Stripe non riuscito', 'bad'));
     if (c.bank_stage && c.bank_stage !== 'in_regola') b.appendChild(stageBadge(c));
     b.appendChild(badge(c.paid_months_count + ' mensilità pagate', 'muted'));
     b.appendChild(quotaBadge(c));
@@ -372,14 +414,20 @@
     if (LATE.indexOf(c.bank_stage) >= 0) {
       var late = el('div', { class: 'adm-alert' + (c.bank_stage === 'da_sospendere' || c.bank_stage === 'da_chiudere' ? ' adm-alert--strong' : '') });
       late.appendChild(el('p', { text: 'Il canone scaduto il ' + fmtDate(c.next_due_on) + ' non risulta pagato (' + c.days_overdue +
-        (c.days_overdue === 1 ? ' giorno' : ' giorni') + '). ' + STAGE_TODO[c.bank_stage] + ' Prima controlla il conto: se è arrivato, segnalo in Pagamenti.' }));
+        (c.days_overdue === 1 ? ' giorno' : ' giorni') + '). ' + stageTodo(c) +
+        (isStripe(c) ? ' Stripe ha già mandato al cliente l\'email per pagare.' : ' Prima controlla il conto: se è arrivato, segnalo in Pagamenti.') }));
       var who = c.contact_name ? ' ' + c.contact_name.split(' ')[0] : '';
+      if (isStripe(c) && (c.bank_stage === 'promemoria' || c.bank_stage === 'secondo_avviso')) {
+        var inv = el('button', { class: 'pill', type: 'button', text: 'Link per pagare la fattura su WhatsApp' });
+        inv.addEventListener('click', sendInvoiceLink);
+        late.appendChild(inv);
+      }
       var text = c.bank_stage === 'promemoria'
         ? 'Ciao' + who + ', ti scrivo per il canone del sito di ' + euro(c.monthly_rate) + ' con scadenza ' + fmtDate(c.next_due_on) +
           ': non mi risulta ancora arrivato. Quando puoi, fai il bonifico con causale ' + c.payment_ref + '. Se l\'hai già fatto ignora pure questo messaggio, grazie!'
         : 'Ciao' + who + ', il canone del sito di ' + euro(c.monthly_rate) + ' con scadenza ' + fmtDate(c.next_due_on) + ' non mi risulta ancora pagato. ' +
           'Ti chiedo di fare il bonifico con causale ' + c.payment_ref + ' entro pochi giorni, altrimenti come da contratto devo sospendere il sito. Se ci sono problemi scrivimi, troviamo una soluzione.';
-      var wa = waLink(c.phone, text);
+      var wa = isStripe(c) ? null : waLink(c.phone, text);
       if (wa && (c.bank_stage === 'promemoria' || c.bank_stage === 'secondo_avviso')) {
         late.appendChild(el('a', { class: 'pill', href: wa, target: '_blank', rel: 'noopener noreferrer', text: 'Scrivigli su WhatsApp' }));
       }
@@ -393,7 +441,7 @@
       var msg = c.loyalty_state === 'da_applicare'
         ? 'Ha completato ' + c.paid_months_count + ' mensilità: la tariffa può scendere da ' + euro(c.monthly_rate) + ' a ' + euro(c.loyalty_rate) + '.'
         : 'Mancano ' + c.months_to_loyalty + ' mensilità ai 36 mesi: poi la tariffa scende da ' + euro(c.monthly_rate) + ' a ' + euro(c.loyalty_rate) +
-          '. Avvisa il cliente che dovrà cambiare l\'importo del bonifico.';
+          (isStripe(c) ? '. Su Stripe il prezzo cambia da solo quando premi «Applica».' : '. Avvisa il cliente che dovrà cambiare l\'importo del bonifico.');
       box.appendChild(el('p', { text: msg }));
       if (c.loyalty_state === 'da_applicare') {
         var btn = el('button', { class: 'pill pill--solid', type: 'button', text: 'Applica ' + euro(c.loyalty_rate) });
@@ -483,7 +531,7 @@
     if (!f.elements.business_name.value.trim()) { clientError('Il nome dell\'attività è obbligatorio.'); f.elements.business_name.focus(); return; }
     var data = {};
     ['business_name', 'contact_name', 'phone', 'email', 'site_url', 'plan', 'contract_start_date',
-      'subscription_status', 'billing_anchor'].forEach(function (k) {
+      'subscription_status', 'billing_anchor', 'payment_method', 'stripe_customer_id', 'stripe_subscription_id'].forEach(function (k) {
       var v = f.elements[k].value.trim(); data[k] = v === '' ? null : v;
     });
     var rate = f.elements.monthly_rate.value;
@@ -495,6 +543,17 @@
     data.covered_periods = cov === '' ? 0 : parseInt(cov, 10);
     // copertura cambiata a mano: chiede conferma, perché di solito la cambiano i bonifici
     var cur = state.current;
+    if (data.stripe_customer_id && !/^cus_[A-Za-z0-9]+$/.test(data.stripe_customer_id)) { clientError('Lo Stripe customer ID comincia con cus_.'); return; }
+    if (data.stripe_subscription_id && !/^sub_[A-Za-z0-9]+$/.test(data.stripe_subscription_id)) { clientError('Lo Stripe subscription ID comincia con sub_.'); return; }
+    // cambio di metodo: con Stripe attivo l'abbonamento va chiuso su Stripe, altrimenti continua ad addebitare
+    if (cur && cur.payment_method !== data.payment_method) {
+      var warn = data.payment_method === 'bonifico'
+        ? 'Passare ' + cur.business_name + ' al bonifico periodico?' + (cur.stripe_subscription_id && cur.subscription_status !== 'scaduto'
+          ? '\n\nRicordati di annullare l\'abbonamento su Stripe (Dashboard → Clienti → Abbonamento → Annulla), altrimenti continua ad addebitare.' : '') +
+          '\nPoi premi «Messaggio bonifico» per mandargli le istruzioni.'
+        : 'Passare ' + cur.business_name + ' a Stripe?\n\nPoi premi «Link di pagamento Stripe»: il primo addebito parte il giorno dopo la copertura dei bonifici. Ricordagli di disattivare il bonifico periodico.';
+      if (!confirm(warn)) return;
+    }
     if (cur && (String(cur.billing_anchor || '') !== String(data.billing_anchor || '') || Number(cur.covered_periods || 0) !== data.covered_periods) &&
       !confirm('Stai cambiando a mano il primo giorno di servizio o i canoni coperti.\nDi solito li aggiornano i bonifici che segni in Pagamenti. Salvare comunque?')) return;
     if (data.covered_periods > 0 && !data.billing_anchor) { clientError('Con dei canoni coperti serve anche il primo giorno di servizio.'); return; }
@@ -536,6 +595,80 @@
     $('#tokenBtn').textContent = 'Rigenera link ticket';
     await refreshAll();
   });
+  /* link di pagamento Stripe (abbonamento mensile con carta o addebito SEPA) */
+  async function invokeFn(name, body) {
+    var r = await sb.functions.invoke(name, { body: body });
+    if (r.error) {
+      var msg = errText(r.error);
+      try { var j = await r.error.context.json(); if (j && j.error) msg = j.error; } catch (e) { /* risposta senza JSON */ }
+      throw new Error(msg);
+    }
+    if (r.data && r.data.ok === false) throw new Error(r.data.error || 'Errore');
+    return r.data;
+  }
+  function firstName(c) { return c.contact_name ? ' ' + c.contact_name.split(' ')[0] : ''; }
+  function checkoutText(c, url, expires, startsOn) {
+    return [
+      'Ciao' + firstName(c) + ', grazie per aver approvato la bozza! 🎉',
+      'Per mettere online il sito manca solo l\'attivazione del canone mensile di ' + euro(c.monthly_rate) + '.',
+      '',
+      'Puoi pagare con *carta* (anche Apple Pay o Google Pay) oppure con *addebito sul conto* (SEPA, ti basta l\'IBAN). Il pagamento è gestito da Stripe, sicuro e senza costi per te:',
+      url,
+      '',
+      startsOn ? '📌 Oggi non paghi nulla: il primo addebito sarà il ' + fmtDate(startsOn) + ', quando finisce il periodo già pagato.' : null,
+      'Poi il canone si rinnova da solo ogni mese e ti arriva la ricevuta per email. Puoi disdire quando vuoi, come da contratto.',
+      '',
+      'Il link vale fino a ' + fmtTime(expires) + '. Appena ricevo la conferma metto online il sito e ti mando il link. 😊'
+    ].filter(function (l) { return l !== null; }).join('\n');
+  }
+  function renderCheckoutBox(data) {
+    var c = state.current, box = $('#checkoutBox');
+    var url = data ? data.url : checkoutOpen(c) && isStripe(c) ? c.checkout_url : null;
+    box.hidden = !url;
+    if (!url) return;
+    var expires = data ? data.expires_at : c.checkout_expires_at;
+    $('#checkoutUrl').value = url;
+    $('#checkoutHint').textContent = (data ? 'Link creato' : 'Link già creato') + ': vale fino a ' + fmtTime(expires) +
+      (data && data.starts_on ? '. Oggi il cliente non paga nulla: il primo addebito parte il ' + fmtDate(data.starts_on) + '.' : '.') +
+      ' Quando il cliente paga, la scheda si collega da sola a Stripe.';
+    var wa = waLink(c.phone, checkoutText(c, url, expires, data && data.starts_on));
+    $('#checkoutWa').hidden = !wa;
+    if (wa) $('#checkoutWa').href = wa;
+  }
+  $('#checkoutBtn').addEventListener('click', async function () {
+    var c = state.current; if (!c) return;
+    if (c.monthly_rate == null || Number(c.monthly_rate) <= 0) { toast('Imposta prima la tariffa del cliente.', true); return; }
+    if (checkoutOpen(c) && !confirm('C\'è già un link valido fino a ' + fmtTime(c.checkout_expires_at) + '. Crearne uno nuovo?')) return;
+    var btn = $('#checkoutBtn'); btn.disabled = true; btn.textContent = 'Creo il link…';
+    try {
+      var d = await invokeFn('stripe-checkout', { action: 'create', client_id: c.id });
+      await refreshAll();
+      renderCheckoutBox(d);
+      toast('Link di pagamento creato');
+    } catch (e) { toast(errText(e), true); }
+    finally { btn.disabled = false; btn.textContent = 'Link di pagamento Stripe'; }
+  });
+  $('#checkoutCopy').addEventListener('click', function () {
+    var v = $('#checkoutUrl').value;
+    (navigator.clipboard ? navigator.clipboard.writeText(v) : Promise.reject()).then(
+      function () { toast('Link copiato'); }, function () { $('#checkoutUrl').select(); document.execCommand('copy'); toast('Link copiato'); });
+  });
+  // pagamento non riuscito: link della fattura aperta su Stripe, da mandare su WhatsApp
+  async function sendInvoiceLink() {
+    var c = state.current; if (!c) return;
+    try {
+      var d = await invokeFn('stripe-checkout', { action: 'invoice', client_id: c.id });
+      var text = 'Ciao' + firstName(c) + ', il pagamento del canone del sito di ' + euro(d.amount_cents / 100) + ' non è andato a buon fine ' +
+        '(succede per esempio con una carta scaduta o il conto senza fondi). Puoi saldarlo qui, anche con un\'altra carta o con il conto:\n' + d.url +
+        '\n\nSe l\'hai già fatto ignora pure questo messaggio, grazie!';
+      var wa = waLink(c.phone, text);
+      if (wa) { window.open(wa, '_blank', 'noopener'); return; }
+      (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(
+        function () { toast('Nessun telefono nella scheda: messaggio copiato.'); }, function () { prompt('Link della fattura:', d.url); });
+    } catch (e) { toast(errText(e), true); }
+  }
+  $('#invoiceLinkBtn').addEventListener('click', sendInvoiceLink);
+
   /* messaggio con le istruzioni passo passo per impostare il bonifico periodico */
   // nome e IBAN del beneficiario restano solo in questo browser (non nel codice né nel database)
   var PAYEE_KEY = 'noifla.payee';
@@ -625,6 +758,18 @@
   /* tariffa dopo 36 mesi */
   async function applyLoyalty() {
     var c = state.current; if (!c) return;
+    if (isStripe(c)) {
+      if (!confirm('Applicare a ' + c.business_name + ' la tariffa di ' + euro(c.loyalty_rate) + ' al posto di ' + euro(c.monthly_rate) + '?\n\n' +
+        'Su Stripe il prezzo cambia dalla prossima fattura, senza conguagli.')) return;
+      var res;
+      try { res = await invokeFn('apply-loyalty-price', { client_id: c.id }); } catch (e) { toast(errText(e), true); return; }
+      toast('Nuova tariffa ' + euro(res.rate) + (res.stripe === 'aggiornato' ? ': aggiornata anche su Stripe' : ': registrata nel gestionale'));
+      var swa = waLink(c.phone, 'Ciao' + firstName(c) + ', sono passati 36 mesi insieme: da ora il canone del sito scende da ' +
+        euro(c.monthly_rate) + ' a ' + euro(res.rate) + ' al mese, in automatico dal prossimo addebito. Non devi fare niente. Grazie per la fiducia!');
+      if (swa && confirm('Aprire WhatsApp con il messaggio per ' + c.business_name + ' già scritto?')) window.open(swa, '_blank', 'noopener');
+      await refreshAll(); fillForm(state.current); loadNotes();
+      return;
+    }
     if (!confirm('Applicare a ' + c.business_name + ' la tariffa di ' + euro(c.loyalty_rate) + ' al posto di ' + euro(c.monthly_rate) + '?\n\n' +
       'Poi scrivi al cliente di cambiare l\'importo del bonifico periodico a ' + euro(c.loyalty_rate) + ' dal prossimo canone.')) return;
     var d = await sb.rpc('apply_loyalty_rate', { p_client_id: c.id });
@@ -733,11 +878,22 @@
   async function loadPayments() {
     var c = state.current; if (!c) return;
     var sum = $('#paySummary'); sum.textContent = '';
-    sum.appendChild(el('span', { class: 'adm-muted', text: 'Causale:' }));
-    sum.appendChild(badge(c.payment_ref || '–', 'info'));
+    if (isStripe(c)) {
+      sum.appendChild(badge('Stripe', 'info'));
+      sum.appendChild(badge(c.stripe_subscription_id ? 'Abbonamento collegato' : 'Abbonamento non ancora attivato', c.stripe_subscription_id ? 'ok' : 'warn'));
+    } else {
+      sum.appendChild(el('span', { class: 'adm-muted', text: 'Causale:' }));
+      sum.appendChild(badge(c.payment_ref || '–', 'info'));
+    }
     sum.appendChild(badge('Canone ' + euro(c.monthly_rate), 'muted'));
-    sum.appendChild(c.paid_until ? badge('Coperto fino al ' + fmtDate(c.paid_until), 'muted') : badge('Nessun bonifico', 'muted'));
+    sum.appendChild(c.paid_until ? badge('Coperto fino al ' + fmtDate(c.paid_until), 'muted') : badge(isStripe(c) ? 'Nessun pagamento' : 'Nessun bonifico', 'muted'));
     if (c.bank_stage && c.bank_stage !== 'in_regola') sum.appendChild(stageBadge(c));
+    $('#payForm').hidden = isStripe(c);
+    var sh = $('#stripePayHint');
+    sh.hidden = !isStripe(c);
+    sh.textContent = !c.stripe_subscription_id
+      ? 'Il cliente paga con Stripe ma l\'abbonamento non è ancora attivo: dalla scheda Dati crea il «Link di pagamento Stripe» e mandaglielo. I pagamenti compariranno qui da soli.'
+      : 'I pagamenti Stripe arrivano qui da soli, con il periodo che coprono. Se il cliente vuole passare al bonifico, cambia il metodo nella scheda Dati e annulla l\'abbonamento su Stripe.';
     fillPayForm(c);
 
     var r = await sb.from('payments').select('*').eq('client_id', c.id).order('id', { ascending: false });
@@ -826,10 +982,13 @@
     if (r.error) { list.appendChild(el('li', { class: 'adm-error', text: errText(r.error) })); }
     else {
       if (!r.data.length) list.appendChild(el('li', { class: 'adm-muted', text: 'Nessun premio. Arrivano quando un amico presentato paga il primo canone.' }));
+      else if (isStripe(c) && r.data.some(function (w) { return w.status === 'da_applicare' && w.kind !== 'targhetta'; })) {
+        list.appendChild(el('li', { class: 'adm-hint', text: 'Con Stripe i mesi gratis diventano un credito al prossimo pagamento del cliente: il canone dopo sarà da 0 €.' }));
+      }
       r.data.forEach(function (w) {
         var st = rewardStatus(w), ctl = el('div', { class: 'adm-log__ctl' });
         if (w.status === 'da_applicare') {
-          if (w.kind !== 'targhetta') {
+          if (w.kind !== 'targhetta' && !isStripe(c)) {
             var done = el('button', { class: 'pill', type: 'button', text: 'Applica ora' });
             done.disabled = !c.billing_anchor;
             if (!c.billing_anchor) done.title = 'Si applica dopo il primo bonifico del cliente';
@@ -938,21 +1097,37 @@
             ? el('a', { class: 'pill pill--solid', href: wa, target: '_blank', rel: 'noopener noreferrer', text: 'Scrivigli su WhatsApp' })
             : el('p', { class: 'adm-hint', text: 'Il pacchetto finisce tra poco: aggiungi il telefono nella scheda per scrivergli su WhatsApp.' }));
         }
+      } else if (open.stripe_invoice_url) {
+        body.appendChild(el('p', { class: 'adm-hint', text: 'Fattura Stripe inviata per email al cliente: si paga con carta o SEPA. Quando la paga, il credito si carica da solo e scala i canoni dell\'abbonamento.' }));
+        var pwa = waLink(c.phone, 'Ciao' + firstName(c) + ', ecco il link per pagare il pacchetto annuale del sito (' + euro(open.amount_cents / 100) +
+          '), con carta o addebito sul conto:\n' + open.stripe_invoice_url + '\n\nGrazie! 😊');
+        var prow = el('div', { class: 'adm-actions' }, [el('a', { class: 'pill', href: open.stripe_invoice_url, target: '_blank', rel: 'noopener noreferrer', text: 'Apri la fattura' })]);
+        if (pwa) prow.appendChild(el('a', { class: 'pill', href: pwa, target: '_blank', rel: 'noopener noreferrer', text: 'Mandala su WhatsApp' }));
+        body.appendChild(prow);
       } else {
-        body.appendChild(el('p', { class: 'adm-hint', text: 'Pacchetto aperto con Stripe e mai pagato: annullalo e, se il cliente paga con bonifico, registralo da capo.' }));
+        body.appendChild(el('p', { class: 'adm-hint', text: 'Pacchetto aperto e mai pagato: annullalo e crealo di nuovo.' }));
+      }
+      if (open.stripe_invoice_id && open.status !== 'in_attesa') {
+        body.appendChild(el('p', { class: 'adm-hint', text: 'Pagato con Stripe: il credito scala da solo i canoni dell\'abbonamento, che restano da 0 € finché basta. Se il cliente non ha ancora l\'abbonamento, manda il «Link di pagamento Stripe» dalla scheda Dati.' }));
       }
       var close = el('button', { class: 'pill', type: 'button', text: open.status === 'in_attesa' ? 'Annulla' : 'Chiudi prima della fine' });
       close.addEventListener('click', async function () {
-        var note = open.status === 'in_attesa' ? 'Annullato: si passa ai bonifici' : prompt('Chiudere il pacchetto di ' + c.business_name + ' prima della fine?\n\n' +
+        var note = open.status === 'in_attesa' ? 'Annullato prima del pagamento' : prompt('Chiudere il pacchetto di ' + c.business_name + ' prima della fine?\n\n' +
           'I canoni non ancora iniziati vengono tolti dalla copertura.\n' +
           '• Risoluzione per inadempimento del cliente (Art. 15): nessun rimborso.\n' +
-          '• Chiudi tu il servizio (recesso o cessazione): rimborso di ' + euro(refund / 100) + ' con un bonifico al cliente.\n\n' +
+          '• Chiudi tu il servizio (recesso o cessazione): rimborso di ' + euro(refund / 100) + (open.stripe_invoice_id ? ', da fare a mano su Stripe (e azzera il credito residuo).\n\n' : ' con un bonifico al cliente.\n\n') +
           'Qui viene solo registrato. Nota:', 'Risoluzione Art. 15, nessun rimborso');
         if (note === null) return;
         if (open.status === 'in_attesa' && !confirm('Annullare il pacchetto non pagato di ' + c.business_name + '?')) return;
         close.disabled = true;
-        var x = await sb.rpc('package_cancel', { p_id: open.id, p_note: note });
-        if (x.error) { toast(errText(x.error), true); close.disabled = false; return; }
+        if (open.stripe_invoice_id) {
+          // pacchetto Stripe: la funzione annulla anche la fattura su Stripe
+          try { await invokeFn('annual-package', { action: 'cancel', package_id: open.id, note: note }); }
+          catch (e) { toast(errText(e), true); close.disabled = false; return; }
+        } else {
+          var x = await sb.rpc('package_cancel', { p_id: open.id, p_note: note });
+          if (x.error) { toast(errText(x.error), true); close.disabled = false; return; }
+        }
         await afterPackageChange(open.status === 'in_attesa' ? 'Pacchetto annullato' : 'Pacchetto chiuso');
       });
       body.appendChild(el('div', { class: 'adm-actions' }, [close]));
@@ -966,6 +1141,22 @@
       var why = !st.package_enabled ? 'Il pacchetto annuale è disattivato nelle impostazioni.'
         : c.subscription_status === 'scaduto' ? 'L\'abbonamento è scaduto.' : '';
       if (why) { body.appendChild(el('p', { class: 'adm-hint', text: why })); }
+      else if (isStripe(c)) {
+        // Stripe: fattura del pacchetto inviata per email, il credito scala i canoni dell'abbonamento
+        body.appendChild(el('p', { class: 'adm-hint', text: c.stripe_customer_id
+          ? 'Stripe manda al cliente una fattura da ' + euro(tot) + ' da pagare con carta o SEPA entro 7 giorni.'
+          : 'Il cliente non è ancora su Stripe: viene creato ora (serve l\'email nella scheda Dati). Dopo il pagamento mandagli il «Link di pagamento Stripe»: i canoni saranno da 0 € finché dura il credito.' }));
+        var mk = el('button', { class: 'pill pill--solid', type: 'button', text: 'Crea la fattura Stripe del pacchetto' });
+        mk.addEventListener('click', async function () {
+          if (!confirm('Creare e mandare a ' + c.business_name + ' la fattura Stripe del pacchetto annuale (' + euro(tot) + ')?')) return;
+          mk.disabled = true;
+          try {
+            var d = await invokeFn('annual-package', { action: 'create', client_id: c.id });
+            await afterPackageChange(d.emailed ? 'Fattura del pacchetto inviata per email' : 'Fattura creata: manda il link al cliente');
+          } catch (e) { toast(errText(e), true); mk.disabled = false; }
+        });
+        body.appendChild(el('div', { class: 'adm-actions' }, [mk]));
+      }
       else {
         var amt = el('input', { class: 'adm-input', id: 'kAmount', type: 'number', min: '0', step: '0.01' }); amt.value = tot.toFixed(2);
         var day = el('input', { class: 'adm-input', id: 'kDate', type: 'date' }); day.value = todayIso();
