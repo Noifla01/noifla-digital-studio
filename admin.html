@@ -53,12 +53,13 @@
 
   <main class="adm-main">
     <!-- riepilogo -->
-    <section class="adm-stats" aria-label="Riepilogo">
+    <section class="adm-stats adm-stats--5" aria-label="Riepilogo">
       <!-- un clic mostra solo quei clienti (o i ticket aperti); un secondo clic toglie il filtro -->
       <button type="button" class="adm-stat adm-stat--btn" data-view="clients" data-filter="attivo" aria-pressed="false"><span class="adm-stat__n" id="stActive">–</span><span class="adm-stat__l">clienti attivi</span></button>
       <button type="button" class="adm-stat adm-stat--btn adm-stat--bad" data-view="clients" data-filter="late" aria-pressed="false"><span class="adm-stat__n" id="stFailed">–</span><span class="adm-stat__l">pagamenti in ritardo</span></button>
       <button type="button" class="adm-stat adm-stat--btn adm-stat--warn" data-view="clients" data-filter="loyalty" aria-pressed="false"><span class="adm-stat__n" id="stLoyalty">–</span><span class="adm-stat__l">vicini o oltre i 36 mesi</span></button>
       <button type="button" class="adm-stat adm-stat--btn" data-view="tickets" data-filter="open" aria-pressed="false"><span class="adm-stat__n" id="stTickets">–</span><span class="adm-stat__l">ticket aperti</span></button>
+      <button type="button" class="adm-stat adm-stat--btn" data-view="clients" data-filter="scaduto" aria-pressed="false"><span class="adm-stat__n" id="stCancelled">–</span><span class="adm-stat__l">disdette</span></button>
     </section>
 
     <div class="adm-alert" id="lateBox" role="status" hidden></div>
@@ -80,7 +81,7 @@
           <option value="m_bonifico">Pagano con bonifico</option>
           <option value="m_none">Metodo di pagamento da scegliere</option>
           <option value="m_regalo">Siti in regalo</option>
-          <option value="scaduto">Scaduti</option>
+          <option value="scaduto">Disdetti o scaduti</option>
         </select>
         <button class="pill pill--solid" type="button" id="newClientBtn">+ Nuovo cliente</button>
       </div>
@@ -264,6 +265,6 @@
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" integrity="sha256-hZaWX+kY5lZgChtWjToWj1wNPSKmAIhrtvRKZVXbAec=" crossorigin="anonymous"></script>
 <script src="js/supabase-config.js"></script>
-<script src="js/admin.js?v=22"></script>
+<script src="js/admin.js?v=23"></script>
 </body>
 </html>

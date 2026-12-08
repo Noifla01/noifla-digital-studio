@@ -270,6 +270,7 @@
     $('#stFailed').textContent = cs.filter(function (c) { return LATE.indexOf(c.bank_stage) >= 0 || c.last_payment_status === 'fallito'; }).length;
     $('#stLoyalty').textContent = cs.filter(function (c) { return c.loyalty_state === 'in_arrivo' || c.loyalty_state === 'da_applicare'; }).length;
     $('#stTickets').textContent = state.tickets.filter(function (t) { return t.status === 'aperto' || t.status === 'in_lavorazione'; }).length;
+    $('#stCancelled').textContent = cs.filter(function (c) { return c.subscription_status === 'scaduto'; }).length;
     markStats();
   }
   // riquadro acceso: quello che corrisponde alla scheda e al filtro in uso
