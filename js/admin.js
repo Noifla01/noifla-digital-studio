@@ -464,6 +464,8 @@
     showMethodFields();
     renderCheckoutBox();
     $('#tokenBtn').textContent = c && c.ticket_token_created_at ? 'Rigenera link ticket' : 'Genera link ticket';
+    $('#cancelClientBtn').hidden = !c;
+    $('#cancelClientBtn').textContent = c && c.subscription_status === 'scaduto' ? 'Riattiva cliente' : 'Segna disdetta';
   }
   // campi e pulsanti del metodo scelto nel menu (anche prima di salvare)
   function showMethodFields() {
@@ -691,6 +693,26 @@
     await refreshAll();
     if (state.current) { fillForm(state.current); loadPayments(); loadPackage(); }   // il metodo cambia pagamenti e pacchetto
     else openClient(r.data.id);
+  });
+
+  /* disdetta: il cliente passa a «Scaduto» (niente più avvisi né ticket); «Riattiva» lo riporta ad attivo */
+  $('#cancelClientBtn').addEventListener('click', async function () {
+    var c = state.current; if (!c) return;
+    var back = c.subscription_status === 'scaduto';
+    var msg = back
+      ? 'Riattivare ' + c.business_name + '?\n\nTorna tra i clienti attivi: riprendono avvisi di pagamento, ticket e area clienti.'
+      : 'Segnare la disdetta di ' + c.business_name + '?\n\nPassa tra le disdette: niente più avvisi di pagamento, niente nuovi ticket. Dati, pagamenti e note restano.' +
+        (isStripe(c) && c.stripe_subscription_id ? '\n\nRicordati di annullare l\'abbonamento su Stripe (Dashboard → Clienti → Abbonamento → Annulla), altrimenti continua ad addebitare.' : '') +
+        (c.payment_method === 'bonifico' && c.transfer_kind === 'periodico' ? '\n\nRicordagli di disattivare il bonifico periodico.' : '') +
+        (c.package_status === 'attivo' || c.package_status === 'in_attesa' ? '\n\nHa un pacchetto annuale aperto: chiudilo dalla scheda «Pacchetto annuale».' : '');
+    if (!confirm(msg)) return;
+    var btn = this; btn.disabled = true;
+    var r = await sb.from('clients').update({ subscription_status: back ? 'attivo' : 'scaduto' }).eq('id', c.id).select('id').single();
+    btn.disabled = false;
+    if (r.error) { clientError(errText(r.error)); return; }
+    toast(back ? c.business_name + ' riattivato' : c.business_name + ' spostato tra le disdette');
+    await refreshAll();
+    if (state.current) fillForm(state.current);
   });
 
   /* link ticket */

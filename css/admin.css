@@ -220,3 +220,7 @@ select.adm-input { appearance: auto; }
 .adm-stat--ok .adm-stat__n { color: #5fd39a; }
 @media (max-width: 960px) { .adm-stats--5 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 560px) { .adm-stats--5 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* disdetta del cliente: pulsante in rosso tenue */
+.pill--danger { border-color: rgba(255,138,122,.45); color: #ff8a7a; }
+.pill--danger:hover { background: rgba(255,138,122,.1); }
