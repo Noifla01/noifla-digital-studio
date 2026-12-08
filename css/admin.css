@@ -210,3 +210,9 @@ select.adm-input { appearance: auto; }
 .rc-stats th:first-child, .rc-stats tbody th { text-align: left; font-weight: 500; }
 .rc-stats thead th { color: var(--muted); font-weight: 400; }
 @media (max-width: 575.98px) { #map { height: 420px; } }
+
+/* ricerca clienti: riquadri in alto cliccabili come filtro */
+.adm-stat--btn { font: inherit; color: inherit; text-align: left; cursor: pointer; transition: border-color .15s, background .15s; }
+.adm-stat--btn:hover { border-color: rgba(255,255,255,.28); }
+.adm-stat--btn:focus-visible { outline: 2px solid #38bdf8; outline-offset: 2px; }
+.adm-stat--btn.is-active { border-color: #38bdf8; background: rgba(56,189,248,.08); }

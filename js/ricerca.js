@@ -450,7 +450,8 @@
       if (st === 'aperte' && !isOpen(p)) return false;
       if (st === 'ricontattare' && !dueToday(p)) return false;
       if (st === 'visitare' && !(p.last_outcome === 'di_persona' && isOpen(p))) return false;
-      if (['aperte', 'tutte', 'ricontattare', 'visitare'].indexOf(st) < 0 && p.status !== st) return false;
+      if (st === 'gia_contattate' && p.status === 'da_contattare') return false;
+      if (['aperte', 'tutte', 'ricontattare', 'visitare', 'gia_contattate'].indexOf(st) < 0 && p.status !== st) return false;
       if (last && state.newIds.indexOf(p.id) < 0) return false;
       if (near && km(state.center, p) > state.radius) return false;
       if (text && [p.name, p.address, p.category, p.notes, p.phone].join(' ').toLowerCase().indexOf(text) < 0) return false;
@@ -490,6 +491,21 @@
   function refilter() { state.page = 0; render(); }
   ['#fText', '#fStatus', '#fNear', '#fLast'].forEach(function (s) { $(s).addEventListener('input', refilter); });
   $$('.fKind').forEach(function (c) { c.addEventListener('change', refilter); });
+  // riquadri in alto: un clic mostra tutte le attività di quel gruppo (senza limite di raggio o criterio,
+  // così il numero dell'elenco è lo stesso del riquadro); un secondo clic torna a «Da lavorare»
+  $$('.adm-stat--btn').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var f = b.getAttribute('data-filter');
+      if ($('#fStatus').value === f) { $('#fStatus').value = 'aperte'; refilter(); return; }
+      $('#fStatus').value = f;
+      $('#fText').value = '';
+      $('#fNear').checked = false;
+      $('#fLast').checked = false;
+      $$('.fKind').forEach(function (c) { c.checked = true; });
+      refilter();
+      $('#fStatus').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  });
 
   /* ---------- elenco ---------- */
   function render() {
@@ -499,6 +515,11 @@
     $('#stFollow').textContent = rows.filter(dueToday).length;
     $('#stNo').textContent = rows.filter(function (p) { return p.status === 'non_interessato'; }).length;
 
+    $$('.adm-stat--btn').forEach(function (b) {
+      var on = b.getAttribute('data-filter') === $('#fStatus').value;
+      b.classList.toggle('is-active', on);
+      b.setAttribute('aria-pressed', String(on));
+    });
     renderStats();
     var list = visible(), ul = $('#list');
     ul.textContent = '';
@@ -633,7 +654,7 @@
         else save(p, { follow_up_on: null }, 'Richiamo tolto');
       } else setStatus(p, 'interessato_futuro', when.value || null);
     });
-    var row = el('div', { class: 'adm-actions rc-status' }, [st, whenWrap]);
+    var row = el('div', { class: 'adm-actions rc-status' }, [el('label', { class: 'rc-when' }, ['Sezione ', st]), whenWrap]);
 
     if (p.kind === 'nessun_sito') {
       var soc = el('select', { class: 'adm-input adm-input--auto adm-input--sm', 'aria-label': 'Social di ' + p.name });
@@ -668,8 +689,11 @@
     var r = await sb.rpc('prospect_set_status', { p_id: p.id, p_status: status, p_follow_up: followUp });
     if (r.error) { toast('Non salvato: ' + r.error.message, true); return; }
     Object.assign(p, r.data);
-    toast('Stato: ' + STATUS[p.status][0]);
     render();
+    // se con il filtro attuale non si vede più, lo dice e indica il riquadro dove ritrovarla
+    var still = visible().indexOf(p) >= 0;
+    toast('Spostata in «' + STATUS[p.status][0] + '»' + (still ? '' : ': la trovi cliccando ' +
+      ({ da_contattare: '«da contattare»', non_interessato: '«non interessate»' }[p.status] || '«già contattate»') + ' in alto'));
   }
   var OUTCOME = { non_risponde: 'Non risponde', richiamare: 'Da richiamare', di_persona: 'Passare di persona' };
   async function logCall(p, outcome) {
