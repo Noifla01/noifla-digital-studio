@@ -24,6 +24,7 @@ supabase/
   migrations/20261208000000_stripe_principale.sql  Stripe metodo principale: metodo per cliente, link di pagamento
   migrations/20261209000000_ricerca_risparmio.sql  ricerca clienti a risparmio: attività già viste e storico ricerche
   migrations/20261210000000_ricerca_contatti.sql   ricerca clienti: esito chiamate, tentativi, richiami nell'email, collegamento al cliente
+  migrations/20261211000000_ricerca_cliente_auto.sql  ricerca clienti: chi diventa «Cliente» entra da solo in Clienti e ticket
   functions/daily-digest/                       email del mattino: bonifici in ritardo, pacchetti in scadenza, 36 mesi
   functions/stripe-webhook/                     riceve i webhook Stripe e manda gli avvisi email
   functions/stripe-checkout/                    link di pagamento Stripe (abbonamento) e link della fattura non pagata
@@ -412,9 +413,13 @@ a pagamento **solo delle attività mai viste**: fino a 2 nuove una per una (Plac
 - **Mappa**: vista Elenco/Mappa con OpenStreetMap (Leaflet da jsdelivr, gratuito, nessuna chiave), colori per criterio,
   indicazioni stradali di Google Maps nel fumetto. Per organizzare un giro di visite.
 - **Come va per mestiere**: trovate, contattate, in futuro, clienti, no e percentuale di sì per ogni mestiere cercato.
-- **Crea cliente nel gestionale**: apre `admin.html` con la scheda nuovo cliente già compilata (nome, telefono, sito vecchio).
-  Al salvataggio l'attività diventa «Cliente», si collega al cliente (poi il tasto diventa «Apri il cliente»)
-  e categoria, indirizzo, link e note della ricerca finiscono in una nota «Altro» del cliente.
+- **Diventa cliente in automatico** (`migrations/20261211000000_ricerca_cliente_auto.sql`): con «È diventata cliente»
+  o scegliendo «Cliente» in «Sezione», l'attività entra da sola in «Clienti e ticket» con nome, telefono e sito
+  (se era un sito vecchio); categoria, indirizzo, link e note della ricerca finiscono in una nota «Altro» del cliente.
+  Se nel gestionale c'è già un cliente con lo stesso nome o telefono, si collega quello. Piano, tariffa e pagamento
+  li completi da «Apri il cliente». Spostandola poi in un'altra sezione, la scheda nel gestionale resta.
+  Il riquadro «diventate clienti» in alto le mostra tutte.
+  (Il link `admin.html?da_ricerca=<id>` apre ancora la scheda nuovo cliente già compilata, da salvare a mano.)
 - **Email del mattino**: la sezione «Da richiamare» elenca le attività con il richiamo arrivato (anche in ritardo).
 
 ### Chiave Google Maps

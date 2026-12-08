@@ -514,6 +514,7 @@
     $('#stDone').textContent = rows.filter(function (p) { return p.status !== 'da_contattare'; }).length;
     $('#stFollow').textContent = rows.filter(dueToday).length;
     $('#stNo').textContent = rows.filter(function (p) { return p.status === 'non_interessato'; }).length;
+    $('#stClients').textContent = rows.filter(function (p) { return p.status === 'cliente'; }).length;
 
     $$('.adm-stat--btn').forEach(function (b) {
       var on = b.getAttribute('data-filter') === $('#fStatus').value;
@@ -629,8 +630,12 @@
       acts.appendChild(rc);
     }
     if (p.client_id) acts.appendChild(el('a', { class: 'pill pill--sm pill--solid', href: 'admin.html?cliente=' + encodeURIComponent(p.client_id), text: 'Apri il cliente' }));
-    else if (p.status !== 'non_interessato') acts.appendChild(el('a', { class: 'pill pill--sm', href: 'admin.html?da_ricerca=' + encodeURIComponent(p.id),
-      text: 'Crea cliente nel gestionale', title: 'Apre la scheda nuovo cliente già compilata con nome, telefono e note' }));
+    else if (p.status !== 'non_interessato') {
+      var mk = el('button', { type: 'button', class: 'pill pill--sm', text: 'È diventata cliente',
+        title: 'La sposta in «Cliente» e la aggiunge in «Clienti e ticket» con nome, telefono e note' });
+      mk.addEventListener('click', function () { mk.disabled = true; makeClient(p).finally(function () { mk.disabled = false; }); });
+      acts.appendChild(mk);
+    }
     if (acts.childNodes.length) li.appendChild(acts);
 
     // stato del contatto, ricontatto e (per chi non ha un sito) social controllati a mano
@@ -685,7 +690,17 @@
     toast(msg);
     render();
   }
+  // «Cliente»: oltre allo stato crea (o ritrova) la scheda in «Clienti e ticket» e la collega
+  async function makeClient(p) {
+    var had = !!p.client_id;
+    var r = await sb.rpc('prospect_make_client', { p_id: p.id });
+    if (r.error) { toast('Non salvato: ' + r.error.message, true); render(); return; }
+    Object.assign(p, r.data);
+    render();
+    toast('«' + p.name + '» è cliente' + (had ? '' : ': aggiunta in «Clienti e ticket», completa piano e pagamento da «Apri il cliente»'));
+  }
   async function setStatus(p, status, followUp) {
+    if (status === 'cliente') return makeClient(p);
     var r = await sb.rpc('prospect_set_status', { p_id: p.id, p_status: status, p_follow_up: followUp });
     if (r.error) { toast('Non salvato: ' + r.error.message, true); return; }
     Object.assign(p, r.data);
