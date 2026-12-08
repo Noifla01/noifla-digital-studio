@@ -35,8 +35,10 @@ jobs:
             -X POST "${SUPABASE_URL%/}/functions/v1/daily-digest" \
             -H "x-digest-secret: $DIGEST_SECRET" \
             -H "Content-Type: application/json" -d '{}')
+          # il repository è pubblico e così i log: si scrive solo il codice di risposta,
+          # mai il contenuto (conti dei clienti, ritardi); i dettagli arrivano per email
           echo "Supabase ha risposto $code"
-          cat /tmp/risposta.txt; echo
+          rm -f /tmp/risposta.txt
           if [ "$code" != "200" ]; then
             echo "::error::La funzione daily-digest non ha risposto correttamente: controlla i log in Supabase → Edge Functions."
             exit 1

@@ -511,3 +511,21 @@ Dopo la migrazione ripubblica `annual-package` (rifiuta il pacchetto per i siti 
 Con le chiavi **test** in `functions/.env` (`STRIPE_SECRET_KEY=sk_test_...`, `STRIPE_PRICE_COMPLETO`, `STRIPE_PRICE_BASE`):
 crea un link dal gestionale, pagalo con la carta di prova `4242 4242 4242 4242` e inoltra i webhook alla funzione locale con
 `stripe listen --forward-to http://127.0.0.1:54321/functions/v1/stripe-webhook`.
+
+## Sicurezza: controlli alla messa online
+
+Revisione di dicembre 2026 (migrazione `20261215000000_permessi_minimi.sql`): chi visita il sito senza
+login non legge nessuna tabella, l'area clienti passa solo dalle funzioni col codice personale, e la CSP
+di ogni pagina ammette solo il codice del sito e le librerie usate (Bootstrap, supabase-js, Leaflet, GSAP).
+
+Quando il progetto va online, nella dashboard di Supabase e su Cloudflare:
+
+1. **Authentication → Sign In / Providers:** «Allow new users to sign up» spento (gli admin si creano a mano).
+2. **Authentication → Policies → Password:** almeno 12 caratteri, maiuscole, minuscole e numeri.
+3. **Segreto `ALLOWED_ORIGINS`** delle funzioni = indirizzo del sito (es. `https://noifla-digital-studio.pages.dev`):
+   senza, le funzioni rispondono a qualsiasi sito (il login resta comunque obbligatorio).
+4. **CSP:** in `admin.html`, `ricerca.html` e `ticket.html` togliere `http://127.0.0.1:54321 ws://127.0.0.1:54321`,
+   che servono solo in locale.
+5. **Repository pubblico:** mai chiavi nei file. I segreti stanno in Supabase (`supabase secrets set`) e su
+   GitHub (Settings → Secrets). I log delle Actions sono pubblici: scrivono solo il codice di risposta.
+6. **Backup:** attivare i backup giornalieri del database.
