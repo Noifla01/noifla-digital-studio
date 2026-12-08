@@ -231,3 +231,16 @@ select.adm-input { appearance: auto; }
 /* disdetta del cliente: pulsante in rosso tenue */
 .pill--danger { border-color: rgba(255,138,122,.45); color: #ff8a7a; }
 .pill--danger:hover { background: rgba(255,138,122,.1); }
+
+/* registro ore dei ticket (gestionale e area clienti) */
+.adm-work { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--rule); display: grid; gap: 8px; }
+.adm-work > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; cursor: pointer; font-size: 14px; }
+.adm-work[open] > summary { margin-bottom: 4px; }
+.adm-work__row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.adm-work__add .adm-input:not(.adm-input--auto) { flex: 1 1 220px; }
+.adm-work__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 14px; }
+.adm-work__list li { display: grid; grid-template-columns: 92px 74px 1fr auto; gap: 8px; align-items: baseline; padding: 6px 0; border-bottom: 1px solid var(--rule); }
+.adm-work__list li:last-child { border-bottom: 0; }
+.adm-work__over { color: #ffb86b; }
+.adm-work__total { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 14px; }
+@media (max-width: 575.98px) { .adm-work__list li { grid-template-columns: 1fr auto; } .adm-work__list li > :nth-child(3) { grid-column: 1 / -1; } }

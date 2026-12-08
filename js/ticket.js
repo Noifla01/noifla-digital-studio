@@ -53,7 +53,7 @@
       var used = d.changes_used, q = d.changes_quota;
       b.appendChild(badge('Modifiche incluse ' + periodText(d) + ': ' + used + '/' + q, used >= q ? 'bad' : used === q - 1 ? 'warn' : 'ok'));
     } else {
-      b.appendChild(badge('Modifiche a parte: 20€/ora', 'muted'));
+      b.appendChild(badge('Modifiche a parte: ' + rateText(d) + '/ora', 'muted'));
     }
     // canone: fino a quando è pagato e come paga (Stripe in automatico, oppure bonifico con la sua causale)
     var bl = d.billing || {};
@@ -90,7 +90,75 @@
       row.appendChild(txt);
       row.appendChild(badge(st[0], st[1]));
       li.appendChild(meta); li.appendChild(row);
+      var work = workBlock(t, Number(d.hourly_rate));
+      if (work) li.appendChild(work);
       list.appendChild(li);
+    });
+  }
+
+  // stima da approvare e registro del lavoro svolto sulla richiesta
+  function fmtMin(m) {
+    m = Number(m) || 0;
+    var h = Math.floor(m / 60), r = m % 60;
+    return h ? h + ' h' + (r ? ' ' + r + ' min' : '') : r + ' min';
+  }
+  function eur(n) { return Number(n).toLocaleString('it-IT', { style: 'currency', currency: 'EUR' }); }
+  function rateText(d) { var r = d && d.hourly_rate != null ? Number(d.hourly_rate) : 20; return r % 1 ? eur(r) : r + '€'; }
+  function workBlock(t, rate) {
+    var work = t.work || [], est = t.estimate, paid = t.category === 'extra_preventivo';
+    if (!est && !work.length) return null;
+    var box = el('div', 'adm-work');
+    if (est) {
+      var r = el('div', 'adm-work__row');
+      var billEst = Math.max(15, Math.ceil(est.minutes / 15) * 15);
+      r.appendChild(el('span', null, 'Stima: circa ' + fmtMin(est.minutes) + (paid ? ' (' + eur(billEst * rate / 60) + ')' : '')));
+      if (est.status === 'proposta') {
+        var ok = el('button', 'pill pill--sm pill--solid', 'Approva la stima');
+        var no = el('button', 'pill pill--sm', 'Non approvo');
+        ok.type = no.type = 'button';
+        ok.onclick = function () { answerEstimate(t.id, true, ok, no); };
+        no.onclick = function () {
+          if (confirm('Non approvi la stima? Non iniziamo il lavoro: scrivici se vuoi cambiare qualcosa.')) answerEstimate(t.id, false, ok, no);
+        };
+        r.appendChild(ok); r.appendChild(no);
+      } else if (est.status === 'approvata') {
+        r.appendChild(badge('Approvata' + (est.answered_at ? ' il ' + dfDay.format(new Date(est.answered_at)) : ''), 'ok'));
+      } else {
+        r.appendChild(badge('Non approvata: scrivici se vuoi rivederla', 'muted'));
+      }
+      box.appendChild(r);
+    }
+    if (work.length) {
+      var ul = el('ul', 'adm-work__list');
+      work.forEach(function (x) {
+        var li = el('li');
+        li.appendChild(el('span', 'adm-muted', dayText(x.on)));
+        li.appendChild(el('strong', null, fmtMin(x.minutes)));
+        li.appendChild(el('span', null, x.note));
+        ul.appendChild(li);
+      });
+      box.appendChild(el('span', 'adm-hint', 'Lavoro svolto'));
+      box.appendChild(ul);
+      var tot = el('div', 'adm-work__total');
+      tot.appendChild(el('strong', null, 'Totale: ' + fmtMin(t.minutes)));
+      if (paid && t.amount != null) {
+        tot.appendChild(badge('Da pagare: ' + fmtMin(t.billable_minutes) + ' × ' + eur(rate) + '/ora = ' + eur(t.amount), 'info'));
+        box.appendChild(tot);
+        box.appendChild(el('p', 'adm-hint', 'Il tempo si conta a quarti d’ora, minimo 15 minuti.'));
+      } else {
+        tot.appendChild(badge('Incluso nel tuo piano', 'ok'));
+        box.appendChild(tot);
+      }
+    }
+    return box;
+  }
+  function answerEstimate(id, accept, a, b) {
+    a.disabled = b.disabled = true;
+    rpc('client_portal_answer_estimate', { p_token: token, p_ticket_id: id, p_accept: accept }).then(function (d) {
+      render(d);
+      toast(accept ? 'Stima approvata: iniziamo il lavoro. Grazie!' : 'Ricevuto: non iniziamo il lavoro.');
+    }, function (e) {
+      if (e.invalid) invalid(); else { toast(e.message); a.disabled = b.disabled = false; }
     });
   }
 
@@ -184,7 +252,7 @@
     var n = $('#tkQuotaNote'), kind = (document.querySelector('input[name="kind"]:checked') || {}).value;
     var msg = '';
     if (data && kind === 'modifica') {
-      if (data.plan !== 'piano_completo') msg = 'Con il Piano Base le modifiche si pagano a parte, 20€/ora.';
+      if (data.plan !== 'piano_completo') msg = 'Con il Piano Base le modifiche si pagano a parte, ' + rateText(data) + '/ora: prima di iniziare ti mandiamo una stima da approvare.';
       else if (data.changes_used >= data.changes_quota) msg = 'Hai già usato le ' + data.changes_quota + ' modifiche incluse ' + periodText(data) + ': questa verrà valutata come extra, ti avvisiamo prima di procedere. Il contatore riparte con il prossimo pagamento.';
     }
     if (kind === 'nuova_funzionalita') msg = 'Le nuove funzionalità non sono incluse nel piano: ti mandiamo un preventivo prima di iniziare.';

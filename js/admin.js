@@ -437,7 +437,12 @@
     $$('.adm-subtabs [data-sub]').forEach(function (b) { var on = b.dataset.sub === name; b.classList.toggle('is-active', on); b.setAttribute('aria-selected', String(on)); });
     $$('#clientDrawer .adm-sub').forEach(function (p) { p.hidden = p.dataset.pane !== name; });
   }
-  $$('.adm-subtabs [data-sub]').forEach(function (b) { b.addEventListener('click', function () { setSub(b.dataset.sub); }); });
+  $$('.adm-subtabs [data-sub]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      setSub(b.dataset.sub);
+      if (b.dataset.sub === 'tickets' && state.current) loadClientTickets();   // stime approvate e ore sempre aggiornate
+    });
+  });
 
   function fillForm(c) {
     var f = $('#clientForm');
@@ -999,10 +1004,17 @@
       q.appendChild(el('span', { class: 'adm-hint', text: 'Plafond esaurito: le nuove modifiche sono extra fino al prossimo pagamento.' }));
     }
     var r = await sb.from('tickets').select('*').eq('client_id', c.id).order('created_at', { ascending: false });
-    var list = $('#clientTicketList'); list.textContent = '';
-    if (r.error) { list.appendChild(el('li', { class: 'adm-error', text: errText(r.error) })); return; }
+    var list = $('#clientTicketList');
+    if (r.error) { list.textContent = ''; list.appendChild(el('li', { class: 'adm-error', text: errText(r.error) })); return; }
+    var ids = r.data.map(function (t) { return t.id; });
+    var w = ids.length ? await sb.from('ticket_work').select('*').in('ticket_id', ids).order('worked_on').order('id') : { data: [] };
+    var s = await getSettings();
+    if (state.current !== c) return;
+    list.textContent = '';
+    if (w.error) list.appendChild(el('li', { class: 'adm-error', text: 'Registro ore: ' + errText(w.error) }));
     if (!r.data.length) list.appendChild(el('li', { class: 'adm-muted', text: 'Nessun ticket.' }));
     r.data.forEach(function (t) {
+      var entries = (w.data || []).filter(function (x) { return x.ticket_id === t.id; });
       list.appendChild(el('li', { class: 'adm-log__item' }, [
         el('div', { class: 'adm-log__meta' }, [
           el('time', { datetime: t.created_at, text: fmtTime(t.created_at) }),
@@ -1012,9 +1024,100 @@
         el('div', { class: 'adm-log__row' }, [
           el('div', null, [el('strong', { text: t.title }), t.description ? el('p', { class: 'adm-pre adm-muted', text: t.description }) : null]),
           el('div', { class: 'adm-log__ctl' }, [ticketSelect(t, 'category'), statusSelect(t)])
-        ])
+        ]),
+        workBlock(t, entries, Number(s.hourly_rate), c)
       ]));
     });
+  }
+
+  /* registro ore del ticket: stima da far approvare al cliente, sessioni di lavoro, totale a quarti d'ora */
+  state.workOpen = {};
+  function fmtMin(m) {
+    m = Number(m) || 0;
+    var h = Math.floor(m / 60), r = m % 60;
+    return h ? h + ' h' + (r ? ' ' + r + ' min' : '') : r + ' min';
+  }
+  function billableMin(m) { return m > 0 ? Math.max(15, Math.ceil(m / 15) * 15) : 0; }
+  function workBlock(t, entries, rate, c) {
+    var total = entries.reduce(function (a, x) { return a + x.minutes; }, 0);
+    var bill = billableMin(total), paid = t.category === 'extra_preventivo';
+    var est = t.estimate_minutes;
+    var EST = { proposta: ['Stima da approvare', 'warn'], approvata: ['Stima approvata', 'ok'], rifiutata: ['Stima rifiutata', 'bad'] };
+
+    var sum = el('summary', null, [
+      el('span', { text: total ? 'Ore: ' + fmtMin(total) + (paid ? ' · da pagare ' + fmtMin(bill) + ' = ' + euro(bill * rate / 60) : ' · incluse') : 'Registro ore' }),
+      est ? badge(EST[t.estimate_status][0] + ' (' + fmtMin(est) + ')', EST[t.estimate_status][1]) : null
+    ]);
+    var box = el('details', { class: 'adm-work' }, [sum]);
+    box.open = !!state.workOpen[t.id];
+    box.addEventListener('toggle', function () { state.workOpen[t.id] = box.open; });
+
+    // stima
+    var estIn = el('input', { class: 'adm-input adm-input--auto adm-input--sm', type: 'number', min: '1', max: '6000', step: '5',
+      placeholder: 'minuti', 'aria-label': 'Stima in minuti', value: est || null });
+    var estBtn = el('button', { class: 'pill pill--sm', type: 'button', text: est ? 'Cambia stima' : 'Proponi stima' });
+    estBtn.addEventListener('click', async function () {
+      var m = parseInt(estIn.value, 10);
+      if (!(m >= 1 && m <= 6000)) { toast('Scrivi la stima in minuti (es. 60 per un\'ora)', true); estIn.focus(); return; }
+      estBtn.disabled = true;
+      var r = await sb.from('tickets').update({ estimate_minutes: m, estimate_status: 'proposta', estimate_answered_at: null }).eq('id', t.id);
+      estBtn.disabled = false;
+      if (r.error) { toast(errText(r.error), true); return; }
+      toast('Stima proposta: il cliente la approva dalla sua area clienti');
+      state.workOpen[t.id] = true;
+      loadClientTickets();
+    });
+    var estRow = el('div', { class: 'adm-work__row' }, [el('span', { class: 'adm-muted', text: 'Stima:' }), estIn, estBtn]);
+    if (est && t.estimate_status === 'proposta') {
+      var wa = waLink(c.phone, 'Ciao' + (c.contact_name ? ' ' + c.contact_name.split(' ')[0] : '') + ', per la richiesta «' + t.title +
+        '» la stima è di circa ' + fmtMin(est) + (paid ? ' (' + euro(billableMin(est) * rate / 60) + ')' : '') +
+        '. La trovi nella tua area clienti, dal link che ti ho mandato: approvala lì e inizio subito.');
+      if (wa) estRow.appendChild(el('a', { class: 'pill pill--sm', href: wa, target: '_blank', rel: 'noopener', text: 'Avvisa su WhatsApp' }));
+    }
+    if (est && t.estimate_answered_at) estRow.appendChild(el('span', { class: 'adm-hint', text: 'risposta del ' + fmtTime(t.estimate_answered_at) }));
+    box.appendChild(estRow);
+    if (est && total > est) box.appendChild(el('p', { class: 'adm-hint adm-work__over', text: 'Hai superato la stima di ' + fmtMin(total - est) + ': chiedi conferma al cliente prima di continuare.' }));
+    if (paid && est && t.estimate_status !== 'approvata') box.appendChild(el('p', { class: 'adm-hint', text: 'Inizia il lavoro quando il cliente ha approvato la stima.' }));
+
+    // sessioni di lavoro
+    var ul = el('ul', { class: 'adm-work__list' });
+    entries.forEach(function (x) {
+      var del = el('button', { class: 'adm-link', type: 'button', text: 'Elimina', 'aria-label': 'Elimina la riga del ' + fmtDate(x.worked_on) });
+      del.addEventListener('click', async function () {
+        if (!confirm('Eliminare questa riga del registro?\n\n' + fmtDate(x.worked_on) + ' · ' + fmtMin(x.minutes) + ' · ' + x.note)) return;
+        var r = await sb.from('ticket_work').delete().eq('id', x.id);
+        if (r.error) { toast(errText(r.error), true); return; }
+        toast('Riga eliminata');
+        loadClientTickets();
+      });
+      ul.appendChild(el('li', null, [el('span', { class: 'adm-muted', text: fmtDate(x.worked_on) }), el('strong', { text: fmtMin(x.minutes) }), el('span', { text: x.note }), del]));
+    });
+    if (entries.length) box.appendChild(ul);
+
+    var day = el('input', { class: 'adm-input adm-input--auto adm-input--sm', type: 'date', value: todayIso(), 'aria-label': 'Giorno' });
+    var mins = el('input', { class: 'adm-input adm-input--auto adm-input--sm', type: 'number', min: '1', max: '720', step: '5', placeholder: 'minuti', 'aria-label': 'Minuti di lavoro' });
+    var note = el('input', { class: 'adm-input adm-input--sm', maxlength: '300', placeholder: 'Cosa hai fatto (lo vede il cliente)', 'aria-label': 'Cosa hai fatto' });
+    var add = el('button', { class: 'pill pill--sm pill--solid', type: 'submit', text: 'Aggiungi' });
+    var form = el('form', { class: 'adm-work__row adm-work__add', novalidate: 'novalidate' }, [day, mins, note, add]);
+    form.addEventListener('submit', async function (ev) {
+      ev.preventDefault();
+      var m = parseInt(mins.value, 10), n = note.value.trim();
+      if (!day.value) { toast('Scegli il giorno', true); day.focus(); return; }
+      if (!(m >= 1 && m <= 720)) { toast('Scrivi i minuti di lavoro (da 1 a 720)', true); mins.focus(); return; }
+      if (n.length < 3) { toast('Scrivi cosa hai fatto: il cliente lo legge nella sua area', true); note.focus(); return; }
+      add.disabled = true;
+      var r = await sb.from('ticket_work').insert({ ticket_id: t.id, worked_on: day.value, minutes: m, note: n });
+      add.disabled = false;
+      if (r.error) { toast(errText(r.error), true); return; }
+      toast('Aggiunte ' + fmtMin(m) + ' al registro');
+      state.workOpen[t.id] = true;
+      loadClientTickets();
+    });
+    box.appendChild(form);
+    box.appendChild(el('p', { class: 'adm-hint', text: paid
+      ? 'Si conta a quarti d\'ora, minimo 15 minuti, a ' + euro(rate) + '/ora. Il cliente vede righe e totale nella sua area.'
+      : 'Il ticket è incluso nel piano: il cliente vede il tempo ma non paga. Per farlo pagare cambia la categoria in «Extra».' }));
+    return box;
   }
   $('#ticketForm').addEventListener('submit', async function (ev) {
     ev.preventDefault();
@@ -1253,9 +1356,9 @@
   }
   async function getSettings() {
     if (state.settings) return state.settings;
-    var r = await sb.from('settings').select('package_enabled, package_paid_months, package_gift_months, rate_completo, rate_base, loyalty_rate_completo, loyalty_rate_base').eq('id', 1).maybeSingle();
+    var r = await sb.from('settings').select('package_enabled, package_paid_months, package_gift_months, rate_completo, rate_base, loyalty_rate_completo, loyalty_rate_base, hourly_rate').eq('id', 1).maybeSingle();
     state.settings = r.data || { package_enabled: true, package_paid_months: 12, package_gift_months: 0,
-      rate_completo: 49, rate_base: 29, loyalty_rate_completo: 29, loyalty_rate_base: 19 };
+      rate_completo: 49, rate_base: 29, loyalty_rate_completo: 29, loyalty_rate_base: 19, hourly_rate: 20 };
     return state.settings;
   }
   async function loadPackage() {
@@ -1422,6 +1525,11 @@
     if (document.hidden || $('#viewApp').hidden || Date.now() - lastRefresh < 60000) return;
     lastRefresh = Date.now();
     try { await refreshAll(); } catch (e) { /* riprova al prossimo giro */ }
+    // ticket del cliente aperto (risposte alle stime), se non stai scrivendo nel registro ore
+    var tl = $('#clientTicketList');
+    var typing = tl.contains(document.activeElement) || Array.prototype.some.call(
+      tl.querySelectorAll('input[aria-label="Minuti di lavoro"], input[aria-label="Cosa hai fatto"]'), function (i) { return i.value; });
+    if (state.current && !tl.closest('.adm-sub').hidden && !typing) loadClientTickets();
   }
   document.addEventListener('visibilitychange', autoRefresh);
   window.addEventListener('focus', autoRefresh);
