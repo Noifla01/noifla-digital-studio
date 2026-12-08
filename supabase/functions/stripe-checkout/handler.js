@@ -106,5 +106,9 @@ export async function openInvoiceLink(clientId, deps) {
   const list = await deps.stripe.invoices.list(query);
   const inv = list.data && list.data[0];
   if (!inv || !inv.hosted_invoice_url) return { ok: false, status: 404, error: 'Nessuna fattura da pagare su Stripe: il pagamento potrebbe essere già andato a buon fine.' };
+  // solo carta e addebito SEPA anche sulla pagina della fattura (se Stripe non lo accetta, il link resta valido)
+  try {
+    await deps.stripe.invoices.update(inv.id, { payment_settings: { payment_method_types: ['card', 'sepa_debit'] } });
+  } catch (_) { /* fattura non modificabile: vale l'impostazione della dashboard */ }
   return { ok: true, url: inv.hosted_invoice_url, amount_cents: inv.amount_due, due_date: inv.due_date || null };
 }

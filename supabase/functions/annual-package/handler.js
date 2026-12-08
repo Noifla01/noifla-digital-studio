@@ -60,6 +60,8 @@ export async function createPackage(clientId, deps) {
       collection_method: 'send_invoice',
       days_until_due: (s && s.package_days_until_due) || 7,
       pending_invoice_items_behavior: 'exclude',
+      // solo carta e addebito SEPA, come il link di pagamento (niente Klarna, Satispay, ecc.)
+      payment_settings: { payment_method_types: ['card', 'sepa_debit'] },
       description: `${what}. Il credito viene caricato sul tuo conto e scala in automatico i prossimi ${total} canoni.`,
       metadata: { noifla_package_id: String(pkg.id), noifla_client_id: c.id },
     }, { idempotencyKey: `noifla-package-invoice-${pkg.id}` });

@@ -135,8 +135,8 @@
       wa.target = '_blank'; wa.rel = 'noopener';
       act.appendChild(wa);
     } else {
-      text.textContent = 'Dopo ' + r.after + ' canoni il restyling del sito è incluso: grafica nuova, stesse pagine e contenuti. Mancano ' +
-        r.months_left + (r.months_left === 1 ? ' canone.' : ' canoni.');
+      text.textContent = 'Dopo ' + r.after + ' canoni il restyling del sito è incluso: grafica nuova, stesse pagine e contenuti. ' +
+        (r.months_left === 1 ? 'Manca 1 canone.' : 'Mancano ' + r.months_left + ' canoni.');
     }
   }
 

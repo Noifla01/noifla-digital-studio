@@ -246,6 +246,7 @@
       document.createTextNode(': arrivano da un cliente Stripe che non è in nessuna scheda. Incolla il customer ID nella scheda giusta (Dati) e salva: si collegano da soli. Customer: ' + ids.join(', '))]));
   }
   async function refreshAll() {
+    lastRefresh = Date.now();   // vedi autoRefresh in fondo
     // conti di oggi: mesi dei pacchetti, mesi gratis, ritardi (se la migrazione dei bonifici non c'è, si va avanti lo stesso)
     try { await sb.rpc('admin_bank_tick'); } catch (e) { /* niente */ }
     try { await Promise.all([loadClients(), loadTickets(), loadPendingRewards(), loadUnlinked()]); }
@@ -304,7 +305,7 @@
   /* ---------- badge ricorrenti ---------- */
   function loyaltyBadge(c) {
     if (c.loyalty_state === 'da_applicare') return badge('36 mesi raggiunti: riduci a ' + euro(c.loyalty_rate), 'warn-strong');
-    if (c.loyalty_state === 'in_arrivo') return badge('Mancano ' + c.months_to_loyalty + (c.months_to_loyalty === 1 ? ' rata' : ' rate') + ' ai 36 mesi', 'warn');
+    if (c.loyalty_state === 'in_arrivo') return badge((c.months_to_loyalty === 1 ? 'Manca 1 rata' : 'Mancano ' + c.months_to_loyalty + ' rate') + ' ai 36 mesi', 'warn');
     if (c.loyalty_state === 'applicata') return badge('Tariffa fedeltà applicata', 'ok');
     return null;
   }
@@ -451,6 +452,7 @@
       if (c && k === 'payment_method') v = methodValue(c);
       f.elements[k].value = v == null ? '' : v;
     });
+    $('#fPlan').dataset.prev = f.elements.plan.value;   // per aggiornare la tariffa quando cambia il piano
     $('#fRef').value = (c && c.payment_ref) || '';
     $('#fUntil').value = c && c.paid_until ? fmtDate(c.paid_until) : '';
     f.elements.referrer_code.value = (c && c.referred_by_code) || '';
@@ -480,6 +482,22 @@
     $('#invoiceLinkBtn').hidden = !(c && stripe && saved && c.stripe_customer_id && (c.stripe_failed_open || c.subscription_status === 'in_rinnovo'));
     $('#transferMsgBtn').hidden = !(c && m === 'bonifico' && saved && !cash);
   }
+  // cambio di piano: la tariffa segue il piano (piena o ridotta dei 36 mesi); una tariffa
+  // personalizzata o il regalo restano come sono
+  $('#fPlan').addEventListener('change', async function () {
+    var plan = $('#fPlan'), rate = $('#fRate'), prev = plan.dataset.prev, next = plan.value;
+    plan.dataset.prev = next;
+    if (!prev || prev === next || $('#fMethod').value === 'regalo') return;
+    var typed = rate.value;   // letta subito: se nel frattempo la cambi a mano, non la tocco
+    var s = await getSettings();
+    if (rate.value !== typed || plan.value !== next) return;
+    var key = function (p) { return p === 'piano_completo' ? 'completo' : 'base'; };
+    var cur = typed === '' ? null : Number(typed);
+    if (cur === null || cur === Number(s['rate_' + key(prev)])) rate.value = s['rate_' + key(next)];
+    else if (cur === Number(s['loyalty_rate_' + key(prev)])) rate.value = s['loyalty_rate_' + key(next)];
+    else return;
+    toast('Tariffa aggiornata al nuovo piano: ' + euro(Number(rate.value)) + ' (salva per confermare)');
+  });
   $('#fMethod').addEventListener('change', function () {
     if ($('#fMethod').value === 'regalo') $('#clientForm').elements.monthly_rate.value = '0';   // regalo: nessun canone
     showMethodFields();
@@ -540,7 +558,7 @@
       box.classList.toggle('adm-alert--strong', c.loyalty_state === 'da_applicare');
       var msg = c.loyalty_state === 'da_applicare'
         ? 'Ha completato ' + c.paid_months_count + ' mensilità: la tariffa può scendere da ' + euro(c.monthly_rate) + ' a ' + euro(c.loyalty_rate) + '.'
-        : 'Mancano ' + c.months_to_loyalty + ' mensilità ai 36 mesi: poi la tariffa scende da ' + euro(c.monthly_rate) + ' a ' + euro(c.loyalty_rate) +
+        : (c.months_to_loyalty === 1 ? 'Manca 1 mensilità' : 'Mancano ' + c.months_to_loyalty + ' mensilità') + ' ai 36 mesi: poi la tariffa scende da ' + euro(c.monthly_rate) + ' a ' + euro(c.loyalty_rate) +
           (isStripe(c) ? '. Su Stripe il prezzo cambia da solo quando premi «Applica».' : '. Avvisa il cliente che dovrà cambiare l\'importo del bonifico.');
       box.appendChild(el('p', { text: msg }));
       if (c.loyalty_state === 'da_applicare') {
@@ -557,7 +575,7 @@
         ? 'Ha diritto al restyling incluso: grafica nuova, stessa struttura e stessi contenuti. Non conta nelle modifiche del mese.'
         : c.restyling_state === 'rifiutato'
         ? 'Il cliente ha rifiutato il restyling incluso il ' + fmtDate(c.restyling_declined_at) + '. Se cambia idea, riaprilo: torna disponibile.'
-        : 'Mancano ' + c.months_to_restyling + (c.months_to_restyling === 1 ? ' mensilità' : ' mensilità') + ' al restyling incluso.' }));
+        : (c.months_to_restyling === 1 ? 'Manca 1 mensilità' : 'Mancano ' + c.months_to_restyling + ' mensilità') + ' al restyling incluso.' }));
       if (c.restyling_state === 'disponibile') {
         var row = el('div', { class: 'adm-actions' });
         var rwa = waLink(c.phone, 'Ciao' + (c.contact_name ? ' ' + c.contact_name.split(' ')[0] : '') + ', sono passati 36 mesi insieme: ' +
@@ -664,6 +682,12 @@
           : 'Passare ' + cur.business_name + ' a Stripe?\n\nPoi premi «Link di pagamento Stripe»: il primo addebito parte il giorno dopo la copertura dei bonifici. Ricordagli di disattivare il bonifico periodico.';
       if (!confirm(warn)) return;
     }
+    // tariffa cambiata con un abbonamento Stripe attivo: Stripe continua col prezzo vecchio finché non lo cambi lì
+    if (cur && cur.payment_method === 'stripe' && data.payment_method === 'stripe' && cur.stripe_subscription_id &&
+      cur.subscription_status !== 'scaduto' && data.monthly_rate != null && Number(data.monthly_rate) !== Number(cur.monthly_rate) &&
+      !confirm('La tariffa di ' + cur.business_name + ' passa da ' + euro(Number(cur.monthly_rate)) + ' a ' + euro(Number(data.monthly_rate)) + '.\n\n' +
+        'Su Stripe l\'abbonamento resta a ' + euro(Number(cur.monthly_rate)) + ': cambialo da Dashboard → Clienti → Abbonamento → Aggiorna abbonamento, ' +
+        'altrimenti continua ad addebitare il prezzo vecchio. Salvare?')) return;
     if (cur && (String(cur.billing_anchor || '') !== String(data.billing_anchor || '') || Number(cur.covered_periods || 0) !== data.covered_periods) &&
       !confirm('Stai cambiando a mano il primo giorno di servizio o i canoni coperti.\nDi solito li aggiornano i bonifici che segni in Pagamenti. Salvare comunque?')) return;
     if (data.covered_periods > 0 && !data.billing_anchor) { clientError('Con dei canoni coperti serve anche il primo giorno di servizio.'); return; }
@@ -922,13 +946,16 @@
       await refreshAll(); fillForm(state.current); loadNotes();
       return;
     }
+    // come paga il cliente da ora in poi: il testo cambia col tipo di bonifico
+    var howPay = c.transfer_kind === 'periodico' ? 'cambiare l\'importo del bonifico periodico a '
+      : c.transfer_kind === 'contanti' ? 'pagare i prossimi canoni da ' : 'fare i prossimi bonifici da ';
     if (!confirm('Applicare a ' + c.business_name + ' la tariffa di ' + euro(c.loyalty_rate) + ' al posto di ' + euro(c.monthly_rate) + '?\n\n' +
-      'Poi scrivi al cliente di cambiare l\'importo del bonifico periodico a ' + euro(c.loyalty_rate) + ' dal prossimo canone.')) return;
+      'Poi scrivi al cliente di ' + howPay + euro(c.loyalty_rate) + ' dal prossimo canone.')) return;
     var d = await sb.rpc('apply_loyalty_rate', { p_client_id: c.id });
     if (d.error) { toast(errText(d.error), true); return; }
     toast('Nuova tariffa ' + euro(d.data) + ': avvisa il cliente di cambiare il bonifico');
     var wa = waLink(c.phone, 'Ciao' + (c.contact_name ? ' ' + c.contact_name.split(' ')[0] : '') + ', sono passati 36 mesi insieme: da ora il canone del sito scende da ' +
-      euro(c.monthly_rate) + ' a ' + euro(d.data) + '. Dal prossimo canone cambia l\'importo del bonifico periodico a ' + euro(d.data) +
+      euro(c.monthly_rate) + ' a ' + euro(d.data) + '. Dal prossimo canone ricordati di ' + howPay + euro(d.data) +
       ' (causale ' + c.payment_ref + '). Grazie per la fiducia!');
     if (wa && confirm('Aprire WhatsApp con il messaggio per ' + c.business_name + ' già scritto?')) window.open(wa, '_blank', 'noopener');
     await refreshAll();
@@ -953,7 +980,8 @@
   $('#noteForm').addEventListener('submit', async function (ev) {
     ev.preventDefault();
     var body = $('#noteBody').value.trim();
-    if (!body || !state.current) return;
+    if (!state.current) return;
+    if (!body) { toast('Scrivi il testo della nota', true); $('#noteBody').focus(); return; }
     var r = await sb.from('client_notes').insert({ client_id: state.current.id, kind: $('#noteKind').value, body: body });
     if (r.error) { toast(errText(r.error), true); return; }
     $('#noteBody').value = '';
@@ -1225,8 +1253,9 @@
   }
   async function getSettings() {
     if (state.settings) return state.settings;
-    var r = await sb.from('settings').select('package_enabled, package_paid_months, package_gift_months').eq('id', 1).maybeSingle();
-    state.settings = r.data || { package_enabled: true, package_paid_months: 12, package_gift_months: 0 };
+    var r = await sb.from('settings').select('package_enabled, package_paid_months, package_gift_months, rate_completo, rate_base, loyalty_rate_completo, loyalty_rate_base').eq('id', 1).maybeSingle();
+    state.settings = r.data || { package_enabled: true, package_paid_months: 12, package_gift_months: 0,
+      rate_completo: 49, rate_base: 29, loyalty_rate_completo: 29, loyalty_rate_base: 19 };
     return state.settings;
   }
   async function loadPackage() {
@@ -1242,7 +1271,11 @@
     if (open) {
       var total = open.paid_months + open.gift_months;
       sum.appendChild(badge(LABEL.pkg[open.status], TONE.pkg[open.status]));
-      sum.appendChild(badge(open.paid_months + ' canoni da ' + euro(open.monthly_rate_cents / 100) + ', pagato ' + euro(open.amount_cents / 100), 'muted'));
+      // con Stripe l'importo salvato è il prezzo e il bollo è una riga a parte della fattura;
+      // con bonifico e contanti è già quanto ricevuto (bollo compreso)
+      var pkgEur = open.amount_cents / 100, pkgTot = pkgEur + (open.stripe_invoice_id ? bollo(pkgEur) : 0);
+      sum.appendChild(badge(open.paid_months + ' canoni da ' + euro(open.monthly_rate_cents / 100) +
+        (open.status === 'in_attesa' ? ', da pagare ' : ', pagato ') + euro(pkgTot), 'muted'));
       if (open.status !== 'in_attesa') sum.appendChild(badge('Mese ' + open.months_used + ' di ' + total, 'info'));
       // il pacchetto non è rimborsabile: se il cliente disdice, il servizio va avanti fino alla fine
       var left = total - open.months_used;
@@ -1252,7 +1285,11 @@
       if (open.status !== 'in_attesa') {
         body.appendChild(el('p', { class: 'adm-muted', text: (ends ? 'Fine: ' + fmtDate(ends) + ' · ' : '') +
           left + (left === 1 ? ' canone rimasto.' : ' canoni rimasti.') + ' Il pacchetto non è rimborsabile: se il cliente disdice, ' +
-          'il servizio resta attivo fino alla fine. Un mese prima ti arriva l\'email: scrivigli di riattivare il bonifico periodico o di rinnovare il pacchetto.' }));
+          'il servizio resta attivo fino alla fine. Un mese prima ti arriva l\'email: ' +
+          (isStripe(c) ? 'proponigli di rinnovare il pacchetto, altrimenti l\'abbonamento Stripe riparte da solo.'
+            : isCash(c) ? 'proponigli di rinnovare il pacchetto.'
+            : c.transfer_kind === 'periodico' ? 'scrivigli di riattivare il bonifico periodico o di rinnovare il pacchetto.'
+            : 'scrivigli di riprendere i bonifici mensili o di rinnovare il pacchetto.') }));
         // nell'ultimo mese: messaggio WhatsApp già scritto con rinnovo o passaggio al mensile
         var daysLeft = ends ? Math.round((new Date(String(ends).slice(0, 10) + 'T12:00:00Z') - new Date(todayIso() + 'T12:00:00Z')) / 86400000) : null;
         if (daysLeft != null && daysLeft <= 35) {
@@ -1376,6 +1413,19 @@
       ]));
     });
   }
+
+  // aggiornamento da solo: pagamenti Stripe, richieste dei clienti e ritardi arrivano anche a pagina aperta.
+  // Quando torni sulla scheda del browser (se è passato almeno un minuto) e ogni 2 minuti mentre la guardi.
+  // Ricarica elenco, card e intestazione del cliente aperto, non i campi che stai scrivendo.
+  var lastRefresh = Date.now();
+  async function autoRefresh() {
+    if (document.hidden || $('#viewApp').hidden || Date.now() - lastRefresh < 60000) return;
+    lastRefresh = Date.now();
+    try { await refreshAll(); } catch (e) { /* riprova al prossimo giro */ }
+  }
+  document.addEventListener('visibilitychange', autoRefresh);
+  window.addEventListener('focus', autoRefresh);
+  setInterval(autoRefresh, 120000);
 
   sb.auth.onAuthStateChange(function (event) { if (event === 'SIGNED_OUT') show('#viewLogin'); });
   boot().catch(function (e) { show('#viewLogin'); loginError(errText(e)); });
