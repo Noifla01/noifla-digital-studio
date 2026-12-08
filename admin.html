@@ -151,7 +151,7 @@
         <div class="field"><label for="fStart">Inizio contratto</label><input id="fStart" name="contract_start_date" type="date"></div>
         <div class="field"><label for="fPaid">Mensilità pagate</label><input id="fPaid" name="paid_months_count" type="number" min="0" step="1"></div>
         <div class="field"><label for="fStatus">Stato abbonamento</label><select id="fStatus" name="subscription_status"><option value="attivo">Attivo</option><option value="in_rinnovo">In rinnovo</option><option value="scaduto">Scaduto</option></select></div>
-        <div class="field"><label for="fMethod">Metodo di pagamento</label><select id="fMethod" name="payment_method"><option value="">Da scegliere</option><option value="stripe">Stripe (carta o addebito SEPA)</option><option value="bonifico:periodico">Bonifico periodico (parte da solo ogni mese)</option><option value="bonifico:ordinario">Bonifico ordinario</option><option value="bonifico:istantaneo">Bonifico istantaneo</option><option value="regalo">Regalo (sito per amici, nessun canone)</option></select></div>
+        <div class="field"><label for="fMethod">Metodo di pagamento</label><select id="fMethod" name="payment_method"><option value="">Da scegliere</option><option value="stripe">Stripe (carta o addebito SEPA)</option><option value="bonifico:periodico">Bonifico periodico (parte da solo ogni mese)</option><option value="bonifico:ordinario">Bonifico ordinario</option><option value="bonifico:istantaneo">Bonifico istantaneo</option><option value="bonifico:contanti">Contanti (solo pacchetto annuale)</option><option value="regalo">Regalo (sito per amici, nessun canone)</option></select></div>
         <div class="field"><label for="fUntil">Coperto fino al</label><input id="fUntil" readonly placeholder="dopo il primo pagamento"></div>
         <div class="field m-stripe"><label for="fCus">Stripe customer ID</label><input id="fCus" name="stripe_customer_id" autocomplete="off" placeholder="si collega da solo al pagamento"></div>
         <div class="field m-stripe"><label for="fSub">Stripe subscription ID</label><input id="fSub" name="stripe_subscription_id" autocomplete="off" placeholder="si collega da solo al pagamento"></div>
@@ -163,6 +163,7 @@
       </div>
       <p class="adm-hint" id="referrerHint" hidden></p>
       <p class="adm-hint m-stripe"><strong>Stripe:</strong> a bozza approvata premi «Link di pagamento Stripe» e mandalo al cliente. Quando paga, customer e abbonamento si collegano da soli a questa scheda; pagamenti, mensilità e copertura arrivano da Stripe. Gli ID si scrivono a mano solo per un abbonamento creato direttamente su Stripe.</p>
+      <p class="adm-hint" id="fCashHint" hidden><strong>Contanti:</strong> solo per il pacchetto annuale, sotto i 5.000 €. Il pagamento si segna nella scheda <strong>Pacchetto annuale</strong> («Pagato con: Contanti»). Emetti sempre la fattura indicando il pagamento in contanti.</p>
       <p class="adm-hint" id="fGiftHint" hidden><strong>Regalo:</strong> sito fatto per un amico. Canone a 0 €, niente pagamenti, avvisi di ritardo o pacchetto annuale. Ticket e modifiche funzionano come per gli altri clienti.</p>
       <p class="adm-hint m-bank"><strong>Bonifico:</strong> i bonifici si segnano nella scheda <strong>Pagamenti</strong>: copertura, mensilità e stato si aggiornano da soli. Primo giorno e canoni coperti si cambiano a mano solo per un cliente che pagava già prima del gestionale.</p>
       <p class="adm-error" id="clientError" role="alert" hidden></p>
@@ -260,6 +261,6 @@
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" integrity="sha256-hZaWX+kY5lZgChtWjToWj1wNPSKmAIhrtvRKZVXbAec=" crossorigin="anonymous"></script>
 <script src="js/supabase-config.js"></script>
-<script src="js/admin.js?v=19"></script>
+<script src="js/admin.js?v=21"></script>
 </body>
 </html>

@@ -58,7 +58,9 @@
     // canone: fino a quando è pagato e come paga (Stripe in automatico, oppure bonifico con la sua causale)
     var bl = d.billing || {};
     if (bl.paid_until) b.appendChild(badge('Pagato fino al ' + dayText(bl.paid_until), 'muted'));
-    if (bl.method === 'bonifico') {
+    if (bl.method === 'bonifico' && bl.kind === 'contanti') {
+      b.appendChild(badge('Pagamento in contanti (pacchetto annuale)', 'muted'));
+    } else if (bl.method === 'bonifico') {
       if (bl.payment_ref) b.appendChild(badge('Causale del bonifico: ' + bl.payment_ref, 'muted'));
     } else if (bl.failed) {
       b.appendChild(badge('Ultimo pagamento non riuscito: controlla l’email di Stripe o scrivici', 'bad'));
@@ -146,7 +148,9 @@
     box.hidden = !(p && (p.offer || p.status === 'in_attesa' || p.status === 'pagato' || p.status === 'attivo'));
     if (box.hidden) return;
     if (p.status === 'attivo') {
-      text.textContent = p.method === 'stripe'
+      text.textContent = p.paid_with === 'contanti'
+        ? 'I tuoi canoni sono già pagati in contanti: fino alla fine del pacchetto non devi pagare nulla. Un mese prima ti avvisiamo per il rinnovo.'
+        : p.method === 'stripe'
         ? 'I tuoi canoni sono già pagati: fino alla fine del pacchetto gli addebiti mensili sono da 0 €. Poi l’abbonamento riparte da solo, oppure rinnovi il pacchetto.'
         : 'I tuoi canoni sono già pagati: fino alla fine del pacchetto non devi fare bonifici. Un mese prima ti avvisiamo, così riattivi il bonifico periodico oppure rinnovi il pacchetto.';
       stats.appendChild(badge('Mese ' + p.months_used + ' di ' + p.months_total, 'ok'));
@@ -164,7 +168,7 @@
       }
     } else {
       var eur = function (n) { return Number(n).toLocaleString('it-IT', { style: 'currency', currency: 'EUR' }); };
-      text.textContent = 'Paghi ' + total + ' mesi con un solo pagamento a prezzo scontato (carta, addebito sul conto o bonifico)' +
+      text.textContent = 'Paghi ' + total + ' mesi con un solo pagamento a prezzo scontato (carta, addebito sul conto, bonifico o contanti)' +
         (p.price && p.full_price ? ': ' + eur(p.price) + ' invece di ' + eur(p.full_price) : '') +
         '. Le modifiche incluse restano le stesse per ogni canone. Il pacchetto non è rimborsabile.';
       var wa = el('a', 'pill pill--solid', 'Lo voglio: scrivici su WhatsApp');
