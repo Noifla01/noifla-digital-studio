@@ -249,9 +249,10 @@
     lastRefresh = Date.now();   // vedi autoRefresh in fondo
     // conti di oggi: mesi dei pacchetti, mesi gratis, ritardi (se la migrazione dei bonifici non c'è, si va avanti lo stesso)
     try { await sb.rpc('admin_bank_tick'); } catch (e) { /* niente */ }
-    try { await Promise.all([loadClients(), loadTickets(), loadPendingRewards(), loadUnlinked()]); }
+    try { await Promise.all([loadClients(), loadTickets(), loadPendingRewards(), loadUnlinked(), loadRevenue()]); }
     catch (e) { toast('Impossibile caricare i dati: ' + errText(e), true); return; }
     renderStats(); renderLate(); renderPendingRewards(); renderUnlinked(); renderClients(); renderTicketFilters(); renderTickets();
+    if (state.view === 'revenue') renderRevenue();
     if (state.current) {
       var fresh = clientById(state.current.id);
       if (fresh) { state.current = fresh; renderDrawerHead(); }
@@ -419,12 +420,173 @@
   $('#ticketStatusFilter').addEventListener('change', function () { renderTickets(); markStats(); });
   $('#ticketClientFilter').addEventListener('change', function () { renderTickets(); markStats(); });
 
+  /* ---------- fatturato: incassi per periodo e metodo, calendario ---------- */
+  // pagamenti ricevuti, contati nel giorno (ora italiana) in cui sono arrivati
+  var REV_METHODS = [
+    { key: 'stripe', label: 'Carta / SEPA (Stripe)', cls: 'stripe' },
+    { key: 'bonifico', label: 'Bonifico', cls: 'bonifico' },
+    { key: 'contanti', label: 'Contanti', cls: 'contanti' },
+    { key: 'omaggio', label: 'Omaggio', cls: 'omaggio' }
+  ];
+  var dayKey = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Rome', year: 'numeric', month: '2-digit', day: '2-digit' });
+  var dfHour = new Intl.DateTimeFormat('it-IT', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Rome' });
+  var dfLong = new Intl.DateTimeFormat('it-IT', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+  var dfMonth = new Intl.DateTimeFormat('it-IT', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+  state.rev = { list: [], month: null, day: null };
+
+  async function loadRevenue() {
+    var r = await sb.from('payments')
+      .select('id, client_id, amount_cents, method, paid_at, months, annual_package_id, billing_reason, note')
+      .eq('status', 'pagato').not('paid_at', 'is', null).order('paid_at', { ascending: true }).limit(10000);
+    if (r.error) throw r.error;
+    state.rev.list = (r.data || []).map(function (p) { p.day = dayKey.format(new Date(p.paid_at)); return p; });
+  }
+  // date AAAA-MM-GG come giorni di calendario (UTC a mezzogiorno: niente sorprese con l'ora legale)
+  function isoDay(d) { return d.toISOString().slice(0, 10); }
+  function dayDate(k) { return new Date(k + 'T12:00:00Z'); }
+  function addDays(k, n) { var d = dayDate(k); d.setUTCDate(d.getUTCDate() + n); return isoDay(d); }
+  function sumBy(list) {
+    var out = { total: 0, count: 0, by: {} };
+    list.forEach(function (p) {
+      // i canoni a 0 € coperti dal pacchetto si vedono nel giorno ma non contano come incassi
+      if (!p.amount_cents && p.method !== 'omaggio') return;
+      var m = out.by[p.method] || (out.by[p.method] = { cents: 0, count: 0 });
+      m.cents += p.amount_cents; m.count++; out.total += p.amount_cents; out.count++;
+    });
+    return out;
+  }
+  function payWhat(p) {
+    if (p.method === 'omaggio') return p.note || 'Mese in omaggio';
+    if (!p.amount_cents && p.annual_package_id) return 'Canone coperto dal pacchetto';
+    // le fatture Stripe «manual» le crea solo il pacchetto annuale
+    if (p.annual_package_id || (p.method === 'stripe' && p.billing_reason === 'manual')) return 'Pacchetto annuale';
+    if (p.method === 'stripe') return 'Abbonamento Stripe';
+    return p.months > 1 ? p.months + ' canoni' : p.months === 1 ? 'Canone mensile' : 'Pagamento';
+  }
+
+  function renderRevenue() {
+    var today = todayIso();
+    if (!state.rev.month) state.rev.month = today.slice(0, 7);
+    if (!state.rev.day) state.rev.day = today;
+    var list = state.rev.list;
+
+    // oggi, settimana (lunedì–domenica), mese e anno in corso
+    var dow = (dayDate(today).getUTCDay() + 6) % 7, wFrom = addDays(today, -dow), wTo = addDays(wFrom, 6);
+    var periods = [
+      { label: 'Oggi', test: function (k) { return k === today; } },
+      { label: 'Questa settimana', test: function (k) { return k >= wFrom && k <= wTo; } },
+      { label: 'Questo mese', test: function (k) { return k.slice(0, 7) === today.slice(0, 7); } },
+      { label: 'Quest\'anno', test: function (k) { return k.slice(0, 4) === today.slice(0, 4); } }
+    ];
+    var box = $('#revPeriods'); box.textContent = '';
+    periods.forEach(function (pd) {
+      var s = sumBy(list.filter(function (p) { return pd.test(p.day); }));
+      var rows = el('ul', { class: 'adm-rev__methods' });
+      REV_METHODS.forEach(function (m) {
+        var v = s.by[m.key];
+        if (!v) return;
+        rows.appendChild(el('li', null, [
+          el('span', { class: 'adm-rev__dot adm-rev__dot--' + m.cls, 'aria-hidden': 'true' }),
+          el('span', { text: m.label + (v.count > 1 ? ' (' + v.count + ')' : '') }),
+          el('strong', { text: euro(v.cents / 100) })
+        ]));
+      });
+      if (!s.count) rows.appendChild(el('li', { class: 'adm-muted', text: 'Nessun incasso' }));
+      box.appendChild(el('div', { class: 'adm-stat adm-rev__period' }, [
+        el('span', { class: 'adm-stat__l', text: pd.label }),
+        el('span', { class: 'adm-stat__n', text: euro(s.total / 100) }),
+        rows
+      ]));
+    });
+    renderRevCalendar();
+    renderRevDay();
+  }
+
+  function renderRevCalendar() {
+    var ym = state.rev.month, first = ym + '-01', today = todayIso();
+    $('#revMonth').textContent = dfMonth.format(dayDate(first)).replace(/^./, function (c) { return c.toUpperCase(); });
+    var grid = $('#revGrid'); grid.textContent = '';
+    ['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom'].forEach(function (d) { grid.appendChild(el('span', { class: 'adm-rev__wd', role: 'columnheader', text: d })); });
+    var lead = (dayDate(first).getUTCDay() + 6) % 7;
+    for (var i = 0; i < lead; i++) grid.appendChild(el('span', { class: 'adm-rev__blank', 'aria-hidden': 'true' }));
+    var byDay = {};
+    state.rev.list.forEach(function (p) { if (p.day.slice(0, 7) === ym) (byDay[p.day] = byDay[p.day] || []).push(p); });
+    var monthTotal = 0;
+    for (var k = first; k.slice(0, 7) === ym; k = addDays(k, 1)) {
+      var ps = byDay[k] || [], s = sumBy(ps);
+      monthTotal += s.total;
+      var dots = el('span', { class: 'adm-rev__dots', 'aria-hidden': 'true' });
+      REV_METHODS.forEach(function (m) { if (s.by[m.key]) dots.appendChild(el('span', { class: 'adm-rev__dot adm-rev__dot--' + m.cls })); });
+      var btn = el('button', {
+        type: 'button', role: 'gridcell',
+        class: 'adm-rev__d' + (k === today ? ' is-today' : '') + (k === state.rev.day ? ' is-sel' : '') + (ps.length ? ' has-pay' : ''),
+        'aria-pressed': String(k === state.rev.day),
+        'aria-label': dfLong.format(dayDate(k)) + (ps.length ? ': ' + euro(s.total / 100) + ', ' + ps.length + (ps.length === 1 ? ' pagamento' : ' pagamenti') : ': nessun incasso')
+      }, [
+        el('span', { class: 'adm-rev__n', text: String(Number(k.slice(8))) }),
+        ps.length ? el('span', { class: 'adm-rev__amt', text: euro(s.total / 100).replace(/,00\s?€$/, ' €') }) : null,
+        dots
+      ]);
+      (function (day) { btn.addEventListener('click', function () { state.rev.day = day; renderRevCalendar(); renderRevDay(); }); })(k);
+      grid.appendChild(btn);
+    }
+    var lg = $('#revLegend'); lg.textContent = '';
+    REV_METHODS.forEach(function (m) { lg.appendChild(el('span', null, [el('span', { class: 'adm-rev__dot adm-rev__dot--' + m.cls, 'aria-hidden': 'true' }), m.label])); });
+    lg.appendChild(el('strong', { class: 'adm-rev__mtot', text: 'Totale del mese: ' + euro(monthTotal / 100) }));
+  }
+
+  function renderRevDay() {
+    var k = state.rev.day, box = $('#revDay'); box.textContent = '';
+    var ps = state.rev.list.filter(function (p) { return p.day === k; }).slice().reverse();
+    var s = sumBy(ps);
+    box.appendChild(el('div', { class: 'adm-rev__dayhead' }, [
+      el('h2', { class: 'adm-h2', text: dfLong.format(dayDate(k)).replace(/^./, function (c) { return c.toUpperCase(); }) }),
+      el('strong', { text: euro(s.total / 100) })
+    ]));
+    if (!ps.length) { box.appendChild(el('p', { class: 'adm-muted', text: 'Nessun pagamento ricevuto in questo giorno.' })); return; }
+    var sub = el('div', { class: 'adm-badges' });
+    REV_METHODS.forEach(function (m) { var v = s.by[m.key]; if (v) sub.appendChild(badge(m.label + ': ' + euro(v.cents / 100) + (v.count > 1 ? ' (' + v.count + ')' : ''), 'muted')); });
+    box.appendChild(sub);
+    var tb = el('tbody');
+    ps.forEach(function (p) {
+      var c = p.client_id && clientById(p.client_id);
+      var name = c ? el('button', { class: 'adm-link', type: 'button', text: c.business_name }) : el('span', { class: 'adm-muted', text: p.client_id ? 'Cliente eliminato' : 'Pagamento Stripe non collegato' });
+      if (c) name.addEventListener('click', function () { openClient(c.id, 'payments'); });
+      var m = REV_METHODS.filter(function (x) { return x.key === p.method; })[0] || { label: p.method, cls: 'omaggio' };
+      tb.appendChild(el('tr', null, [
+        // l'ora è vera solo per Stripe: bonifici e contanti si segnano con il giorno
+        el('td', { class: 'adm-muted', text: p.method === 'stripe' ? dfHour.format(new Date(p.paid_at)) : '–' }),
+        el('td', null, [name]),
+        el('td', { text: payWhat(p) }),
+        el('td', null, [el('span', { class: 'adm-rev__how' }, [el('span', { class: 'adm-rev__dot adm-rev__dot--' + m.cls, 'aria-hidden': 'true' }), m.label])]),
+        el('td', { class: 'adm-rev__eur', text: euro(p.amount_cents / 100) })
+      ]));
+    });
+    box.appendChild(el('div', { class: 'adm-table-wrap' }, [el('table', { class: 'adm-table' }, [
+      el('thead', null, [el('tr', null, [
+        el('th', { scope: 'col', text: 'Ora' }), el('th', { scope: 'col', text: 'Attività' }), el('th', { scope: 'col', text: 'Cosa' }),
+        el('th', { scope: 'col', text: 'Come ha pagato' }), el('th', { scope: 'col', class: 'adm-rev__eur', text: 'Importo' })
+      ])]),
+      tb
+    ])]));
+  }
+  function revMove(n) {
+    var d = dayDate(state.rev.month + '-01'); d.setUTCMonth(d.getUTCMonth() + n);
+    state.rev.month = isoDay(d).slice(0, 7);
+    renderRevCalendar();
+  }
+  $('#revPrev').addEventListener('click', function () { revMove(-1); });
+  $('#revNext').addEventListener('click', function () { revMove(1); });
+  $('#revToday').addEventListener('click', function () { state.rev.month = todayIso().slice(0, 7); state.rev.day = todayIso(); renderRevCalendar(); renderRevDay(); });
+
   /* ---------- schede principali ---------- */
   function showView(v) {
     state.view = v;
     $$('.adm-tabs [data-view]').forEach(function (x) { var on = x.dataset.view === v; x.classList.toggle('is-active', on); x.setAttribute('aria-selected', String(on)); });
     $('#paneClients').hidden = v !== 'clients';
     $('#paneTickets').hidden = v !== 'tickets';
+    $('#paneRevenue').hidden = v !== 'revenue';
+    if (v === 'revenue') renderRevenue();
     markStats();
   }
   $$('.adm-tabs [data-view]').forEach(function (b) {

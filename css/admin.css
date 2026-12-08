@@ -244,3 +244,47 @@ select.adm-input { appearance: auto; }
 .adm-work__over { color: #ffb86b; }
 .adm-work__total { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 14px; }
 @media (max-width: 575.98px) { .adm-work__list li { grid-template-columns: 1fr auto; } .adm-work__list li > :nth-child(3) { grid-column: 1 / -1; } }
+
+/* fatturato: periodi, calendario e dettaglio del giorno */
+.adm-rev { display: grid; gap: 16px; }
+.adm-rev[hidden] { display: none; }
+.adm-rev__periods { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.adm-rev__period { align-content: start; gap: 6px; }
+.adm-rev__methods { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 4px; font-size: 13px; }
+.adm-rev__methods li { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 6px; }
+.adm-rev__dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.adm-rev__dot--stripe { background: #8b7dff; }
+.adm-rev__dot--bonifico { background: #38bdf8; }
+.adm-rev__dot--contanti { background: #2ee59d; }
+.adm-rev__dot--omaggio { background: #f5c451; }
+.adm-rev__cal { display: grid; gap: 12px; }
+.adm-rev__calhead { display: flex; align-items: center; gap: 8px; }
+.adm-rev__calhead .adm-h2 { margin: 0 auto 0 0; order: -1; }
+.adm-rev__grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.adm-rev__wd { font-size: 12px; color: var(--muted); text-align: center; padding-bottom: 2px; }
+.adm-rev__d { display: grid; align-content: start; gap: 2px; min-height: 68px; padding: 6px 8px; text-align: left; font: inherit; color: inherit;
+  background: var(--bg); border: 1px solid var(--rule); border-radius: 12px; cursor: pointer; transition: border-color .15s, background .15s; }
+.adm-rev__d:hover { border-color: rgba(255,255,255,.28); }
+.adm-rev__d:focus-visible { outline: 2px solid #38bdf8; outline-offset: 2px; }
+.adm-rev__d.has-pay { background: rgba(46, 229, 157, .05); }
+.adm-rev__d.is-today .adm-rev__n { color: var(--accent); font-weight: 600; }
+.adm-rev__d.is-sel { border-color: #38bdf8; background: rgba(56,189,248,.1); }
+.adm-rev__n { font-size: 13px; }
+.adm-rev__amt { font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.adm-rev__dots { display: flex; gap: 3px; }
+.adm-rev__dots .adm-rev__dot { width: 7px; height: 7px; }
+.adm-rev__legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; font-size: 13px; color: var(--muted); }
+.adm-rev__legend > span { display: inline-flex; align-items: center; gap: 6px; }
+.adm-rev__mtot { margin-left: auto; color: var(--ink); font-weight: 500; }
+.adm-rev__day { display: grid; gap: 12px; }
+.adm-rev__dayhead { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.adm-rev__dayhead .adm-h2 { margin: 0; }
+.adm-rev__dayhead strong { font-size: 22px; font-weight: 500; }
+.adm-rev__how { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.adm-rev__eur { text-align: right; white-space: nowrap; }
+@media (max-width: 900px) { .adm-rev__periods { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 575.98px) {
+  .adm-rev__grid { gap: 3px; }
+  .adm-rev__d { min-height: 52px; padding: 4px; border-radius: 8px; }
+  .adm-rev__amt { font-size: 10.5px; }
+}
