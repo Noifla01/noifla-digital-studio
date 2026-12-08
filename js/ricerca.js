@@ -10,6 +10,7 @@
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var STORE = 'noifla-ricerca';
   var CALLS_STORE = 'noifla-ricerca-chiamate';
+  var ZONES_STORE = 'noifla-ricerca-zone';   // zone già trovate su Google: non si cercano più
   var PAGE = 25;              // attività per pagina nell'elenco
   var FREE_CALLS = 1000;      // chiamate «Text Search Enterprise» gratuite al mese su Google
   var CALLS = { normale: 3, ampia: 15 };   // come in supabase/functions/prospect-search/handler.js
@@ -75,11 +76,13 @@
     var d = String(phone || '').replace(/\D/g, '').replace(/^00/, '').replace(/^39(?=3\d{8,9}$)/, '');
     return /^3\d{8,9}$/.test(d) ? '39' + d : null;
   }
-  // il paese dall'indirizzo di Google («Via Roma, 1, 48121 Ravenna RA, Italia» → «Ravenna»)
+  // il paese dall'indirizzo di Google («Via Roma, 1, 48121 Ravenna RA» o «…, Italia» → «Ravenna»)
   function town(p) {
-    var parts = String(p.address || '').split(',').map(function (s) { return s.trim(); });
-    var t = parts.length > 1 ? parts[parts.length - 2] : parts[0] || '';
-    return t.replace(/\d{5}/, '').replace(/\s[A-Z]{2}$/, '').trim();
+    var parts = String(p.address || '').split(',').map(function (s) { return s.trim(); })
+      .filter(function (s) { return s && !/^ital(ia|y)$/i.test(s); });
+    var withCap = parts.filter(function (s) { return /\b\d{5}\b/.test(s); });
+    var t = withCap.length ? withCap[withCap.length - 1] : parts[parts.length - 1] || '';
+    return t.replace(/\b\d{5}\b/, '').replace(/\s[A-Z]{2}$/, '').trim();
   }
 
   /* ---------- avvio ---------- */
@@ -178,6 +181,7 @@
     }
     $('#userEmail').textContent = session.user.email || '';
     $('#sZone').value = state.zone;
+    if (state.center && state.zone && !state.center.approx && !cachedZone(state.zone)) cacheZone(state.zone, state.center);   // l'ultima zona cercata
     $('#sRadius').value = String(state.radius);
     $('#sQuery').value = saved.query || '';
     $('#sDeep').checked = saved.deep === true;
@@ -254,6 +258,66 @@
     return r.data;
   }
 
+  /* ---------- centro della zona ---------- */
+  function norm(t) { return String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim(); }
+  function zoneKey(zone) { return norm(zone); }
+  function cachedZone(zone) {
+    try { return (JSON.parse(localStorage.getItem(ZONES_STORE) || '{}') || {})[zoneKey(zone)] || null; } catch (e) { return null; }
+  }
+  function cacheZone(zone, c) {
+    var all = {};
+    try { all = JSON.parse(localStorage.getItem(ZONES_STORE) || '{}') || {}; } catch (e) { all = {}; }
+    all[zoneKey(zone)] = { lat: c.lat, lng: c.lng, label: c.label };
+    localStorage.setItem(ZONES_STORE, JSON.stringify(all));
+  }
+  // senza chiamate: il centro del paese stimato dalle attività già salvate lì («Cervia RA» → attività di Cervia)
+  function guessZone(zone) {
+    var name = norm(String(zone).split(',')[0].replace(/\b\d{5}\b/, '').replace(/\s[a-z]{2}$/i, ''));
+    if (name.length < 2) return null;
+    var pts = state.rows.filter(function (p) { return norm(town(p)) === name; });
+    if (pts.length < 3) return null;
+    var mid = function (a) { a = a.slice().sort(function (x, y) { return x - y; }); return a[Math.floor(a.length / 2)]; };
+    return { lat: mid(pts.map(function (p) { return p.lat; })), lng: mid(pts.map(function (p) { return p.lng; })),
+      label: town(pts[0]) + ' (centro stimato da ' + pts.length + ' attività salvate)', approx: true };
+  }
+  // precise = per una ricerca serve il centro vero (salvato o da Google), non quello stimato
+  async function zoneCenter(zone, precise) {
+    var c = cachedZone(zone);
+    if (c) return c;
+    if (!precise) { c = guessZone(zone); if (c) return c; }
+    var g = await callFn({ action: 'geocode', query: zone });
+    addCalls(1);
+    c = { lat: g.lat, lng: g.lng, label: g.label };
+    cacheZone(zone, c);
+    return c;
+  }
+
+  // «Aggiorna elenco»: nuova zona o nuovo raggio, solo sull'elenco già salvato, senza cercare su Google
+  $('#refreshBtn').addEventListener('click', async function () {
+    var zone = $('#sZone').value.trim(), btn = $('#refreshBtn');
+    if (zone.length < 2) { toast('Scrivi la zona: città, paese o indirizzo.', true); $('#sZone').focus(); return; }
+    btn.disabled = true; btn.textContent = 'Aggiorno…';
+    try {
+      if (!state.center || zone !== state.zone) {
+        var calls = callsThisMonth();
+        state.center = await zoneCenter(zone, false);
+        state.zone = zone;
+        if (callsThisMonth() > calls) toast('Zona trovata su Google (1 chiamata): la prossima volta è gratis');
+      }
+      state.radius = Number($('#sRadius').value);
+      $('#fNear').checked = true;
+      if (state.sort === 'nuove') { state.sort = 'vicine'; $('#fSort').value = 'vicine'; }   // cambiando zona servono le più vicine
+      state.page = 0;
+      persist();
+      render();
+      $('#list').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } catch (e) {
+      toast(e.message || 'Zona non trovata', true);
+    } finally {
+      btn.disabled = false; btn.textContent = 'Aggiorna elenco';
+    }
+  });
+
   var running = null;   // ricerca in corso: { stop: bool }
   $('#stopBtn').addEventListener('click', function () {
     if (running) { running.stop = true; $('#stopBtn').disabled = true; $('#stopBtn').textContent = 'Mi fermo dopo i mestieri in corso…'; }
@@ -266,7 +330,8 @@
     if (zone.length < 2) { toast('Scrivi la zona: città, paese o indirizzo.', true); $('#sZone').focus(); return; }
     var chosen = chosenTrades(), generic = !chosen.length;
     var trades = generic ? ALL_TRADES.slice() : chosen;
-    var needGeo = !state.center || zone !== state.zone;
+    var needGeo = !state.center || zone !== state.zone || state.center.approx;
+    if (needGeo && cachedZone(zone)) { state.center = cachedZone(zone); state.zone = zone; needGeo = false; }
     var maxCalls = trades.length * (deep ? CALLS.ampia : CALLS.normale) + (needGeo ? 1 : 0);
     // con le attività già salvate le chiamate vere sono molte meno: questo è il caso peggiore (zona mai cercata)
     if (maxCalls > 30) {
@@ -288,9 +353,7 @@
     try {
       if (needGeo) {
         btn.textContent = 'Cerco la zona…';
-        var g = await callFn({ action: 'geocode', query: zone });
-        addCalls(1);
-        state.center = { lat: g.lat, lng: g.lng, label: g.label };
+        state.center = await zoneCenter(zone, true);
         state.zone = zone;
       }
       state.radius = radius;

@@ -395,6 +395,8 @@ a pagamento **solo delle attività mai viste**: fino a 2 nuove una per una (Plac
   le prime ripetizioni possono trovarne ancora qualcuna nuova e pagare qualche chiamata.
 - Le attività **nuove** dell'ultima ricerca stanno in cima con l'etichetta «Nuova» (filtro «Solo le nuove dell'ultima ricerca»).
 - **Ordina per**: nuove prima (poi chi va richiamato oggi), nome dalla A alla Z, più vicine, più recensioni su Google, sito peggiore prima.
+- **Aggiorna elenco**: cambi zona o raggio e vedi le attività già salvate lì, senza cercare su Google. Il centro della zona
+  si prende dalle zone già cercate o si stima dalle attività salvate in quel paese; solo una zona mai vista costa 1 chiamata.
 - **Ricerche già fatte**: lo storico (`prospect_searches`) con giorno, zona, raggio, mestieri, nuove trovate e chiamate a pagamento.
 
 ### Chiave Google Maps
