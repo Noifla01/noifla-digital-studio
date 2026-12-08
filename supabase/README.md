@@ -26,6 +26,7 @@ supabase/
   migrations/20261210000000_ricerca_contatti.sql   ricerca clienti: esito chiamate, tentativi, richiami nell'email, collegamento al cliente
   migrations/20261211000000_ricerca_cliente_auto.sql  ricerca clienti: chi diventa «Cliente» entra da solo in Clienti e ticket
   migrations/20261212000000_metodo_da_scegliere.sql   metodo di pagamento vuoto («Da scegliere») per i clienti arrivati dalla ricerca
+  migrations/20261213000000_metodi_bonifico_regalo.sql  metodi di pagamento: bonifico periodico, ordinario o istantaneo; sito in regalo
   functions/daily-digest/                       email del mattino: bonifici in ritardo, pacchetti in scadenza, 36 mesi
   functions/stripe-webhook/                     riceve i webhook Stripe e manda gli avvisi email
   functions/stripe-checkout/                    link di pagamento Stripe (abbonamento) e link della fattura non pagata
@@ -470,6 +471,17 @@ con Fiscozen: la ricevuta di Stripe non è una fattura.
 6. Nel webhook su Stripe aggiungi l'evento **`checkout.session.completed`** (vedi passo 4).
 7. Su Stripe, **Impostazioni → Fatturazione → Abbonamenti ed email**: attiva le email ai clienti per i **pagamenti non riusciti**
    e i **tentativi automatici** (Smart Retries), così Stripe riprova e avvisa il cliente da solo.
+
+### Metodi di pagamento della scheda cliente (`migrations/20261213000000_metodi_bonifico_regalo.sql`)
+- **Stripe**: carta o addebito SEPA.
+- **Bonifico periodico**: parte da solo ogni mese (messaggio con le istruzioni passo passo).
+- **Bonifico ordinario** e **Bonifico istantaneo**: li fa il cliente ogni volta, per esempio per il **pacchetto annuale**.
+  Per il gestionale sono bonifici come il periodico: stessa causale, copertura e avvisi di ritardo, pacchetto con il
+  bonifico unico in «Pacchetto annuale». «Messaggio bonifico» manda i dati per il bonifico del mese.
+- **Regalo**: sito fatto per un amico. Canone a 0 €, niente pagamenti, avvisi o pacchetto; ticket e modifiche come gli altri.
+- **Da scegliere**: i clienti arrivati dalla ricerca clienti, finché non scegli tu.
+Nel database il metodo è `payment_method` (stripe, bonifico, regalo) e il tipo di bonifico è `transfer_kind`.
+Dopo la migrazione ripubblica `annual-package` (rifiuta il pacchetto per i siti in regalo e senza metodo).
 
 ### Come si usa
 - Bozza approvata → scheda del cliente → **Link di pagamento Stripe** → **Manda su WhatsApp**.

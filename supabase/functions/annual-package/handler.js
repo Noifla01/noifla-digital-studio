@@ -19,6 +19,8 @@ export async function createPackage(clientId, deps) {
   const c = await deps.getClient(clientId);
   if (!c) return { ok: false, status: 404, error: 'Cliente non trovato o accesso non consentito.' };
 
+  if (c.payment_method === 'regalo') return { ok: false, status: 409, error: 'Sito in regalo: niente pacchetto annuale.' };
+  if (!c.payment_method) return { ok: false, status: 409, error: 'Scegli prima il metodo di pagamento nella scheda Dati.' };
   if (c.payment_method === 'bonifico') {
     return { ok: false, status: 409, error: 'Il cliente paga con bonifico: registra il pacchetto con il bonifico unico qui sotto, oppure passa il cliente a Stripe nella scheda Dati.' };
   }
