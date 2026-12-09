@@ -305,3 +305,4 @@ select.adm-input { appearance: auto; }
 .tk-photos { display: grid; gap: 8px; }
 .tk-photos__label { font-size: 14px; }
 .tk-photos__row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.adm-rev__year { width: auto; min-width: 90px; }

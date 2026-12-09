@@ -474,15 +474,22 @@
     var today = todayIso();
     if (!state.rev.month) state.rev.month = today.slice(0, 7);
     if (!state.rev.day) state.rev.day = today;
-    var list = state.rev.list;
+    renderRevPeriods();
+    renderRevCalendar();
+    renderRevDay();
+  }
 
-    // oggi, settimana (lunedì–domenica), mese e anno in corso
+  // oggi e settimana (lunedì–domenica) sono sempre quelli veri; mese e anno seguono il calendario.
+  // L'anno va dal 1° gennaio al 31 dicembre, come l'anno fiscale: a gennaio si riparte da 0.
+  function renderRevPeriods() {
+    var today = todayIso(), list = state.rev.list, ym = state.rev.month, y = ym.slice(0, 4);
     var dow = (dayDate(today).getUTCDay() + 6) % 7, wFrom = addDays(today, -dow), wTo = addDays(wFrom, 6);
+    var monthName = dfMonth.format(dayDate(ym + '-01'));
     var periods = [
       { label: 'Oggi', test: function (k) { return k === today; } },
       { label: 'Questa settimana', test: function (k) { return k >= wFrom && k <= wTo; } },
-      { label: 'Questo mese', test: function (k) { return k.slice(0, 7) === today.slice(0, 7); } },
-      { label: 'Quest\'anno', test: function (k) { return k.slice(0, 4) === today.slice(0, 4); } }
+      { label: (ym === today.slice(0, 7) ? 'Questo mese · ' : 'Mese · ') + monthName, test: function (k) { return k.slice(0, 7) === ym; } },
+      { label: (y === today.slice(0, 4) ? 'Quest\'anno · ' : 'Anno ') + y + ' (1 gen – 31 dic)', test: function (k) { return k.slice(0, 4) === y; } }
     ];
     var box = $('#revPeriods'); box.textContent = '';
     periods.forEach(function (pd) {
@@ -504,13 +511,16 @@
         rows
       ]));
     });
-    renderRevCalendar();
-    renderRevDay();
   }
 
   function renderRevCalendar() {
     var ym = state.rev.month, first = ym + '-01', today = todayIso();
     $('#revMonth').textContent = dfMonth.format(dayDate(first)).replace(/^./, function (c) { return c.toUpperCase(); });
+    // anni da scegliere: dal primo incasso (o da quest'anno) fino all'anno dopo
+    var years = state.rev.list.map(function (p) { return +p.day.slice(0, 4); }).concat([+today.slice(0, 4), +today.slice(0, 4) + 1, +ym.slice(0, 4)]);
+    var ysel = $('#revYear'); ysel.textContent = '';
+    for (var yy = Math.min.apply(null, years); yy <= Math.max.apply(null, years); yy++) ysel.appendChild(el('option', { value: String(yy), text: String(yy) }));
+    ysel.value = ym.slice(0, 4);
     var grid = $('#revGrid'); grid.textContent = '';
     ['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom'].forEach(function (d) { grid.appendChild(el('span', { class: 'adm-rev__wd', role: 'columnheader', text: d })); });
     var lead = (dayDate(first).getUTCDay() + 6) % 7;
@@ -579,11 +589,16 @@
   function revMove(n) {
     var d = dayDate(state.rev.month + '-01'); d.setUTCMonth(d.getUTCMonth() + n);
     state.rev.month = isoDay(d).slice(0, 7);
+    renderRevPeriods();
     renderRevCalendar();
   }
   $('#revPrev').addEventListener('click', function () { revMove(-1); });
   $('#revNext').addEventListener('click', function () { revMove(1); });
-  $('#revToday').addEventListener('click', function () { state.rev.month = todayIso().slice(0, 7); state.rev.day = todayIso(); renderRevCalendar(); renderRevDay(); });
+  $('#revYear').addEventListener('change', function () {
+    state.rev.month = this.value + state.rev.month.slice(4);
+    renderRevPeriods(); renderRevCalendar();
+  });
+  $('#revToday').addEventListener('click', function () { state.rev.month = todayIso().slice(0, 7); state.rev.day = todayIso(); renderRevPeriods(); renderRevCalendar(); renderRevDay(); });
 
   /* ---------- schede principali ---------- */
   function showView(v) {
