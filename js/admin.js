@@ -477,6 +477,77 @@
     renderRevPeriods();
     renderRevCalendar();
     renderRevDay();
+    renderRevGoal();
+  }
+
+  /* ---------- obiettivo: quanti clienti servono per un netto al mese ---------- */
+  var GOAL_KEY = 'noifla.revGoal';
+  function goalInputs() {
+    var g; try { g = JSON.parse(localStorage.getItem(GOAL_KEY) || 'null'); } catch (e) { g = null; }
+    return g || {};
+  }
+  // clienti che pagano un canone: attivi o in rinnovo, non in regalo, con una tariffa
+  function payingClients(untilDay) {
+    return (state.clients || []).filter(function (c) {
+      return c.subscription_status !== 'scaduto' && c.payment_method !== 'regalo' && Number(c.monthly_rate) > 0 &&
+        (!untilDay || !c.contract_start_date || c.contract_start_date <= untilDay);
+    });
+  }
+  async function renderRevGoal() {
+    var st = await getSettings(), today = todayIso(), saved = goalInputs();
+    var rc = Number(st.rate_completo) || 49, rb = Number(st.rate_base) || 29;
+    var now = payingClients(today);
+    var defMix = now.length ? Math.round(now.filter(function (c) { return c.plan === 'piano_completo'; }).length / now.length * 100) : 60;
+    var fNet = $('#goalNet'), fRes = $('#goalReserve'), fMonth = $('#goalMonth'), fMix = $('#goalMix');
+    if (!fNet.dataset.ready) {
+      fNet.value = saved.net || 1300; fRes.value = saved.reserve != null ? saved.reserve : 30;
+      fMonth.value = saved.month || (+today.slice(0, 4) + 1) + '-10'; fMix.value = saved.mix != null ? saved.mix : defMix;
+      [fNet, fRes, fMonth, fMix].forEach(function (f) { f.addEventListener('input', renderRevGoal); });
+      fNet.dataset.ready = '1';
+    }
+    var net = Math.max(0, Number(fNet.value) || 0), res = Math.min(90, Math.max(0, Number(fRes.value) || 0)) / 100;
+    var mix = Math.min(100, Math.max(0, Number(fMix.value) || 0)) / 100, ym = /^\d{4}-\d{2}$/.test(fMonth.value) ? fMonth.value : today.slice(0, 7);
+    localStorage.setItem(GOAL_KEY, JSON.stringify({ net: net, reserve: Math.round(res * 100), month: ym, mix: Math.round(mix * 100) }));
+
+    var keep = 1 - res, gross = keep > 0 ? net / keep : 0;
+    var avg = mix * rc + (1 - mix) * rb;
+    var need = avg > 0 ? Math.ceil(gross / avg) : 0, needC = Math.round(need * mix), needB = need - needC;
+    var onlyC = Math.ceil(gross / rc), onlyB = Math.ceil(gross / rb);
+    // situazione nel mese obiettivo secondo il gestionale: clienti partiti entro la fine di quel mese
+    var endDay = isoDay((function () { var d = dayDate(ym + '-01'); d.setUTCMonth(d.getUTCMonth() + 1); d.setUTCDate(0); return d; })());
+    var at = payingClients(endDay), mrr = at.reduce(function (s, c) { return s + Number(c.monthly_rate); }, 0);
+    var atNet = mrr * keep, pct = net > 0 ? Math.min(100, Math.round(atNet / net * 100)) : 0;
+    var missing = Math.max(0, avg > 0 ? Math.ceil((gross - mrr) / avg) : 0);
+    var months = (+ym.slice(0, 4) - +today.slice(0, 4)) * 12 + (+ym.slice(5, 7) - +today.slice(5, 7));
+    var newNeeded = Math.max(0, need - now.length);
+    var monthName = dfMonth.format(dayDate(ym + '-01'));
+    var inc = sumBy(state.rev.list.filter(function (p) { return p.day.slice(0, 7) === ym; })).total / 100;
+
+    var out = $('#goalOut'); out.textContent = '';
+    var big = el('div', { class: 'adm-goal__big' }, [
+      el('div', { class: 'adm-stat' }, [el('span', { class: 'adm-stat__l', text: 'Canoni lordi al mese che ti servono' }), el('span', { class: 'adm-stat__n', text: euro(gross) }),
+        el('span', { class: 'adm-hint', text: euro(net) + ' netti + ' + Math.round(res * 100) + '% messo via (' + euro(gross - net) + ')' })]),
+      el('div', { class: 'adm-stat' }, [el('span', { class: 'adm-stat__l', text: 'Clienti che ti servono' }), el('span', { class: 'adm-stat__n', text: String(need) }),
+        el('span', { class: 'adm-hint', text: needC + ' Completo e ' + needB + ' Base · solo Completo ' + onlyC + ', solo Base ' + onlyB })])
+    ]);
+    out.appendChild(big);
+
+    var ok = atNet >= net;
+    var fill = el('span', { class: 'adm-goal__fill' + (ok ? ' is-ok' : '') });
+    fill.style.width = pct + '%';   // via CSSOM: la CSP non permette attributi style
+    var bar = el('div', { class: 'adm-goal__bar', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(pct), 'aria-label': 'Obiettivo raggiunto al ' + pct + '%' }, [fill]);
+    out.appendChild(el('div', { class: 'adm-goal__status' }, [
+      el('p', null, [el('strong', { text: 'A ' + monthName + ': ' }), at.length + ' clienti paganti nel gestionale, canoni ' + euro(mrr) + ' al mese → ' + euro(atNet) + ' netti (' + pct + '% dell\'obiettivo).']),
+      bar,
+      el('p', { class: ok ? 'adm-goal__ok' : 'adm-goal__ko', text: ok ? 'Obiettivo raggiunto.' :
+        'Mancano circa ' + missing + (missing === 1 ? ' cliente' : ' clienti') + ' (' + euro((gross - mrr) * keep) + ' netti al mese).' })
+    ]));
+    var lines = el('ul', { class: 'adm-goal__list' });
+    if (months > 0) lines.appendChild(el('li', { text: 'Da oggi a ' + monthName + ' ci sono ' + months + (months === 1 ? ' mese' : ' mesi') + ': con ' + now.length +
+      ' clienti paganti oggi, te ne servono ' + newNeeded + ' nuovi, circa ' + (Math.ceil(newNeeded / months * 10) / 10).toLocaleString('it-IT') + ' al mese.' }));
+    lines.appendChild(el('li', { text: 'Incassi registrati a ' + monthName + ': ' + euro(inc) + ' → ' + euro(inc * keep) + ' netti. Un mese con pacchetti annuali incassa di più, uno senza canoni da pacchetto di meno.' }));
+    lines.appendChild(el('li', { class: 'adm-muted', text: 'Conti sui canoni attuali: ' + euro(rc) + ' Completo, ' + euro(rb) + ' Base. Ore extra e pacchetti annuali non sono inclusi.' }));
+    out.appendChild(lines);
   }
 
   // oggi e settimana (lunedì–domenica) sono sempre quelli veri; mese e anno seguono il calendario.
