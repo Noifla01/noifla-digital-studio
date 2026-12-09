@@ -307,7 +307,7 @@ select.adm-input { appearance: auto; }
 .tk-photos__row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .adm-rev__year { width: auto; min-width: 90px; }
 /* fatturato: obiettivo di guadagno */
-.adm-goal__form { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.adm-goal__form { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .adm-goal__form input { width: 100%; }
 .adm-goal__big { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .adm-goal__status { display: grid; gap: 8px; margin-top: 16px; }
@@ -320,3 +320,10 @@ select.adm-input { appearance: auto; }
 .adm-goal__list { margin: 12px 0 0; padding-left: 18px; display: grid; gap: 4px; font-size: var(--fs-small); }
 @media (max-width: 760px) { .adm-goal__form, .adm-goal__big { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 480px) { .adm-goal__form, .adm-goal__big { grid-template-columns: 1fr; } }
+.adm-goal__mhead { margin-top: 14px; }
+.adm-goal__months { list-style: none; margin: 6px 0 0; padding: 0; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 6px; }
+.adm-goal__months li { display: grid; gap: 2px; padding: 6px 4px; text-align: center; font-size: 12px; border: 1px solid var(--rule); border-radius: 10px; background: var(--bg); }
+.adm-goal__months li span { color: var(--muted); text-transform: capitalize; }
+.adm-goal__months li.is-ok strong { color: #5fd39a; }
+.adm-goal__months li.is-sel { border-color: #38bdf8; }
+@media (max-width: 760px) { .adm-goal__months { grid-template-columns: repeat(6, minmax(0, 1fr)); } }

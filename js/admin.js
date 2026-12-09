@@ -496,34 +496,32 @@
   async function renderRevGoal() {
     var st = await getSettings(), today = todayIso(), saved = goalInputs();
     var rc = Number(st.rate_completo) || 49, rb = Number(st.rate_base) || 29;
-    var now = payingClients(today), mrr0 = now.reduce(function (s, c) { return s + Number(c.monthly_rate); }, 0);
-    var fNet = $('#goalNet'), fRes = $('#goalReserve'), fMonth = $('#goalMonth'), fPace = $('#goalPace');
+    var fNet = $('#goalNet'), fRes = $('#goalReserve'), fMonth = $('#goalMonth');
     if (!fNet.dataset.ready) {
       fNet.value = saved.net || 1300; fRes.value = saved.reserve != null ? saved.reserve : 30;
-      fMonth.value = saved.month || (+today.slice(0, 4) + 1) + '-10'; fPace.value = saved.pace || 4;
-      [fNet, fRes, fMonth, fPace].forEach(function (f) { f.addEventListener('input', renderRevGoal); });
+      fMonth.value = saved.month || (+today.slice(0, 4) + 1) + '-10';
+      [fNet, fRes, fMonth].forEach(function (f) { f.addEventListener('input', renderRevGoal); });
       fNet.dataset.ready = '1';
     }
     var net = Math.max(0, Number(fNet.value) || 0), res = Math.min(90, Math.max(0, Number(fRes.value) || 0)) / 100;
-    var pace = Math.max(0, Number(fPace.value) || 0), ym = /^\d{4}-\d{2}$/.test(fMonth.value) ? fMonth.value : today.slice(0, 7);
-    localStorage.setItem(GOAL_KEY, JSON.stringify({ net: net, reserve: Math.round(res * 100), month: ym, pace: pace }));
+    var ym = /^\d{4}-\d{2}$/.test(fMonth.value) ? fMonth.value : today.slice(0, 7);
+    localStorage.setItem(GOAL_KEY, JSON.stringify({ net: net, reserve: Math.round(res * 100), month: ym }));
 
-    // clienti nuovi «misti»: metà Completo e metà Base, quindi un canone medio a metà tra i due
-    var keep = 1 - res, gross = keep > 0 ? net / keep : 0, avg = (rc + rb) / 2;
-    var need = avg > 0 ? Math.ceil(gross / avg) : 0;
-    var onlyC = Math.ceil(gross / rc), onlyB = Math.ceil(gross / rb);
+    var keep = 1 - res, gross = keep > 0 ? net / keep : 0;
     var monthName = function (k) { return dfMonth.format(dayDate(k + '-01')); };
     var addMonths = function (k, n) { var d = dayDate(k + '-01'); d.setUTCMonth(d.getUTCMonth() + n); return isoDay(d).slice(0, 7); };
-    var months = Math.max(0, (+ym.slice(0, 4) - +today.slice(0, 4)) * 12 + (+ym.slice(5, 7) - +today.slice(5, 7)));
-    // proiezione: dai clienti paganti di oggi, «pace» nuovi clienti ogni mese fino al mese obiettivo
-    var projClients = now.length + pace * months, projMrr = mrr0 + pace * months * avg, projNet = projMrr * keep;
-    var pct = net > 0 ? Math.min(100, Math.round(projNet / net * 100)) : 0, ok = projNet >= net;
-    var gap = Math.max(0, gross - mrr0);
-    var reachIn = gap <= 0 ? 0 : pace > 0 ? Math.ceil(gap / (pace * avg)) : null;
-    var needPace = months > 0 ? Math.ceil(gap / avg / months * 10) / 10 : null;
-    // cosa dice il gestionale per quel mese: clienti partiti entro la fine del mese e incassi registrati
-    var endDay = isoDay((function () { var d = dayDate(ym + '-01'); d.setUTCMonth(d.getUTCMonth() + 1); d.setUTCDate(0); return d; })());
-    var at = payingClients(endDay), mrrAt = at.reduce(function (s, c) { return s + Number(c.monthly_rate); }, 0);
+    var monthEnd = function (k) { return addDays(addMonths(k, 1) + '-01', -1); };
+    // nel gestionale: in un mese pagano i clienti partiti entro la fine di quel mese (attivi, non in regalo)
+    var mrrOf = function (k) { return payingClients(monthEnd(k)).reduce(function (s, c) { return s + Number(c.monthly_rate); }, 0); };
+    var at = payingClients(monthEnd(ym)), mrrAt = mrrOf(ym), netAt = mrrAt * keep;
+    var pct = net > 0 ? Math.min(100, Math.round(netAt / net * 100)) : 0, ok = netAt >= net;
+    // canone medio dei clienti nel gestionale (misti come vengono); senza clienti, metà Completo e metà Base
+    var avg = at.length ? mrrAt / at.length : (rc + rb) / 2;
+    var need = avg > 0 ? Math.ceil(gross / avg) : 0, missing = Math.max(0, avg > 0 ? Math.ceil((gross - mrrAt) / avg) : 0);
+    // primo mese in cui il netto arriva all'obiettivo, fino all'ultimo cliente in partenza nel gestionale
+    var last = (state.clients || []).reduce(function (m, c) { var k = (c.contract_start_date || '').slice(0, 7); return k > m ? k : m; }, ym);
+    var reach = null;
+    for (var k = today.slice(0, 7); k <= last; k = addMonths(k, 1)) { if (mrrOf(k) * keep >= net) { reach = k; break; } }
     var inc = sumBy(state.rev.list.filter(function (p) { return p.day.slice(0, 7) === ym; })).total / 100;
 
     var out = $('#goalOut'); out.textContent = '';
@@ -531,26 +529,34 @@
       el('div', { class: 'adm-stat' }, [el('span', { class: 'adm-stat__l', text: 'Canoni lordi al mese che ti servono' }), el('span', { class: 'adm-stat__n', text: euro(gross) }),
         el('span', { class: 'adm-hint', text: euro(net) + ' netti + ' + Math.round(res * 100) + '% messo via (' + euro(gross - net) + ')' })]),
       el('div', { class: 'adm-stat' }, [el('span', { class: 'adm-stat__l', text: 'Clienti che ti servono' }), el('span', { class: 'adm-stat__n', text: String(need) }),
-        el('span', { class: 'adm-hint', text: 'Clienti misti, canone medio ' + euro(avg) + ' · solo Completo ' + onlyC + ', solo Base ' + onlyB })])
+        el('span', { class: 'adm-hint', text: 'Con il canone medio dei tuoi clienti (' + euro(avg) + ') · solo Completo ' + Math.ceil(gross / rc) + ', solo Base ' + Math.ceil(gross / rb) })])
     ]));
 
     var fill = el('span', { class: 'adm-goal__fill' + (ok ? ' is-ok' : '') });
     fill.style.width = pct + '%';   // via CSSOM: la CSP non permette attributi style
     var bar = el('div', { class: 'adm-goal__bar', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(pct), 'aria-label': 'Obiettivo raggiunto al ' + pct + '%' }, [fill]);
-    var verdict = gap <= 0 ? 'Con i clienti che paghi già oggi l\'obiettivo è raggiunto.'
-      : reachIn == null ? 'Senza nuovi clienti l\'obiettivo non si raggiunge.'
-      : ok ? 'Con ' + pace + ' nuovi clienti al mese ci arrivi a ' + monthName(addMonths(today.slice(0, 7), reachIn)) + '.'
-      : 'Con ' + pace + ' nuovi clienti al mese ci arrivi a ' + monthName(addMonths(today.slice(0, 7), reachIn)) + ': per farcela entro ' + monthName(ym) +
-        ' te ne servono circa ' + (needPace != null ? needPace.toLocaleString('it-IT') : '–') + ' al mese.';
+    var verdict = ok ? 'Obiettivo raggiunto' + (reach ? ' da ' + monthName(reach) : '') + '.'
+      : 'Mancano circa ' + missing + (missing === 1 ? ' cliente' : ' clienti') + ' (' + euro((gross - mrrAt) * keep) + ' netti al mese). ' +
+        (reach ? 'Con i clienti nel gestionale ci arrivi a ' + monthName(reach) + '.' : 'Con i clienti nel gestionale non ci arrivi: a ' + monthName(last) + ' sei a ' + euro(mrrOf(last) * keep) + ' netti.');
     out.appendChild(el('div', { class: 'adm-goal__status' }, [
-      el('p', null, [el('strong', { text: 'A ' + monthName(ym) + ', con ' + pace + ' nuovi clienti al mese: ' }),
-        projClients + ' clienti paganti (' + now.length + ' di oggi + ' + pace * months + ' nuovi), canoni ' + euro(projMrr) + ' al mese → ' + euro(projNet) + ' netti (' + pct + '% dell\'obiettivo).']),
+      el('p', null, [el('strong', { text: 'A ' + monthName(ym) + ': ' }), at.length + ' clienti paganti, canoni ' + euro(mrrAt) + ' al mese → ' + euro(netAt) + ' netti (' + pct + '% dell\'obiettivo).']),
       bar,
-      el('p', { class: ok || gap <= 0 ? 'adm-goal__ok' : 'adm-goal__ko', text: verdict })
+      el('p', { class: ok ? 'adm-goal__ok' : 'adm-goal__ko', text: verdict })
     ]));
+    // netto mese per mese nell'anno scelto
+    var y = ym.slice(0, 4), months = el('ol', { class: 'adm-goal__months', 'aria-label': 'Netto mese per mese nel ' + y });
+    for (var mm = 1; mm <= 12; mm++) {
+      var key = y + '-' + (mm < 10 ? '0' : '') + mm, nn = mrrOf(key) * keep;
+      months.appendChild(el('li', { class: (key === ym ? 'is-sel' : '') + (nn >= net ? ' is-ok' : '') }, [
+        el('span', { text: new Intl.DateTimeFormat('it-IT', { month: 'short', timeZone: 'UTC' }).format(dayDate(key + '-01')) }),
+        el('strong', { text: euro(Math.round(nn)).replace(/,00\s?€$/, ' €') })
+      ]));
+    }
+    out.appendChild(el('p', { class: 'adm-hint adm-goal__mhead', text: 'Netto al mese nel ' + y + ', con i clienti nel gestionale:' }));
+    out.appendChild(months);
     var lines = el('ul', { class: 'adm-goal__list' });
-    lines.appendChild(el('li', { text: 'Nel gestionale a ' + monthName(ym) + ' risultano ' + at.length + ' clienti paganti (canoni ' + euro(mrrAt) + ' → ' + euro(mrrAt * keep) + ' netti) e incassi registrati per ' + euro(inc) + ' → ' + euro(inc * keep) + ' netti.' }));
-    lines.appendChild(el('li', { class: 'adm-muted', text: 'Clienti misti: metà Completo (' + euro(rc) + ') e metà Base (' + euro(rb) + '). Ore extra e pacchetti annuali non sono inclusi.' }));
+    lines.appendChild(el('li', { text: 'Incassi registrati a ' + monthName(ym) + ': ' + euro(inc) + ' → ' + euro(inc * keep) + ' netti.' }));
+    lines.appendChild(el('li', { class: 'adm-muted', text: 'Contano i canoni mensili dei clienti attivi, dal mese in cui partono. Ore extra e pacchetti annuali non sono inclusi.' }));
     out.appendChild(lines);
   }
 
