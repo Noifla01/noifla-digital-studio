@@ -15,7 +15,7 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500&display=swap">
   <link rel="stylesheet" href="css/style.css?v=11">
-  <link rel="stylesheet" href="css/admin.css?v=18">
+  <link rel="stylesheet" href="css/admin.css?v=30">
 </head>
 <body class="adm">
 
@@ -52,6 +52,63 @@
       <button type="button" class="adm-stat adm-stat--btn adm-stat--warn" data-filter="ricontattare" aria-pressed="false"><span class="adm-stat__n" id="stFollow">–</span><span class="adm-stat__l">da ricontattare oggi</span></button>
       <button type="button" class="adm-stat adm-stat--btn" data-filter="non_interessato" aria-pressed="false"><span class="adm-stat__n" id="stNo">–</span><span class="adm-stat__l">non interessate</span></button>
       <button type="button" class="adm-stat adm-stat--btn adm-stat--ok" data-filter="cliente" aria-pressed="false"><span class="adm-stat__n" id="stClients">–</span><span class="adm-stat__l">diventate clienti</span></button>
+    </section>
+
+    <!-- appuntamenti: calendario con scelta veloce di anno e mese, giorno scelto a destra -->
+    <section class="adm-card rc-appt" id="apptBox" aria-labelledby="apTitle">
+      <div class="rc-appt__head">
+        <h2 class="adm-h2" id="apTitle">Appuntamenti</h2>
+        <span class="adm-hint" id="apNextHint"></span>
+      </div>
+      <div class="rc-appt__body">
+        <div class="rc-appt__cal">
+          <div class="adm-rev__calhead">
+            <button class="pill pill--sm" type="button" id="apPrev" aria-label="Mese precedente">‹</button>
+            <div class="ncal-wrap"><button type="button" class="adm-h2" id="apMonth" title="Scegli anno e mese"></button></div>
+            <button class="pill pill--sm" type="button" id="apNext" aria-label="Mese successivo">›</button>
+            <button class="pill pill--sm" type="button" id="apToday">Oggi</button>
+          </div>
+          <div class="adm-rev__grid" id="apGrid" role="grid" aria-labelledby="apMonth"></div>
+        </div>
+        <div class="rc-appt__day">
+          <h3 class="rc-appt__daytitle" id="apDayTitle" aria-live="polite"></h3>
+          <ol class="rc-appt__list" id="apList"></ol>
+          <form class="rc-appt__form" id="apForm" novalidate>
+            <strong id="apFormTitle">Nuovo appuntamento</strong>
+            <div class="rc-appt__grid">
+              <div class="field"><label for="apDate">Giorno</label><input id="apDate" type="date" required></div>
+              <div class="field"><label for="apTime">Ora</label><input id="apTime" type="time" step="300" required></div>
+              <div class="field"><label for="apDur">Durata</label>
+                <select id="apDur"><option value="15">15 min</option><option value="30" selected>30 min</option><option value="45">45 min</option><option value="60">1 ora</option><option value="90">1 ora e mezza</option><option value="120">2 ore</option></select></div>
+            </div>
+            <div class="field"><label for="apWho">Con chi</label><input id="apWho" list="apWhoList" maxlength="200" placeholder="Scrivi il nome: le attività trovate si completano da sole" autocomplete="off" required></div>
+            <datalist id="apWhoList"></datalist>
+            <div class="rc-appt__grid rc-appt__grid--2">
+              <div class="field"><label for="apPlace">Dove</label><input id="apPlace" maxlength="300" placeholder="Indirizzo o «telefonata»" autocomplete="off"></div>
+              <div class="field"><label for="apPhone">Telefono</label><input id="apPhone" type="tel" maxlength="40" autocomplete="off"></div>
+            </div>
+            <div class="field"><label for="apNotes">Note</label><textarea id="apNotes" rows="2" maxlength="2000" placeholder="Cosa portare, cosa proporre…"></textarea></div>
+            <div class="adm-actions">
+              <button class="pill pill--solid" type="submit" id="apSave">Fissa appuntamento</button>
+              <button class="pill" type="button" id="apCancel" hidden>Annulla modifica</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- da contatto a cliente: quante attività contattate diventano appuntamenti e contratti -->
+    <section class="adm-card rc-conv" id="convBox" aria-labelledby="convTitle">
+      <div class="rc-conv__head">
+        <h2 class="adm-h2" id="convTitle">Da contatto a cliente</h2>
+        <select class="adm-input adm-input--auto" id="convPeriod" aria-label="Periodo">
+          <option value="month">Questo mese</option>
+          <option value="3m" selected>Ultimi 3 mesi</option>
+          <option value="year">Quest’anno</option>
+          <option value="all">Dall’inizio</option>
+        </select>
+      </div>
+      <div id="convBody" aria-live="polite"></div>
     </section>
 
     <!-- nuova ricerca su Google Maps -->
@@ -164,6 +221,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" integrity="sha256-hZaWX+kY5lZgChtWjToWj1wNPSKmAIhrtvRKZVXbAec=" crossorigin="anonymous"></script>
 <script src="js/supabase-config.js"></script>
-<script src="js/ricerca.js?v=10"></script>
+<script src="js/calendario.js?v=1"></script>
+<script src="js/ricerca.js?v=12"></script>
 </body>
 </html>

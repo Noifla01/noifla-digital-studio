@@ -136,7 +136,18 @@
   var UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   async function openFromLink() {
     var q = new URLSearchParams(location.search);
-    var cid = q.get('cliente'), pid = q.get('da_ricerca');
+    var cid = q.get('cliente'), pid = q.get('da_ricerca'), fresh = q.get('nuovo');
+    if (fresh && !cid && !pid) {   // appuntamento «firmato» senza un'attività della ricerca collegata
+      history.replaceState(null, '', 'admin.html');
+      await openClient(null);
+      var nf = $('#clientForm');
+      nf.elements.business_name.value = fresh.slice(0, 200);
+      nf.elements.phone.value = (q.get('tel') || '').slice(0, 40);
+      nf.elements.payment_method.value = '';
+      showMethodFields();
+      toast('Scheda compilata dall\u2019appuntamento: completa e salva');
+      return;
+    }
     if (!cid && !pid) return;
     history.replaceState(null, '', 'admin.html');   // ricaricando la pagina non si riapre
     if (cid && UUID.test(cid)) { if (clientById(cid)) openClient(cid); else toast('Cliente non trovato', true); return; }
@@ -191,14 +202,22 @@
     (res[1].data || []).forEach(function (x) { kinds[x.id] = x.transfer_kind; });
     state.clients = (r.data || []).map(function (c) { c.transfer_kind = kinds[c.id] || null; return c; });
   }
+  // Supabase dà al massimo 1000 righe per richiesta: si leggono a blocchi finché arrivano
+  async function fetchAll(make) {
+    var all = [], step = 1000;
+    for (var from = 0; ; from += step) {
+      var r = await make().range(from, from + step - 1);
+      if (r.error) throw r.error;
+      all = all.concat(r.data || []);
+      if (!r.data || r.data.length < step) return all;
+    }
+  }
   async function loadTickets() {
-    var r = await sb.from('tickets').select('*').order('created_at', { ascending: false }).limit(1000);
-    if (r.error) throw r.error;
-    state.tickets = r.data || [];
+    state.tickets = await fetchAll(function () { return sb.from('tickets').select('*').order('created_at', { ascending: false }).order('id', { ascending: false }); });
     // quante foto ha ogni ticket (per il segno nella tabella)
-    var p = await sb.from('ticket_photos').select('ticket_id').limit(5000);
+    var photos = await fetchAll(function () { return sb.from('ticket_photos').select('ticket_id').order('id'); });
     state.photoCount = {};
-    (p.data || []).forEach(function (x) { state.photoCount[x.ticket_id] = (state.photoCount[x.ticket_id] || 0) + 1; });
+    photos.forEach(function (x) { state.photoCount[x.ticket_id] = (state.photoCount[x.ticket_id] || 0) + 1; });
   }
   // bonifici in ritardo: chi è oltre la scadenza, con cosa fare
   function renderLate() {
@@ -253,19 +272,24 @@
     lastRefresh = Date.now();   // vedi autoRefresh in fondo
     // conti di oggi: mesi dei pacchetti, mesi gratis, ritardi (se la migrazione dei bonifici non c'è, si va avanti lo stesso)
     try { await sb.rpc('admin_bank_tick'); } catch (e) { /* niente */ }
-    try { await Promise.all([loadClients(), loadTickets(), loadPendingRewards(), loadUnlinked(), loadRevenue()]); }
+    try { await Promise.all([loadClients(), loadTickets(), loadPendingRewards(), loadUnlinked(), loadRevenue(), loadExtras()]); }
     catch (e) { toast('Impossibile caricare i dati: ' + errText(e), true); return; }
-    renderStats(); renderLate(); renderPendingRewards(); renderUnlinked(); renderClients(); renderTicketFilters(); renderTickets();
+    renderStats(); renderLate(); renderPendingRewards(); renderUnlinked(); renderDeadlines(); renderApptToday(); renderClients(); renderTicketFilters(); renderTickets(); renderWorkSummary();
     if (state.view === 'revenue') renderRevenue();
     if (state.current) {
       var fresh = clientById(state.current.id);
-      if (fresh) { state.current = fresh; renderDrawerHead(); }
+      if (fresh) { state.current = fresh; renderDrawerHead(); renderClientDeadlines(); }
     }
   }
   function clientById(id) { return state.clients.filter(function (c) { return c.id === id; })[0]; }
 
   /* ---------- riepilogo ---------- */
+  // in ritardo: canone non pagato da un cliente ancora attivo (chi ha disdetto sta tra le disdette)
+  function isLate(c) {
+    return c.subscription_status !== 'scaduto' && (LATE.indexOf(c.bank_stage) >= 0 || c.last_payment_status === 'fallito');
+  }
   function needsAttention(c) {
+    if (c.subscription_status === 'scaduto') return false;
     return c.subscription_status === 'in_rinnovo' || c.last_payment_status === 'fallito' || c.stripe_failed_open || LATE.indexOf(c.bank_stage) >= 0 ||
       c.loyalty_state === 'in_arrivo' || c.loyalty_state === 'da_applicare' || c.restyling_state === 'disponibile' ||
       (c.changes_quota > 0 && c.changes_used_this_month >= c.changes_quota);
@@ -273,7 +297,7 @@
   function renderStats() {
     var cs = state.clients;
     $('#stActive').textContent = cs.filter(function (c) { return c.subscription_status === 'attivo'; }).length;
-    $('#stFailed').textContent = cs.filter(function (c) { return LATE.indexOf(c.bank_stage) >= 0 || c.last_payment_status === 'fallito'; }).length;
+    $('#stFailed').textContent = cs.filter(isLate).length;
     $('#stLoyalty').textContent = cs.filter(function (c) { return c.loyalty_state === 'in_arrivo' || c.loyalty_state === 'da_applicare'; }).length;
     $('#stTickets').textContent = state.tickets.filter(function (t) { return t.status === 'aperto' || t.status === 'in_lavorazione'; }).length;
     $('#stCancelled').textContent = cs.filter(function (c) { return c.subscription_status === 'scaduto'; }).length;
@@ -327,13 +351,31 @@
   }
 
   /* ---------- tabella clienti ---------- */
+  // ordine della tabella: a parità si va sempre in ordine alfabetico
+  function byName(a, b) { return String(a.business_name).localeCompare(String(b.business_name), 'it', { sensitivity: 'base', numeric: true }); }
+  function sortClients(rows, how) {
+    rows.sort(function (a, b) {
+      var d = 0;
+      if (how === 'cover') {
+        // prima chi scade prima; chi non ha una data di copertura va in fondo
+        if (!a.paid_until !== !b.paid_until) return a.paid_until ? -1 : 1;
+        if (a.paid_until && a.paid_until !== b.paid_until) d = a.paid_until < b.paid_until ? -1 : 1;
+      } else if (how === 'months') {
+        d = (b.paid_months_count || 0) - (a.paid_months_count || 0);
+      } else if (how === 'plan') {
+        d = (a.plan === 'piano_completo' ? 0 : 1) - (b.plan === 'piano_completo' ? 0 : 1);
+      }
+      return d || byName(a, b);
+    });
+    return rows;
+  }
   function renderClients() {
     var q = $('#clientSearch').value.trim().toLowerCase();
     var f = $('#clientFilter').value;
     var rows = state.clients.filter(function (c) {
       if (f === 'attention' && !needsAttention(c)) return false;
       // stessi criteri dei riquadri in alto
-      if (f === 'late' && !(LATE.indexOf(c.bank_stage) >= 0 || c.last_payment_status === 'fallito')) return false;
+      if (f === 'late' && !isLate(c)) return false;
       if (f === 'loyalty' && !(c.loyalty_state === 'in_arrivo' || c.loyalty_state === 'da_applicare')) return false;
       if (['attivo', 'in_rinnovo', 'scaduto'].indexOf(f) >= 0 && c.subscription_status !== f) return false;
       if (f === 'm_stripe' && c.payment_method !== 'stripe') return false;
@@ -343,6 +385,8 @@
       if (!q) return true;
       return [c.business_name, c.contact_name, c.email, c.phone, c.site_url].join(' ').toLowerCase().indexOf(q) >= 0;
     });
+    sortClients(rows, $('#clientSort').value);
+    state.lastClientRows = rows;
     var body = $('#clientRows');
     body.textContent = '';
     rows.forEach(function (c) {
@@ -366,6 +410,7 @@
   }
   $('#clientSearch').addEventListener('input', renderClients);
   $('#clientFilter').addEventListener('change', function () { renderClients(); markStats(); });
+  $('#clientSort').addEventListener('change', renderClients);
 
   /* ---------- tabella ticket ---------- */
   function renderTicketFilters() {
@@ -438,14 +483,25 @@
   var dfHour = new Intl.DateTimeFormat('it-IT', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Rome' });
   var dfLong = new Intl.DateTimeFormat('it-IT', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
   var dfMonth = new Intl.DateTimeFormat('it-IT', { month: 'long', year: 'numeric', timeZone: 'UTC' });
-  state.rev = { list: [], month: null, day: null };
+  state.rev = { list: [], failed: [], month: null, day: null };
 
   async function loadRevenue() {
-    var r = await sb.from('payments')
-      .select('id, client_id, amount_cents, method, paid_at, months, annual_package_id, billing_reason, note')
-      .eq('status', 'pagato').not('paid_at', 'is', null).order('paid_at', { ascending: true }).limit(10000);
-    if (r.error) throw r.error;
-    state.rev.list = (r.data || []).map(function (p) { p.day = dayKey.format(new Date(p.paid_at)); return p; });
+    // Supabase dà al massimo 1000 righe per richiesta: si leggono a blocchi finché arrivano
+    var all = [], step = 1000;
+    for (var from = 0; ; from += step) {
+      var r = await sb.from('payments')
+        .select('id, client_id, amount_cents, method, paid_at, months, annual_package_id, billing_reason, note')
+        .eq('status', 'pagato').not('paid_at', 'is', null)
+        .order('paid_at', { ascending: true }).order('id', { ascending: true })
+        .range(from, from + step - 1);
+      if (r.error) throw r.error;
+      all = all.concat(r.data || []);
+      if (!r.data || r.data.length < step) break;
+    }
+    state.rev.list = all.map(function (p) { p.day = dayKey.format(new Date(p.paid_at)); return p; });
+    // pagamenti Stripe non riusciti e mai recuperati (servono per la tabella dei clienti paganti)
+    var f = await sb.from('payments').select('client_id, created_at').eq('status', 'fallito').order('created_at').limit(1000);
+    state.rev.failed = (f.data || []).map(function (p) { return { client_id: p.client_id, day: dayKey.format(new Date(p.created_at)) }; });
   }
   // date AAAA-MM-GG come giorni di calendario (UTC a mezzogiorno: niente sorprese con l'ora legale)
   function isoDay(d) { return d.toISOString().slice(0, 10); }
@@ -461,7 +517,15 @@
     });
     return out;
   }
+  // clienti diversi che hanno pagato qualcosa (i canoni a 0 € e gli omaggi non contano)
+  function payersOf(list) {
+    var seen = {};
+    list.forEach(function (p) { if (p.amount_cents > 0 && p.method !== 'omaggio') seen[p.client_id || ('p' + p.id)] = true; });
+    return Object.keys(seen).length;
+  }
+  function clientsLabel(n) { return n + (n === 1 ? ' cliente' : ' clienti'); }
   function payWhat(p) {
+    if (isWorkPay(p)) return 'Lavoro a ore';
     if (p.method === 'omaggio') return p.note || 'Mese in omaggio';
     if (!p.amount_cents && p.annual_package_id) return 'Canone coperto dal pacchetto';
     // le fatture Stripe «manual» le crea solo il pacchetto annuale
@@ -477,6 +541,7 @@
     renderRevPeriods();
     renderRevCalendar();
     renderRevDay();
+    renderRevClients();
     renderRevGoal();
   }
 
@@ -564,17 +629,22 @@
   // L'anno va dal 1° gennaio al 31 dicembre, come l'anno fiscale: a gennaio si riparte da 0.
   function renderRevPeriods() {
     var today = todayIso(), list = state.rev.list, ym = state.rev.month, y = ym.slice(0, 4);
-    var dow = (dayDate(today).getUTCDay() + 6) % 7, wFrom = addDays(today, -dow), wTo = addDays(wFrom, 6);
+    // la settimana (lunedì–domenica) è quella del giorno scelto nel calendario
+    var sel = state.rev.day || today;
+    var weekOf = function (k) { return addDays(k, -((dayDate(k).getUTCDay() + 6) % 7)); };
+    var wFrom = weekOf(sel), wTo = addDays(wFrom, 6);
+    var dfShort = new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+    var wRange = dfShort.format(dayDate(wFrom)) + ' – ' + dfShort.format(dayDate(wTo)) + (wTo.slice(0, 4) !== today.slice(0, 4) ? ' ' + wTo.slice(0, 4) : '');
     var monthName = dfMonth.format(dayDate(ym + '-01'));
     var periods = [
-      { label: 'Oggi', test: function (k) { return k === today; } },
-      { label: 'Questa settimana', test: function (k) { return k >= wFrom && k <= wTo; } },
+      { label: sel === today ? 'Oggi' : 'Giorno · ' + dfLong.format(dayDate(sel)), test: function (k) { return k === sel; } },
+      { label: (wFrom === weekOf(today) ? 'Questa settimana · ' : 'Settimana · ') + wRange, test: function (k) { return k >= wFrom && k <= wTo; } },
       { label: (ym === today.slice(0, 7) ? 'Questo mese · ' : 'Mese · ') + monthName, test: function (k) { return k.slice(0, 7) === ym; } },
       { label: (y === today.slice(0, 4) ? 'Quest\'anno · ' : 'Anno ') + y + ' (1 gen – 31 dic)', test: function (k) { return k.slice(0, 4) === y; } }
     ];
     var box = $('#revPeriods'); box.textContent = '';
     periods.forEach(function (pd) {
-      var s = sumBy(list.filter(function (p) { return pd.test(p.day); }));
+      var inPeriod = list.filter(function (p) { return pd.test(p.day); }), s = sumBy(inPeriod), who = payersOf(inPeriod);
       var rows = el('ul', { class: 'adm-rev__methods' });
       REV_METHODS.forEach(function (m) {
         var v = s.by[m.key];
@@ -589,6 +659,7 @@
       box.appendChild(el('div', { class: 'adm-stat adm-rev__period' }, [
         el('span', { class: 'adm-stat__l', text: pd.label }),
         el('span', { class: 'adm-stat__n', text: euro(s.total / 100) }),
+        who ? el('span', { class: 'adm-rev__who', text: clientsLabel(who) + (who === 1 ? ' ha pagato' : ' hanno pagato') }) : null,
         rows
       ]));
     });
@@ -597,11 +668,6 @@
   function renderRevCalendar() {
     var ym = state.rev.month, first = ym + '-01', today = todayIso();
     $('#revMonth').textContent = dfMonth.format(dayDate(first)).replace(/^./, function (c) { return c.toUpperCase(); });
-    // anni da scegliere: dal primo incasso (o da quest'anno) fino all'anno dopo
-    var years = state.rev.list.map(function (p) { return +p.day.slice(0, 4); }).concat([+today.slice(0, 4), +today.slice(0, 4) + 1, +ym.slice(0, 4)]);
-    var ysel = $('#revYear'); ysel.textContent = '';
-    for (var yy = Math.min.apply(null, years); yy <= Math.max.apply(null, years); yy++) ysel.appendChild(el('option', { value: String(yy), text: String(yy) }));
-    ysel.value = ym.slice(0, 4);
     var grid = $('#revGrid'); grid.textContent = '';
     ['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom'].forEach(function (d) { grid.appendChild(el('span', { class: 'adm-rev__wd', role: 'columnheader', text: d })); });
     var lead = (dayDate(first).getUTCDay() + 6) % 7;
@@ -610,7 +676,7 @@
     state.rev.list.forEach(function (p) { if (p.day.slice(0, 7) === ym) (byDay[p.day] = byDay[p.day] || []).push(p); });
     var monthTotal = 0;
     for (var k = first; k.slice(0, 7) === ym; k = addDays(k, 1)) {
-      var ps = byDay[k] || [], s = sumBy(ps);
+      var ps = byDay[k] || [], s = sumBy(ps), who = payersOf(ps);
       monthTotal += s.total;
       var dots = el('span', { class: 'adm-rev__dots', 'aria-hidden': 'true' });
       REV_METHODS.forEach(function (m) { if (s.by[m.key]) dots.appendChild(el('span', { class: 'adm-rev__dot adm-rev__dot--' + m.cls })); });
@@ -618,13 +684,14 @@
         type: 'button', role: 'gridcell',
         class: 'adm-rev__d' + (k === today ? ' is-today' : '') + (k === state.rev.day ? ' is-sel' : '') + (ps.length ? ' has-pay' : ''),
         'aria-pressed': String(k === state.rev.day),
-        'aria-label': dfLong.format(dayDate(k)) + (ps.length ? ': ' + euro(s.total / 100) + ', ' + ps.length + (ps.length === 1 ? ' pagamento' : ' pagamenti') : ': nessun incasso')
+        'aria-label': dfLong.format(dayDate(k)) + (ps.length ? ': ' + euro(s.total / 100) + ', ' + clientsLabel(who) : ': nessun incasso')
       }, [
         el('span', { class: 'adm-rev__n', text: String(Number(k.slice(8))) }),
         ps.length ? el('span', { class: 'adm-rev__amt', text: euro(s.total / 100).replace(/,00\s?€$/, ' €') }) : null,
+        who ? el('span', { class: 'adm-rev__cnt' }, [String(who), el('span', { class: 'adm-rev__cntl', text: who === 1 ? ' cliente' : ' clienti' })]) : null,
         dots
       ]);
-      (function (day) { btn.addEventListener('click', function () { state.rev.day = day; renderRevCalendar(); renderRevDay(); }); })(k);
+      (function (day) { btn.addEventListener('click', function () { state.rev.day = day; renderRevPeriods(); renderRevCalendar(); renderRevDay(); }); })(k);
       grid.appendChild(btn);
     }
     var lg = $('#revLegend'); lg.textContent = '';
@@ -667,19 +734,579 @@
       tb
     ])]));
   }
+  /* ---------- clienti paganti mese per mese, nell'anno del calendario ---------- */
+  // clienti con un canone; chi ha disdetto conta come pagante fino alla fine dell'ultimo periodo pagato (until)
+  function revAll() {
+    var lastPay = {};
+    state.rev.list.forEach(function (p) { if (p.client_id && p.amount_cents > 0 && !isWorkPay(p)) lastPay[p.client_id] = p; });
+    return (state.clients || []).filter(function (c) {
+      return c.payment_method !== 'regalo' && Number(c.monthly_rate) > 0 && c.contract_start_date;
+    }).map(function (c) {
+      var lp = lastPay[c.id], until = null;
+      if (c.subscription_status === 'scaduto') until = lp ? plusMonthsDay(lp.day, Math.max(1, lp.months || 0)) : c.contract_start_date;
+      return { c: c, until: until };
+    });
+  }
+  function renderRevClients() {
+    var box = $('#revClients'); if (!box) return;
+    box.textContent = '';
+    var y = state.rev.month.slice(0, 4), today = todayIso();
+    var payY = state.rev.list.filter(function (p) { return p.day.slice(0, 4) === y; });
+    var all = revAll();
+    box.appendChild(el('div', null, [
+      el('h2', { class: 'adm-h2', text: 'Clienti paganti mese per mese · ' + y }),
+      el('p', { class: 'adm-hint', text: 'Paganti a fine mese: clienti con un canone (non in regalo) iniziati entro la fine del mese e non ancora disdetti; chi disdice conta fino alla fine dell’ultimo periodo pagato. «Disdette»: clienti il cui ultimo periodo pagato finisce nel mese. «Hanno pagato»: clienti diversi con un incasso nel mese (chi ha il pacchetto annuale paga solo alla firma). «Non riusciti»: pagamenti con carta o SEPA falliti e non ancora recuperati. Tocca un mese per aprirlo nel calendario.' })
+    ]));
+    var tb = el('tbody'), totNew = 0, totGone = 0, totFailed = 0, totDays = 0, totCents = 0, last = null;
+    for (var m = 1; m <= 12; m++) {
+      var ym = y + '-' + (m < 10 ? '0' : '') + m, end = isoDay(new Date(Date.UTC(+y, m, 0, 12)));
+      var act = all.filter(function (x) { return x.c.contract_start_date <= end && (!x.until || x.until > end); });
+      var isNew = all.filter(function (x) { return x.c.contract_start_date.slice(0, 7) === ym; }).length;
+      var gone = all.filter(function (x) { return x.until && x.until.slice(0, 7) === ym; }).length;
+      var stripe = act.filter(function (x) { return x.c.payment_method === 'stripe'; }).length;
+      var failed = state.rev.failed.filter(function (f) { return f.day.slice(0, 7) === ym; }).length;
+      var inM = payY.filter(function (p) { return p.day.slice(0, 7) === ym; }), s = sumBy(inM);
+      var days = {}; inM.forEach(function (p) { if (p.amount_cents > 0) days[p.day] = true; });
+      var nDays = Object.keys(days).length;
+      totNew += isNew; totGone += gone; totFailed += failed; totDays += nDays; totCents += s.total; last = act.length;
+      var name = dfMonth.format(dayDate(ym + '-01')).replace(/\s*\d{4}$/, '').replace(/^./, function (c) { return c.toUpperCase(); });
+      var go = el('button', { class: 'adm-link', type: 'button', text: name });
+      (function (k) { go.addEventListener('click', function () {
+        state.rev.month = k; state.rev.day = k === today.slice(0, 7) ? today : k + '-01';
+        renderRevPeriods(); renderRevCalendar(); renderRevDay(); renderRevClients();
+        var cal = document.querySelector('.adm-rev__cal'); if (cal) cal.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }); })(ym);
+      tb.appendChild(el('tr', { class: (ym === state.rev.month ? 'is-sel' : '') + (ym > today.slice(0, 7) ? ' is-future' : '') }, [
+        el('td', null, [go]),
+        el('td', { class: 'adm-rev__eur', text: String(isNew) }),
+        el('td', { class: 'adm-rev__eur' + (gone ? ' adm-rev__gone' : ''), text: String(gone) }),
+        el('td', { class: 'adm-rev__eur' }, [el('strong', { text: String(act.length) })]),
+        el('td', { class: 'adm-rev__eur', text: String(stripe) }),
+        el('td', { class: 'adm-rev__eur', text: String(act.length - stripe) }),
+        el('td', { class: 'adm-rev__eur', text: String(payersOf(inM)) }),
+        el('td', { class: 'adm-rev__eur' + (failed ? ' adm-rev__gone' : ''), text: String(failed) }),
+        el('td', { class: 'adm-rev__eur', text: nDays + (nDays ? ' · max ' + Math.max.apply(null, Object.keys(days).map(function (k) { return payersOf(inM.filter(function (p) { return p.day === k; })); })) + ' in un giorno' : '') }),
+        el('td', { class: 'adm-rev__eur', text: euro(s.total / 100) })
+      ]));
+    }
+    var foot = el('tfoot', null, [el('tr', null, [
+      el('th', { scope: 'row', text: 'Anno ' + y }),
+      el('td', { class: 'adm-rev__eur', text: String(totNew) }),
+      el('td', { class: 'adm-rev__eur', text: String(totGone) }),
+      el('td', { class: 'adm-rev__eur' }, [el('strong', { text: String(last) })]),
+      el('td', { colspan: '2' }),
+      el('td', { class: 'adm-rev__eur', text: String(payersOf(payY)) }),
+      el('td', { class: 'adm-rev__eur', text: String(totFailed) }),
+      el('td', { class: 'adm-rev__eur', text: String(totDays) }),
+      el('td', { class: 'adm-rev__eur' }, [el('strong', { text: euro(totCents / 100) })])
+    ])]);
+    box.appendChild(el('div', { class: 'adm-table-wrap' }, [el('table', { class: 'adm-table adm-rev__ctable' }, [
+      el('thead', null, [el('tr', null, [
+        el('th', { scope: 'col', text: 'Mese' }), el('th', { scope: 'col', class: 'adm-rev__eur', text: 'Nuovi' }), el('th', { scope: 'col', class: 'adm-rev__eur', text: 'Disdette' }),
+        el('th', { scope: 'col', class: 'adm-rev__eur', text: 'Paganti a fine mese' }), el('th', { scope: 'col', class: 'adm-rev__eur', text: 'Mensili Stripe' }),
+        el('th', { scope: 'col', class: 'adm-rev__eur', text: 'Bonifico o contanti' }), el('th', { scope: 'col', class: 'adm-rev__eur', text: 'Hanno pagato' }), el('th', { scope: 'col', class: 'adm-rev__eur', text: 'Non riusciti' }),
+        el('th', { scope: 'col', class: 'adm-rev__eur', text: 'Giorni con incassi' }), el('th', { scope: 'col', class: 'adm-rev__eur', text: 'Incassi' })
+      ])]),
+      tb, foot
+    ])]));
+    renderRevTax(); renderRevHealth();
+  }
   function revMove(n) {
     var d = dayDate(state.rev.month + '-01'); d.setUTCMonth(d.getUTCMonth() + n);
     state.rev.month = isoDay(d).slice(0, 7);
     renderRevPeriods();
     renderRevCalendar();
+    renderRevClients();
   }
   $('#revPrev').addEventListener('click', function () { revMove(-1); });
   $('#revNext').addEventListener('click', function () { revMove(1); });
-  $('#revYear').addEventListener('change', function () {
-    state.rev.month = this.value + state.rev.month.slice(4);
-    renderRevPeriods(); renderRevCalendar();
+  // anno e mese dal pannello: 9 anni e 12 mesi, poi il giorno si tocca nella griglia
+  NoiflaCal.picker({
+    anchor: $('#revMonth'),
+    get: function () { return state.rev.month; },
+    pick: function (ym) {
+      var today = todayIso();
+      state.rev.month = ym;
+      state.rev.day = ym === today.slice(0, 7) ? today : ym + '-01';
+      renderRevPeriods(); renderRevCalendar(); renderRevDay(); renderRevClients();
+    }
   });
-  $('#revToday').addEventListener('click', function () { state.rev.month = todayIso().slice(0, 7); state.rev.day = todayIso(); renderRevPeriods(); renderRevCalendar(); renderRevDay(); });
+  $('#revToday').addEventListener('click', function () { state.rev.month = todayIso().slice(0, 7); state.rev.day = todayIso(); renderRevPeriods(); renderRevCalendar(); renderRevDay(); renderRevClients(); });
+
+  /* ---------- aggiunte: disdette, scadenze, appuntamenti di oggi, ore lavorate, tasse, esportazioni ---------- */
+  var REASON = { chiusura: 'Ha chiuso o venduto l’attività', non_serve: 'Il sito non gli serve più', prezzo: 'Costa troppo',
+    concorrenza: 'Va da un altro', pagamento: 'Non ha più pagato', altro: 'Altro' };
+  var DL_KIND = { dominio: 'Dominio', email: 'Email', google: 'Scheda Google', hosting: 'Hosting', certificato: 'Certificato o licenza', altro: 'Altro' };
+  var OUTCOME = { firmato: 'Firmato', ci_pensa: 'Ci pensa', no: 'Non interessato' };
+  var WORK_CAT = [{ key: 'modifica_inclusa', label: 'Modifiche incluse' }, { key: 'extra_preventivo', label: 'Lavori a pagamento' }, { key: 'bug_assistenza', label: 'Assistenza' }];
+  state.cancel = {}; state.deadlines = []; state.apptsToday = []; state.work = []; state.workMonth = null;
+
+  function capFirst(t) { return String(t).replace(/^./, function (c) { return c.toUpperCase(); }); }
+  // stesso giorno del mese, n mesi dopo (31 gen + 1 mese = 28/29 feb)
+  function plusMonthsDay(k, n) {
+    var d = dayDate(k.slice(0, 8) + '01'); d.setUTCMonth(d.getUTCMonth() + n);
+    var t = isoDay(d).slice(0, 8), dd = Math.min(+k.slice(8), new Date(Date.UTC(+t.slice(0, 4), +t.slice(5, 7), 0)).getUTCDate());
+    return t + (dd < 10 ? '0' : '') + dd;
+  }
+  function monthLast(ym) { return addDays(plusMonthsDay(ym + '-01', 1), -1); }
+  function daysBetween(a, b) { return Math.round((dayDate(b) - dayDate(a)) / 86400000); }
+  function isWorkPay(p) { return !!p.note && p.note.indexOf('Lavoro a ore') === 0; }
+  function fmtDays(n) { return n.toLocaleString('it-IT', { maximumFractionDigits: 1 }) + (n === 1 ? ' giorno' : ' giorni'); }
+  // senza la migrazione «gestionale_completo» il resto del gestionale funziona lo stesso
+  function safeAll(make) { return fetchAll(make).catch(function () { return null; }); }
+
+  async function loadExtras() {
+    var today = todayIso();
+    var res = await Promise.all([
+      safeAll(function () { return sb.from('client_cancellations').select('*').order('client_id'); }),
+      safeAll(function () { return sb.from('client_deadlines').select('*').order('due_on').order('id'); }),
+      sb.from('appointments').select('id, starts_at, duration_min, title, place, phone, done, outcome')
+        .gte('starts_at', addDays(today, -1) + 'T00:00:00Z').lt('starts_at', addDays(today, 2) + 'T00:00:00Z').order('starts_at'),
+      safeAll(function () { return sb.from('ticket_work').select('id, ticket_id, worked_on, minutes').order('id'); })
+    ]);
+    state.extrasReady = res[0] !== null;
+    state.cancel = {}; (res[0] || []).forEach(function (x) { state.cancel[x.client_id] = x; });
+    state.deadlines = res[1] || [];
+    state.apptsToday = ((res[2] && res[2].data) || []).filter(function (a) { return dayKey.format(new Date(a.starts_at)) === today; });
+    state.work = res[3] || [];
+  }
+
+  /* file per Excel: separatore «;», virgola per i decimali, UTF-8 con BOM (Excel italiano lo apre senza domande) */
+  function csvCell(v) {
+    var s = v == null ? '' : String(v);
+    // niente formule nascoste nei nomi (numeri di telefono e importi restano come sono)
+    if (/^[=@]/.test(s) || (/^[+\-]/.test(s) && !/^[+\-]?[\d\s.,()]+$/.test(s))) s = '\'' + s;
+    return /[";\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  }
+  function csvMoney(cents) { return (cents / 100).toFixed(2).replace('.', ','); }
+  function downloadCsv(name, head, rows) {
+    var text = '﻿' + [head].concat(rows).map(function (r) { return r.map(csvCell).join(';'); }).join('\r\n');
+    var url = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));
+    var a = el('a', { href: url, download: name, hidden: 'hidden' });
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 3000);
+  }
+  $('#clientExport').addEventListener('click', function () {
+    var rows = (state.lastClientRows || []).map(function (c) {
+      var k = state.cancel[c.id];
+      return [c.business_name, c.contact_name, c.phone, c.email, c.site_url, LABEL.plan[c.plan], csvMoney(Math.round(Number(c.monthly_rate || 0) * 100)),
+        methodName(c), LABEL.sub[c.subscription_status], c.contract_start_date ? fmtDate(c.contract_start_date) : '', c.paid_until ? fmtDate(c.paid_until) : '',
+        c.paid_months_count, k ? REASON[k.reason] : '', k ? fmtDate(k.cancelled_on) : ''];
+    });
+    if (!rows.length) { toast('Nessun cliente da scaricare', true); return; }
+    downloadCsv('clienti-noifla-' + todayIso() + '.csv', ['Attività', 'Referente', 'Telefono', 'Email', 'Sito', 'Piano', 'Tariffa €', 'Metodo',
+      'Stato', 'Inizio contratto', 'Coperto fino al', 'Mensilità', 'Motivo disdetta', 'Disdetta dal'], rows);
+    toast(rows.length === 1 ? '1 cliente scaricato' : rows.length + ' clienti scaricati');
+  });
+  function exportPayments(list, name) {
+    var rows = list.filter(function (p) { return p.amount_cents > 0; }).map(function (p) {
+      var c = p.client_id && clientById(p.client_id);
+      var m = REV_METHODS.filter(function (x) { return x.key === p.method; })[0];
+      return [fmtDate(p.day), p.method === 'stripe' ? dfHour.format(new Date(p.paid_at)) : '',
+        c ? c.business_name : (p.client_id ? 'Cliente eliminato' : 'Pagamento Stripe non collegato'), payWhat(p), m ? m.label : p.method,
+        csvMoney(p.amount_cents), p.note || ''];
+    });
+    if (!rows.length) { toast('Nessun incasso in questo periodo', true); return; }
+    downloadCsv(name, ['Data', 'Ora', 'Cliente', 'Cosa', 'Metodo', 'Importo €', 'Nota'], rows);
+    toast(rows.length === 1 ? '1 incasso scaricato' : rows.length + ' incassi scaricati');
+  }
+
+  /* ---------- disdetta con il motivo ---------- */
+  function renderCancelInfo(c) {
+    var info = $('#cancelInfo'), k = c && state.cancel[c.id], gone = !!c && c.subscription_status === 'scaduto';
+    $('#cancelBox').hidden = true;
+    info.hidden = !gone;
+    info.textContent = gone ? (k ? 'Disdetta dal ' + fmtDate(k.cancelled_on) + ': ' + REASON[k.reason] + (k.note ? ' — ' + k.note : '') + '.'
+      : 'Disdetta senza motivo segnato.') : '';
+  }
+  $('#cancelAbort').addEventListener('click', function () { $('#cancelBox').hidden = true; });
+  $('#cancelConfirm').addEventListener('click', async function () {
+    var c = state.current; if (!c) return;
+    var msg = 'Segnare la disdetta di ' + c.business_name + ' («' + REASON[$('#cReason').value] + '»)?\n\nPassa tra le disdette: niente più avvisi di pagamento, niente nuovi ticket. Dati, pagamenti e note restano.' +
+      (isStripe(c) && c.stripe_subscription_id ? '\n\nRicordati di annullare l\'abbonamento su Stripe (Dashboard → Clienti → Abbonamento → Annulla), altrimenti continua ad addebitare.' : '') +
+      (c.payment_method === 'bonifico' && c.transfer_kind === 'periodico' ? '\n\nRicordagli di disattivare il bonifico periodico.' : '') +
+      (c.package_status === 'attivo' || c.package_status === 'in_attesa' ? '\n\nHa un pacchetto annuale aperto: chiudilo dalla scheda «Pacchetto annuale».' : '');
+    if (!confirm(msg)) return;
+    var btn = this; btn.disabled = true;
+    var r = await sb.from('clients').update({ subscription_status: 'scaduto' }).eq('id', c.id).select('id').single();
+    if (r.error) { btn.disabled = false; clientError(errText(r.error)); return; }
+    var k = await sb.from('client_cancellations').upsert({ client_id: c.id, reason: $('#cReason').value,
+      note: $('#cNote').value.trim() || null, cancelled_on: $('#cDay').value || todayIso() });
+    btn.disabled = false;
+    toast(c.business_name + ' spostato tra le disdette' + (k.error ? ' (motivo non salvato: ' + errText(k.error) + ')' : ''));
+    await refreshAll();
+    if (state.current) fillForm(state.current);
+  });
+
+  /* ---------- scadenze tecniche ---------- */
+  function dlTitle(d) { return DL_KIND[d.kind] + (d.label ? ' · ' + d.label : ''); }
+  function dlBadge(d) {
+    var n = daysBetween(todayIso(), d.due_on);
+    if (n < 0) return badge('scaduta da ' + (-n) + (n === -1 ? ' giorno' : ' giorni'), 'bad');
+    if (n === 0) return badge('scade oggi', 'bad');
+    return badge('tra ' + n + (n === 1 ? ' giorno' : ' giorni'), n <= 7 ? 'warn-strong' : n <= 30 ? 'warn' : 'muted');
+  }
+  async function reloadDeadlines() {
+    var list = await safeAll(function () { return sb.from('client_deadlines').select('*').order('due_on').order('id'); });
+    state.deadlines = list || [];
+    renderDeadlines(); renderClientDeadlines();
+  }
+  async function renewDeadline(d) {
+    var next = d.every_months ? plusMonthsDay(d.due_on, d.every_months) : null, r;
+    if (next) r = await sb.from('client_deadlines').update({ due_on: next }).eq('id', d.id);
+    else {
+      if (!confirm('«' + dlTitle(d) + '» non si ripete: la tolgo dalle scadenze?')) return;
+      r = await sb.from('client_deadlines').delete().eq('id', d.id);
+    }
+    if (r.error) { toast(errText(r.error), true); return; }
+    toast(next ? 'Rinnovata: prossima scadenza il ' + fmtDate(next) : 'Scadenza tolta');
+    await reloadDeadlines();
+  }
+  function renderDeadlines() {
+    var box = $('#deadlineBox'), limit = addDays(todayIso(), 30);
+    var list = state.deadlines.filter(function (d) {
+      var c = clientById(d.client_id);
+      return c && c.subscription_status !== 'scaduto' && d.due_on <= limit;
+    });
+    box.textContent = ''; box.hidden = !list.length;
+    if (!list.length) return;
+    box.appendChild(el('p', null, [el('strong', { text: list.length === 1 ? '1 scadenza entro 30 giorni' : list.length + ' scadenze entro 30 giorni' }),
+      document.createTextNode(': rinnova prima che scadano, poi premi «Rinnovato».')]));
+    var ul = el('ul', { class: 'adm-late' });
+    list.slice(0, 30).forEach(function (d) {
+      var c = clientById(d.client_id);
+      var name = el('button', { class: 'adm-link', type: 'button', text: c.business_name });
+      name.addEventListener('click', function () { openClient(c.id, 'deadlines'); });
+      var ok = el('button', { class: 'pill pill--sm', type: 'button', text: 'Rinnovato' });
+      ok.addEventListener('click', function () { renewDeadline(d); });
+      ul.appendChild(el('li', null, [name, ' ', el('span', { text: dlTitle(d) + ' · ' + fmtDate(d.due_on) }), ' ', dlBadge(d), ' ', ok]));
+    });
+    if (list.length > 30) ul.appendChild(el('li', { class: 'adm-muted', text: 'e altre ' + (list.length - 30) + '…' }));
+    box.appendChild(ul);
+  }
+  function renderClientDeadlines() {
+    var c = state.current, ol = $('#dlList');
+    ol.textContent = '';
+    if (!c) return;
+    if (!state.extrasReady) { ol.appendChild(el('li', { class: 'adm-error', text: 'Manca la migrazione del database «gestionale_completo».' })); return; }
+    var list = state.deadlines.filter(function (d) { return d.client_id === c.id; });
+    if (!list.length) { ol.appendChild(el('li', { class: 'adm-muted', text: 'Nessuna scadenza. Aggiungi il dominio del sito per non dimenticare il rinnovo.' })); return; }
+    list.forEach(function (d) {
+      var ok = el('button', { class: 'pill pill--sm', type: 'button', text: 'Rinnovato' });
+      ok.addEventListener('click', function () { renewDeadline(d); });
+      var del = el('button', { class: 'adm-link', type: 'button', text: 'Elimina' });
+      del.addEventListener('click', async function () {
+        if (!confirm('Eliminare la scadenza «' + dlTitle(d) + '» del ' + fmtDate(d.due_on) + '?')) return;
+        var r = await sb.from('client_deadlines').delete().eq('id', d.id);
+        if (r.error) { toast(errText(r.error), true); return; }
+        toast('Scadenza eliminata');
+        reloadDeadlines();
+      });
+      ol.appendChild(el('li', { class: 'adm-log__item' }, [
+        el('div', { class: 'adm-log__meta' }, [el('strong', { text: fmtDate(d.due_on) }), dlBadge(d),
+          el('span', { class: 'adm-muted', text: d.every_months ? 'si rinnova ogni ' + d.every_months + ' mesi' : 'una volta sola' })]),
+        el('div', { class: 'adm-log__row' }, [
+          el('div', null, [el('strong', { text: dlTitle(d) }), d.note ? el('p', { class: 'adm-muted', text: d.note }) : null]),
+          el('div', { class: 'adm-log__ctl' }, [ok, del])
+        ])
+      ]));
+    });
+  }
+  $('#dlForm').addEventListener('submit', async function (ev) {
+    ev.preventDefault();
+    var c = state.current; if (!c) return;
+    var due = $('#dlDue').value, every = parseInt($('#dlEvery').value, 10);
+    if (!due) { toast('Scegli il giorno della scadenza', true); $('#dlDue').focus(); return; }
+    $('#dlSave').disabled = true;
+    var r = await sb.from('client_deadlines').insert({ client_id: c.id, kind: $('#dlKind').value, due_on: due,
+      every_months: every >= 1 && every <= 120 ? every : null, label: $('#dlLabel').value.trim() || null, note: $('#dlNote').value.trim() || null });
+    $('#dlSave').disabled = false;
+    if (r.error) { toast(errText(r.error), true); return; }
+    $('#dlForm').reset(); $('#dlEvery').value = '12';
+    toast('Scadenza aggiunta');
+    reloadDeadlines();
+  });
+
+  /* ---------- appuntamenti di oggi (dalla ricerca clienti) ---------- */
+  function renderApptToday() {
+    var box = $('#apptToday'), list = state.apptsToday;
+    box.textContent = ''; box.hidden = !list.length;
+    if (!list.length) return;
+    var done = list.filter(function (a) { return a.done; }).length;
+    box.appendChild(el('div', { class: 'adm-today__head' }, [
+      el('h2', { class: 'adm-h2', text: 'Appuntamenti di oggi' }),
+      el('span', { class: 'adm-hint', text: list.length + (list.length === 1 ? ' appuntamento' : ' appuntamenti') + (done ? ', ' + done + ' già fatti' : '') }),
+      el('a', { class: 'pill pill--sm', href: 'ricerca.html#apptBox', text: 'Apri il calendario' })
+    ]));
+    var ul = el('ul', { class: 'adm-today__list' });
+    list.forEach(function (a) {
+      var s = new Date(a.starts_at), e = new Date(s.getTime() + a.duration_min * 60000);
+      ul.appendChild(el('li', { class: a.done ? 'is-done' : null }, [
+        el('strong', { class: 'adm-today__time', text: dfHour.format(s) + '–' + dfHour.format(e) }),
+        el('span', { text: a.title }),
+        a.place ? el('a', { class: 'adm-muted', href: 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(a.place), target: '_blank', rel: 'noopener noreferrer', text: a.place }) : null,
+        a.phone ? el('a', { class: 'adm-muted', href: 'tel:' + a.phone.replace(/\s/g, ''), text: a.phone }) : null,
+        a.outcome ? badge(OUTCOME[a.outcome], a.outcome === 'firmato' ? 'ok' : 'muted') : a.done ? badge('Fatto', 'muted') : null
+      ]));
+    });
+    box.appendChild(ul);
+  }
+
+  /* ---------- ticket: ore lavorate, tempi di risposta, lavori da incassare ---------- */
+  function ticketMap() { var m = {}; state.tickets.forEach(function (t) { m[t.id] = t; }); return m; }
+  function unpaidWork() {
+    var tm = ticketMap(), mins = {};
+    state.work.forEach(function (w) { mins[w.ticket_id] = (mins[w.ticket_id] || 0) + w.minutes; });
+    return Object.keys(mins).map(function (id) { return { t: tm[id], min: mins[id] }; })
+      .filter(function (x) { return x.t && x.t.category === 'extra_preventivo' && !x.t.work_paid_at && x.t.status !== 'rifiutato_extra'; })
+      .sort(function (a, b) { return String(a.t.created_at).localeCompare(String(b.t.created_at)); });
+  }
+  // «Segna pagato»: l'importo lo calcola il database dalle ore del registro
+  function payControls(t, cents, after) {
+    var m = el('select', { class: 'adm-input adm-input--auto adm-input--sm', 'aria-label': 'Come ha pagato' }, [
+      el('option', { value: 'bonifico', text: 'Bonifico' }), el('option', { value: 'stripe', text: 'Carta (Stripe)' }), el('option', { value: 'contanti', text: 'Contanti' })]);
+    var d = el('input', { class: 'adm-input adm-input--auto adm-input--sm', type: 'date', value: todayIso(), 'aria-label': 'Pagato il' });
+    var b = el('button', { class: 'pill pill--sm pill--solid', type: 'button', text: 'Segna pagato ' + euro(cents / 100) });
+    b.addEventListener('click', async function () {
+      if (!confirm('Segnare pagato «' + t.title + '»: ' + euro(cents / 100) + ' con ' + m.options[m.selectedIndex].text.toLowerCase() +
+        ' il ' + fmtDate(d.value || todayIso()) + '?\n\nL\'incasso entra in Fatturato.')) return;
+      b.disabled = true;
+      var r = await sb.rpc('ticket_work_paid', { p_ticket: t.id, p_method: m.value, p_paid_on: d.value || null });
+      b.disabled = false;
+      if (r.error) { toast(errText(r.error), true); return; }
+      toast('Pagato: ' + euro(r.data.amount_cents / 100) + ', lo trovi in Fatturato');
+      await refreshAll();
+      if (after) after();
+    });
+    return el('span', { class: 'adm-work__pay' }, [m, d, b]);
+  }
+  async function renderWorkSummary() {
+    var body = $('#workBody'); if (!body) return;
+    var st = await getSettings(), rate = Number(st.hourly_rate) || 20, today = todayIso();
+    var ym = state.workMonth || (state.workMonth = today.slice(0, 7)), first = ym + '-01', last = monthLast(ym);
+    $('#workMonth').textContent = 'Ore lavorate · ' + capFirst(dfMonth.format(dayDate(first)));
+    var tm = ticketMap();
+    var catOf = function (w) { var t = tm[w.ticket_id]; return t ? t.category : 'bug_assistenza'; };
+    var sumCat = function (list) {
+      var o = { tot: 0 }; WORK_CAT.forEach(function (k) { o[k.key] = 0; });
+      list.forEach(function (w) { o[catOf(w)] += w.minutes; o.tot += w.minutes; });
+      return o;
+    };
+    var inM = state.work.filter(function (w) { return w.worked_on >= first && w.worked_on <= last; }), mt = sumCat(inM);
+    body.textContent = '';
+    if (!state.extrasReady) body.appendChild(el('p', { class: 'adm-error', text: 'Manca la migrazione del database «gestionale_completo»: lavori pagati e scadenze non funzionano.' }));
+
+    // riquadri del mese
+    var weeksN = Math.max(1, (daysBetween(first, last) + 1) / 7);
+    var big = el('div', { class: 'adm-tax__stats adm-tax__stats--4' });
+    big.appendChild(el('div', { class: 'adm-stat' }, [el('span', { class: 'adm-stat__l', text: 'Ore nel mese' }), el('span', { class: 'adm-stat__n', text: fmtMin(mt.tot) }),
+      el('span', { class: 'adm-hint', text: 'circa ' + fmtMin(Math.round(mt.tot / weeksN)) + ' a settimana' })]));
+    WORK_CAT.forEach(function (k) {
+      big.appendChild(el('div', { class: 'adm-stat' }, [el('span', { class: 'adm-stat__l', text: k.label }), el('span', { class: 'adm-stat__n', text: fmtMin(mt[k.key]) }),
+        el('span', { class: 'adm-hint', text: k.key === 'extra_preventivo' ? '≈ ' + euro(mt[k.key] / 60 * rate) + ' a ' + euro(rate) + '/ora'
+          : k.key === 'modifica_inclusa' ? 'comprese nel canone' : 'problemi e aiuto' })]));
+    });
+    body.appendChild(big);
+
+    // settimana per settimana (lunedì–domenica)
+    var tb = el('tbody');
+    var dfShort = new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+    for (var ws = addDays(first, -((dayDate(first).getUTCDay() + 6) % 7)); ws <= last; ws = addDays(ws, 7)) {
+      var we = addDays(ws, 6);
+      var wt = sumCat(state.work.filter(function (w) { return w.worked_on >= ws && w.worked_on <= we; }));
+      tb.appendChild(el('tr', null, [el('td', { text: dfShort.format(dayDate(ws)) + ' – ' + dfShort.format(dayDate(we)) })]
+        .concat(WORK_CAT.map(function (k) { return el('td', { class: 'adm-rev__eur', text: wt[k.key] ? fmtMin(wt[k.key]) : '–' }); }))
+        .concat([el('td', { class: 'adm-rev__eur' }, [el('strong', { text: wt.tot ? fmtMin(wt.tot) : '–' })])])));
+    }
+    body.appendChild(el('div', { class: 'adm-table-wrap' }, [el('table', { class: 'adm-table adm-work-sum__weeks' }, [
+      el('thead', null, [el('tr', null, [el('th', { scope: 'col', text: 'Settimana' })]
+        .concat(WORK_CAT.map(function (k) { return el('th', { scope: 'col', class: 'adm-rev__eur', text: k.label }); }))
+        .concat([el('th', { scope: 'col', class: 'adm-rev__eur', text: 'Totale' })]))]),
+      tb
+    ])]));
+
+    // tempi: ticket arrivati e chiusi nel mese, giorni medi per chiuderli, chi aspetta da più di 3 giorni
+    var inMonth = function (v) { var k = v ? dayKey.format(new Date(v)) : ''; return k >= first && k <= last; };
+    var came = state.tickets.filter(function (t) { return inMonth(t.created_at); });
+    var closed = state.tickets.filter(function (t) { return t.closed_at && inMonth(t.closed_at); });
+    var avgs = WORK_CAT.map(function (k) {
+      var l = closed.filter(function (t) { return t.category === k.key; });
+      if (!l.length) return null;
+      var d = l.reduce(function (s, t) { return s + (new Date(t.closed_at) - new Date(t.created_at)) / 86400000; }, 0) / l.length;
+      return k.label.toLowerCase() + ' ' + fmtDays(Math.round(d * 10) / 10);
+    }).filter(Boolean);
+    var nowMs = Date.now();
+    var waiting = state.tickets.filter(function (t) { return (t.status === 'aperto' || t.status === 'in_lavorazione') && nowMs - new Date(t.created_at) > 3 * 86400000; })
+      .sort(function (a, b) { return String(a.created_at).localeCompare(String(b.created_at)); });
+    var times = el('div', { class: 'adm-work-sum__times' }, [
+      el('p', null, [el('strong', { text: 'Tempi di risposta · ' }), came.length + (came.length === 1 ? ' ticket arrivato' : ' ticket arrivati') + ', ' + closed.length + ' chiusi nel mese.' +
+        (avgs.length ? ' In media per chiuderli: ' + avgs.join(', ') + '.' : '')])
+    ]);
+    if (waiting.length) {
+      var wl = el('ul', { class: 'adm-late' });
+      waiting.slice(0, 8).forEach(function (t) {
+        var c = clientById(t.client_id);
+        var name = el('button', { class: 'adm-link', type: 'button', text: c ? c.business_name : '–' });
+        if (c) name.addEventListener('click', function () { openClient(c.id, 'tickets'); });
+        wl.appendChild(el('li', null, [name, ' ', el('span', { text: t.title }), ' ', badge('aspetta da ' + fmtDays(Math.floor((nowMs - new Date(t.created_at)) / 86400000)), 'warn')]));
+      });
+      times.appendChild(el('p', { class: 'adm-goal__ko', text: waiting.length + (waiting.length === 1 ? ' ticket aspetta' : ' ticket aspettano') + ' da più di 3 giorni:' }));
+      times.appendChild(wl);
+    } else times.appendChild(el('p', { class: 'adm-goal__ok', text: 'Nessun ticket aperto da più di 3 giorni.' }));
+    body.appendChild(times);
+
+    // lavori a pagamento finiti o in corso, non ancora incassati
+    var due = unpaidWork(), dueCents = due.reduce(function (s, x) { return s + Math.round(billableMin(x.min) * rate / 60 * 100); }, 0);
+    var box = el('div', { class: 'adm-work-sum__due' }, [el('h3', { class: 'adm-h3', text: 'Lavori a ore da incassare: ' + euro(dueCents / 100) }),
+      el('p', { class: 'adm-hint', text: due.length ? due.length + (due.length === 1 ? ' lavoro' : ' lavori') + ' «Extra» con ore nel registro e non ancora pagati. Quando il cliente paga, scegli come e premi «Segna pagato»: l\'incasso entra in Fatturato.'
+        : 'Tutti i lavori a ore sono stati pagati.' })]);
+    if (due.length) {
+      var dtb = el('tbody');
+      due.slice(0, 20).forEach(function (x) {
+        var c = clientById(x.t.client_id), cents = Math.round(billableMin(x.min) * rate / 60 * 100);
+        var name = el('button', { class: 'adm-link', type: 'button', text: c ? c.business_name : '–' });
+        if (c) name.addEventListener('click', function () { openClient(c.id, 'tickets'); });
+        dtb.appendChild(el('tr', null, [el('td', null, [name]), el('td', null, [el('span', { text: x.t.title }), el('span', { class: 'adm-sub-line', text: LABEL.status[x.t.status] })]),
+          el('td', { class: 'adm-rev__eur', text: fmtMin(billableMin(x.min)) }), el('td', null, [payControls(x.t, cents)])]));
+      });
+      box.appendChild(el('div', { class: 'adm-table-wrap' }, [el('table', { class: 'adm-table' }, [
+        el('thead', null, [el('tr', null, [el('th', { scope: 'col', text: 'Cliente' }), el('th', { scope: 'col', text: 'Lavoro' }),
+          el('th', { scope: 'col', class: 'adm-rev__eur', text: 'Ore' }), el('th', { scope: 'col', text: 'Pagamento' })])]), dtb])]));
+      if (due.length > 20) box.appendChild(el('p', { class: 'adm-hint', text: 'e altri ' + (due.length - 20) + ': li trovi nella scheda Ticket di ogni cliente.' }));
+    }
+    body.appendChild(box);
+  }
+  function workMove(n) { state.workMonth = plusMonthsDay((state.workMonth || todayIso().slice(0, 7)) + '-01', n).slice(0, 7); renderWorkSummary(); }
+  $('#workPrev').addEventListener('click', function () { workMove(-1); });
+  $('#workNext').addEventListener('click', function () { workMove(1); });
+  $('#workToday').addEventListener('click', function () { state.workMonth = todayIso().slice(0, 7); renderWorkSummary(); });
+  NoiflaCal.picker({ anchor: $('#workMonth'), get: function () { return state.workMonth || todayIso().slice(0, 7); }, pick: function (ym) { state.workMonth = ym; renderWorkSummary(); } });
+
+  /* ---------- fatturato: forfettario e soldi da mettere da parte ---------- */
+  // Partita IVA da gennaio 2027: imposta al 5% per i primi 5 anni (2027–2031), poi 15%.
+  // Contributi Gestione Separata 26,07% sul reddito (67% degli incassi); l'imposta si calcola tolti i contributi.
+  var PIVA_YEAR = 2027, FORF_LIMIT = 85000, FORF_EXIT = 100000, FORF_COEFF = 0.67, INPS_GS = 0.2607;
+  function taxOf(inc, y) {
+    var rate = y - PIVA_YEAR < 5 ? 0.05 : 0.15, red = inc * FORF_COEFF, inps = red * INPS_GS, tax = Math.max(0, red - inps) * rate;
+    return { rate: rate, inps: inps, tax: tax, tot: inps + tax, pct: FORF_COEFF * (INPS_GS + (1 - INPS_GS) * rate) };
+  }
+  function renderRevTax() {
+    var box = $('#revTax'); if (!box) return;
+    var ym = state.rev.month, y = ym.slice(0, 4), today = todayIso();
+    var payY = state.rev.list.filter(function (p) { return p.day.slice(0, 4) === y; });
+    var payM = payY.filter(function (p) { return p.day.slice(0, 7) === ym; });
+    var inc = sumBy(payY).total / 100, incM = sumBy(payM).total / 100, tx = taxOf(inc, +y);
+    var monthName = dfMonth.format(dayDate(ym + '-01'));
+    var dl = function (label, list, name) { var b = el('button', { class: 'pill pill--sm', type: 'button', text: label }); b.addEventListener('click', function () { exportPayments(list, name); }); return b; };
+    box.textContent = '';
+    box.appendChild(el('div', { class: 'adm-tax__head' }, [
+      el('h2', { class: 'adm-h2', text: 'Tasse e forfettario · ' + y }),
+      el('div', { class: 'adm-actions' }, [dl('Scarica incassi ' + y, payY, 'incassi-noifla-' + y + '.csv'), dl('Scarica ' + monthName, payM, 'incassi-noifla-' + ym + '.csv')])
+    ]));
+    // limite del forfettario
+    var pct = Math.min(100, Math.round(inc / FORF_LIMIT * 100));
+    var fill = el('span', { class: 'adm-goal__fill' + (inc > FORF_LIMIT ? ' is-bad' : inc >= 75000 ? '' : ' is-ok') });
+    fill.style.width = pct + '%';   // via CSSOM: la CSP non permette attributi style
+    // anno in cui si esce dal forfettario: l'anno dopo il primo sopra 85.000 €, o lo stesso anno sopra 100.000 €
+    var outFrom = null;
+    for (var yy = PIVA_YEAR; yy < +y && !outFrom; yy++) {
+      var incY = sumBy(state.rev.list.filter(function (p) { return p.day.slice(0, 4) === String(yy); })).total / 100;
+      if (incY > FORF_EXIT) outFrom = yy; else if (incY > FORF_LIMIT) outFrom = yy + 1;
+    }
+    if (outFrom && outFrom > +y) outFrom = null;
+    var verdict = outFrom
+      ? ['adm-goal__bad', 'Dal ' + outFrom + ' sei fuori dal forfettario: IVA sulle fatture, IRPEF a scaglioni e spese deducibili. Le cifre qui sotto sono solo un riferimento con le regole del forfettario: i conti veri li fa il commercialista.']
+      : inc > FORF_EXIT
+      ? ['adm-goal__bad', 'Hai superato 100.000 €: esci dal forfettario già nel ' + y + ', dalla fattura che supera il limite si applica l’IVA. Senti subito il commercialista.']
+      : inc > FORF_LIMIT ? ['adm-goal__bad', 'Hai superato 85.000 €: dal ' + (+y + 1) + ' esci dal forfettario (IVA sulle fatture e tasse a scaglioni). Organizzati con il commercialista prima di gennaio.']
+      : inc >= 75000 ? ['adm-goal__ko', 'Sei vicino al limite: mancano ' + euro(FORF_LIMIT - inc) + '. Parlane con il commercialista prima di superarlo.']
+      : ['adm-goal__ok', 'Sei nel forfettario: mancano ' + euro(FORF_LIMIT - inc) + ' al limite di 85.000 €.'];
+    var lines = [el('p', null, [el('strong', { text: 'Incassato nel ' + y + ': ' + euro(inc) }), ' su 85.000 € (' + Math.round(inc / FORF_LIMIT * 100) + '%)']),
+      el('div', { class: 'adm-goal__bar', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(pct), 'aria-label': 'Limite del forfettario al ' + pct + '%' }, [fill]),
+      el('p', { class: verdict[0], text: verdict[1] })];
+    if (y === today.slice(0, 4)) {
+      var elapsed = (+today.slice(5, 7) - 1) + (+today.slice(8, 10)) / 31;
+      if (elapsed >= 1) {
+        var proj = inc / elapsed * 12;
+        lines.push(el('p', { class: 'adm-hint', text: 'Al ritmo di quest’anno arrivi a circa ' + euro(proj >= 1000 ? Math.round(proj / 100) * 100 : Math.round(proj)) + ' a fine anno' + (proj > FORF_LIMIT && inc <= FORF_LIMIT ? ': supereresti il limite.' : '.') }));
+      }
+    }
+    box.appendChild(el('div', { class: 'adm-goal__status' }, lines));
+    // da mettere da parte
+    box.appendChild(el('div', { class: 'adm-tax__stats' }, [
+      el('div', { class: 'adm-stat' }, [el('span', { class: 'adm-stat__l', text: 'Da mettere da parte per il ' + y }), el('span', { class: 'adm-stat__n', text: euro(tx.tot) }),
+        el('span', { class: 'adm-hint', text: 'Contributi INPS ' + euro(tx.inps) + ' + imposta ' + Math.round(tx.rate * 100) + '% ' + euro(tx.tax) + ' (' + (Math.round(tx.pct * 1000) / 10).toLocaleString('it-IT') + '% degli incassi)' })]),
+      el('div', { class: 'adm-stat' }, [el('span', { class: 'adm-stat__l', text: 'Da mettere da parte di ' + monthName }), el('span', { class: 'adm-stat__n', text: euro(incM * tx.pct) }),
+        el('span', { class: 'adm-hint', text: 'su ' + euro(incM) + ' incassati nel mese' })]),
+      el('div', { class: 'adm-stat' }, [el('span', { class: 'adm-stat__l', text: 'Ti resta nel ' + y }), el('span', { class: 'adm-stat__n', text: euro(inc - tx.tot) }),
+        el('span', { class: 'adm-hint', text: 'circa ' + euro((inc - tx.tot) / 12) + ' al mese, prima delle spese' })])
+    ]));
+    box.appendChild(el('p', { class: 'adm-hint', text: 'Stima per il regime forfettario: contributi Gestione Separata 26,07% sul 67% degli incassi, imposta 5% per i primi 5 anni (fino al ' + (PIVA_YEAR + 4) + ') poi 15%. ' +
+      (+y < PIVA_YEAR ? 'La partita IVA parte a gennaio ' + PIVA_YEAR + ': per il ' + y + ' i conti sono solo una prova. ' : '') +
+      'Non conta acconti e saldo: nei primi anni, a giugno e novembre, paghi anche gli acconti dell’anno dopo, quindi tieni da parte un po’ di più. Il file scaricato si apre con Excel: è quello da dare al commercialista.' }));
+  }
+
+  /* ---------- fatturato: entrate fisse, disdette e motivi ---------- */
+  async function renderRevHealth() {
+    var box = $('#revHealth'); if (!box) return;
+    var st = await getSettings(), ym = state.rev.month, y = ym.slice(0, 4), end = monthLast(ym);
+    var all = revAll();
+    var activeAt = function (day) { return all.filter(function (x) { return x.c.contract_start_date <= day && (!x.until || x.until > day); }); };
+    var pkgPrice = function (c) {
+      var red = !!c.loyalty_rate_applied_at, full = c.plan === 'piano_completo';
+      return Number(full ? (red ? st.package_price_completo_ridotto : st.package_price_completo) : (red ? st.package_price_base_ridotto : st.package_price_base)) || 0;
+    };
+    // pacchetto annuale: conta un dodicesimo del prezzo al mese
+    var monthly = function (c) { return c.payment_method === 'bonifico' ? pkgPrice(c) / 12 : Number(c.monthly_rate) || 0; };
+    var act = activeAt(end), mrr = act.reduce(function (s, x) { return s + monthly(x.c); }, 0);
+    var from = plusMonthsDay(ym + '-01', -11), before = addDays(from, -1);   // ultimi 12 mesi, mese scelto compreso
+    var gone = all.filter(function (x) { return x.until && x.until >= from && x.until <= end; }).length;
+    var news = all.filter(function (x) { return x.c.contract_start_date >= from && x.c.contract_start_date <= end; }).length;
+    var start = activeAt(before).length, base = (start + act.length) / 2;
+    var churnY = base > 0 ? Math.min(0.99, gone / base) : 0, churnM = churnY > 0 ? 1 - Math.pow(1 - churnY, 1 / 12) : 0;
+    var avg = act.length ? mrr / act.length : 0, life = churnM > 0 ? Math.min(240, 1 / churnM) : 240;
+    var monthName = dfMonth.format(dayDate(ym + '-01')), net = news - gone;
+    box.textContent = '';
+    box.appendChild(el('h2', { class: 'adm-h2', text: 'Entrate fisse e disdette · fine ' + monthName }));
+    box.appendChild(el('div', { class: 'adm-tax__stats adm-tax__stats--4' }, [
+      el('div', { class: 'adm-stat' }, [el('span', { class: 'adm-stat__l', text: 'Entrate fisse al mese' }), el('span', { class: 'adm-stat__n', text: euro(mrr) }),
+        el('span', { class: 'adm-hint', text: act.length + ' clienti paganti · in media ' + euro(avg) + ' a cliente' })]),
+      el('div', { class: 'adm-stat' }, [el('span', { class: 'adm-stat__l', text: 'Disdette in 12 mesi' }), el('span', { class: 'adm-stat__n', text: String(gone) }),
+        el('span', { class: 'adm-hint', text: (Math.round(churnY * 1000) / 10).toLocaleString('it-IT') + '% dei clienti in un anno' })]),
+      el('div', { class: 'adm-stat' }, [el('span', { class: 'adm-stat__l', text: 'Crescita in 12 mesi' }), el('span', { class: 'adm-stat__n', text: (net > 0 ? '+' : '') + net }),
+        el('span', { class: 'adm-hint', text: news + ' nuovi, ' + gone + ' disdette' })]),
+      el('div', { class: 'adm-stat' }, [el('span', { class: 'adm-stat__l', text: 'Quanto vale un cliente' }), el('span', { class: 'adm-stat__n', text: avg ? euro(Math.round(avg * life)) : '–' }),
+        el('span', { class: 'adm-hint', text: life >= 240 ? 'con queste disdette resta più di 20 anni' : 'resta in media circa ' + (Math.round(life / 12 * 10) / 10).toLocaleString('it-IT') + ' anni' })])
+    ]));
+    // motivi delle disdette, nell'anno e dall'inizio
+    var reasons = function (filter) {
+      var o = {}, n = 0;
+      Object.keys(state.cancel).forEach(function (id) { var k = state.cancel[id]; if (filter(k)) { o[k.reason] = (o[k.reason] || 0) + 1; n++; } });
+      return { by: o, n: n };
+    };
+    var ry = reasons(function (k) { return k.cancelled_on.slice(0, 4) === y; }), ra = reasons(function () { return true; });
+    var noReason = all.filter(function (x) { return x.c.subscription_status === 'scaduto' && !state.cancel[x.c.id]; }).length;
+    var wrap = el('div', { class: 'adm-health__why' }, [el('h3', { class: 'adm-h3', text: 'Perché disdicono' })]);
+    if (!state.extrasReady) wrap.appendChild(el('p', { class: 'adm-error', text: 'Manca la migrazione del database «gestionale_completo».' }));
+    else if (!ra.n) wrap.appendChild(el('p', { class: 'adm-muted', text: 'Nessun motivo segnato. Quando segni una disdetta scegli il motivo: qui vedrai perché perdi clienti.' }));
+    else {
+      var tb = el('tbody');
+      Object.keys(REASON).filter(function (k) { return ra.by[k]; }).sort(function (a, b) { return ra.by[b] - ra.by[a]; }).forEach(function (k) {
+        var share = Math.round(ra.by[k] / ra.n * 100), bar = el('span', { class: 'adm-health__fill' });
+        bar.style.width = share + '%';
+        tb.appendChild(el('tr', null, [el('td', { text: REASON[k] }), el('td', { class: 'adm-rev__eur', text: String(ry.by[k] || 0) }),
+          el('td', { class: 'adm-rev__eur', text: String(ra.by[k]) }),
+          el('td', { class: 'adm-health__barcell' }, [el('span', { class: 'adm-health__bar' }, [bar]), el('span', { class: 'adm-muted', text: share + '%' })])]));
+      });
+      wrap.appendChild(el('div', { class: 'adm-table-wrap' }, [el('table', { class: 'adm-table' }, [
+        el('thead', null, [el('tr', null, [el('th', { scope: 'col', text: 'Motivo' }), el('th', { scope: 'col', class: 'adm-rev__eur', text: 'Nel ' + y }),
+          el('th', { scope: 'col', class: 'adm-rev__eur', text: 'Dall’inizio' }), el('th', { scope: 'col', text: 'Peso' })])]), tb])]));
+      if (noReason) wrap.appendChild(el('p', { class: 'adm-hint', text: noReason + (noReason === 1 ? ' disdetta' : ' disdette') + ' senza motivo segnato.' }));
+    }
+    box.appendChild(wrap);
+    box.appendChild(el('p', { class: 'adm-hint', text: 'Entrate fisse: canoni dei clienti paganti a fine mese, con le tariffe di oggi; il pacchetto annuale conta 1/12 del prezzo al mese. ' +
+      'Disdette in 12 mesi: clienti il cui ultimo periodo pagato è finito nei 12 mesi fino a ' + monthName + ', sui clienti medi del periodo. Quanto vale un cliente: canone medio per i mesi che in media resta.' }));
+  }
 
   /* ---------- schede principali ---------- */
   function showView(v) {
@@ -737,6 +1364,7 @@
     $('#tokenBtn').textContent = c && c.ticket_token_created_at ? 'Rigenera link ticket' : 'Genera link ticket';
     $('#cancelClientBtn').hidden = !c;
     $('#cancelClientBtn').textContent = c && c.subscription_status === 'scaduto' ? 'Riattiva cliente' : 'Segna disdetta';
+    renderCancelInfo(c);
   }
   // campi e pulsanti del metodo scelto nel menu (anche prima di salvare)
   function showMethodFields() {
@@ -906,6 +1534,7 @@
     setSub(sub || 'data');
     $('#clientDrawer .offcanvas-body').scrollTop = 0;   // ogni scheda si apre dall'inizio, con le linguette in vista
     getDrawer().show();
+    renderClientDeadlines();
     if (state.current) { loadNotes(); loadClientTickets(); loadPayments(); loadReferral(); loadPackage(); }
   }
   $('#newClientBtn').addEventListener('click', function () { state.fromProspect = null; openClient(null); });
@@ -991,19 +1620,19 @@
   /* disdetta: il cliente passa a «Scaduto» (niente più avvisi né ticket); «Riattiva» lo riporta ad attivo */
   $('#cancelClientBtn').addEventListener('click', async function () {
     var c = state.current; if (!c) return;
-    var back = c.subscription_status === 'scaduto';
-    var msg = back
-      ? 'Riattivare ' + c.business_name + '?\n\nTorna tra i clienti attivi: riprendono avvisi di pagamento, ticket e area clienti.'
-      : 'Segnare la disdetta di ' + c.business_name + '?\n\nPassa tra le disdette: niente più avvisi di pagamento, niente nuovi ticket. Dati, pagamenti e note restano.' +
-        (isStripe(c) && c.stripe_subscription_id ? '\n\nRicordati di annullare l\'abbonamento su Stripe (Dashboard → Clienti → Abbonamento → Annulla), altrimenti continua ad addebitare.' : '') +
-        (c.payment_method === 'bonifico' && c.transfer_kind === 'periodico' ? '\n\nRicordagli di disattivare il bonifico periodico.' : '') +
-        (c.package_status === 'attivo' || c.package_status === 'in_attesa' ? '\n\nHa un pacchetto annuale aperto: chiudilo dalla scheda «Pacchetto annuale».' : '');
-    if (!confirm(msg)) return;
+    if (c.subscription_status !== 'scaduto') {   // disdetta: prima il motivo, poi «Conferma disdetta»
+      $('#cReason').value = c.last_payment_status === 'fallito' ? 'pagamento' : 'chiusura';
+      $('#cDay').value = todayIso(); $('#cNote').value = '';
+      $('#cancelBox').hidden = false; $('#cReason').focus();
+      return;
+    }
+    if (!confirm('Riattivare ' + c.business_name + '?\n\nTorna tra i clienti attivi: riprendono avvisi di pagamento, ticket e area clienti.')) return;
     var btn = this; btn.disabled = true;
-    var r = await sb.from('clients').update({ subscription_status: back ? 'attivo' : 'scaduto' }).eq('id', c.id).select('id').single();
+    var r = await sb.from('clients').update({ subscription_status: 'attivo' }).eq('id', c.id).select('id').single();
     btn.disabled = false;
     if (r.error) { clientError(errText(r.error)); return; }
-    toast(back ? c.business_name + ' riattivato' : c.business_name + ' spostato tra le disdette');
+    await sb.from('client_cancellations').delete().eq('client_id', c.id);
+    toast(c.business_name + ' riattivato');
     await refreshAll();
     if (state.current) fillForm(state.current);
   });
@@ -1395,7 +2024,7 @@
     var EST = { proposta: ['Stima da approvare', 'warn'], approvata: ['Stima approvata', 'ok'], rifiutata: ['Stima rifiutata', 'bad'] };
 
     var sum = el('summary', null, [
-      el('span', { text: total ? 'Ore: ' + fmtMin(total) + (paid ? ' · da pagare ' + fmtMin(bill) + ' = ' + euro(bill * rate / 60) : ' · incluse') : 'Registro ore' }),
+      el('span', { text: total ? 'Ore: ' + fmtMin(total) + (paid ? (t.work_paid_at ? ' · pagate ' : ' · da pagare ') + fmtMin(bill) + ' = ' + euro(bill * rate / 60) : ' · incluse') : 'Registro ore' }),
       est ? badge(EST[t.estimate_status][0] + ' (' + fmtMin(est) + ')', EST[t.estimate_status][1]) : null
     ]);
     var box = el('details', { class: 'adm-work' }, [sum]);
@@ -1464,6 +2093,23 @@
       loadClientTickets();
     });
     box.appendChild(form);
+    if (paid && total > 0) {
+      if (t.work_paid_at) {
+        var undo = el('button', { class: 'adm-link', type: 'button', text: 'Annulla pagamento' });
+        undo.addEventListener('click', async function () {
+          if (!confirm('Togliere il pagamento di «' + t.title + '»? Sparisce anche da Fatturato.')) return;
+          var r = await sb.rpc('ticket_work_unpaid', { p_ticket: t.id });
+          if (r.error) { toast(errText(r.error), true); return; }
+          toast('Pagamento tolto');
+          state.workOpen[t.id] = true;
+          await refreshAll(); loadClientTickets();
+        });
+        box.appendChild(el('div', { class: 'adm-work__row' }, [badge('Pagato il ' + fmtDate(t.work_paid_at), 'ok'), undo]));
+      } else {
+        box.appendChild(el('div', { class: 'adm-work__row' }, [el('span', { class: 'adm-muted', text: 'Pagamento:' }),
+          payControls(t, Math.round(bill * rate / 60 * 100), function () { state.workOpen[t.id] = true; loadClientTickets(); })]));
+      }
+    }
     box.appendChild(el('p', { class: 'adm-hint', text: paid
       ? 'Si conta a quarti d\'ora, minimo 15 minuti, a ' + euro(rate) + '/ora. Il cliente vede righe e totale nella sua area.'
       : 'Il ticket è incluso nel piano: il cliente vede il tempo ma non paga. Per farlo pagare cambia la categoria in «Extra».' }));
@@ -1706,9 +2352,11 @@
   }
   async function getSettings() {
     if (state.settings) return state.settings;
-    var r = await sb.from('settings').select('package_enabled, package_paid_months, package_gift_months, rate_completo, rate_base, loyalty_rate_completo, loyalty_rate_base, hourly_rate').eq('id', 1).maybeSingle();
+    var r = await sb.from('settings').select('package_enabled, package_paid_months, package_gift_months, rate_completo, rate_base, loyalty_rate_completo, loyalty_rate_base, hourly_rate, ' +
+      'package_price_completo, package_price_base, package_price_completo_ridotto, package_price_base_ridotto').eq('id', 1).maybeSingle();
     state.settings = r.data || { package_enabled: true, package_paid_months: 12, package_gift_months: 0,
-      rate_completo: 49, rate_base: 29, loyalty_rate_completo: 29, loyalty_rate_base: 19, hourly_rate: 20 };
+      rate_completo: 49, rate_base: 29, loyalty_rate_completo: 29, loyalty_rate_base: 24, hourly_rate: 20,
+      package_price_completo: 499, package_price_base: 299, package_price_completo_ridotto: 299, package_price_base_ridotto: 249 };
     return state.settings;
   }
   async function loadPackage() {

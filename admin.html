@@ -15,7 +15,7 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500&display=swap">
   <link rel="stylesheet" href="css/style.css?v=11">
-  <link rel="stylesheet" href="css/admin.css?v=24">
+  <link rel="stylesheet" href="css/admin.css?v=30">
 </head>
 <body class="adm">
 
@@ -66,9 +66,11 @@
     <div class="adm-alert" id="lateBox" role="status" hidden></div>
     <p class="adm-alert" id="referralBox" role="status" hidden></p>
     <div class="adm-alert" id="unlinkedBox" role="status" hidden></div>
+    <div class="adm-alert adm-alert--list" id="deadlineBox" role="status" hidden></div>
 
     <!-- clienti -->
     <section id="paneClients" role="tabpanel" aria-label="Clienti">
+      <div class="adm-card adm-today" id="apptToday" hidden></div>
       <div class="adm-bar">
         <input class="adm-input" type="search" id="clientSearch" placeholder="Cerca per nome, referente, email…" aria-label="Cerca cliente">
         <select class="adm-input adm-input--auto" id="clientFilter" aria-label="Filtra clienti">
@@ -84,6 +86,13 @@
           <option value="m_regalo">Siti in regalo</option>
           <option value="scaduto">Disdetti o scaduti</option>
         </select>
+        <select class="adm-input adm-input--auto" id="clientSort" aria-label="Ordina clienti">
+          <option value="name">Ordine alfabetico</option>
+          <option value="cover">Coperto fino al: prima chi scade</option>
+          <option value="months">Mensilità: prima chi ne ha di più</option>
+          <option value="plan">Completi sopra, Base sotto</option>
+        </select>
+        <button class="pill" type="button" id="clientExport" title="Scarica i clienti che vedi, in un file che si apre con Excel">Scarica elenco</button>
         <button class="pill pill--solid" type="button" id="newClientBtn">+ Nuovo cliente</button>
       </div>
       <div class="adm-table-wrap">
@@ -100,6 +109,15 @@
 
     <!-- ticket -->
     <section id="paneTickets" role="tabpanel" aria-label="Ticket" hidden>
+      <div class="adm-card adm-work-sum" id="workSummary">
+        <div class="adm-rev__calhead">
+          <button class="pill pill--sm" type="button" id="workPrev" aria-label="Mese precedente">‹</button>
+          <div class="ncal-wrap"><button type="button" class="adm-h2" id="workMonth" title="Scegli anno e mese"></button></div>
+          <button class="pill pill--sm" type="button" id="workNext" aria-label="Mese successivo">›</button>
+          <button class="pill pill--sm" type="button" id="workToday">Questo mese</button>
+        </div>
+        <div id="workBody" aria-live="polite"></div>
+      </div>
       <div class="adm-bar">
         <select class="adm-input adm-input--auto" id="ticketStatusFilter" aria-label="Filtra per stato">
           <option value="open">Aperti e in lavorazione</option>
@@ -124,6 +142,20 @@
     <section id="paneRevenue" class="adm-rev" role="tabpanel" aria-label="Fatturato" hidden>
       <div class="adm-rev__periods" id="revPeriods"></div>
       <p class="adm-hint">Contano i pagamenti ricevuti (canoni, pacchetti annuali, abbonamenti Stripe) nel giorno in cui sono arrivati. Mese e anno seguono il calendario: l’anno va dal 1° gennaio al 31 dicembre, come per le tasse, e a gennaio riparte da 0. I pagamenti non riusciti non contano; gli omaggi si vedono ma valgono 0 €.</p>
+      <div class="adm-rev__cal adm-card">
+        <div class="adm-rev__calhead">
+          <button class="pill pill--sm" type="button" id="revPrev" aria-label="Mese precedente">‹</button>
+          <div class="ncal-wrap"><button type="button" class="adm-h2" id="revMonth" title="Scegli anno e mese"></button></div>
+          <button class="pill pill--sm" type="button" id="revNext" aria-label="Mese successivo">›</button>
+          <button class="pill pill--sm" type="button" id="revToday">Oggi</button>
+        </div>
+        <div class="adm-rev__grid" id="revGrid" role="grid" aria-labelledby="revMonth"></div>
+        <div class="adm-rev__legend" id="revLegend"></div>
+      </div>
+      <div class="adm-card adm-rev__day" id="revDay" aria-live="polite"></div>
+      <div class="adm-card adm-rev__clients" id="revClients"></div>
+      <div class="adm-card adm-tax" id="revTax"></div>
+      <div class="adm-card adm-health" id="revHealth"></div>
       <div class="adm-card adm-goal" id="revGoal">
         <div>
           <h2 class="adm-h2">Obiettivo di guadagno</h2>
@@ -136,18 +168,6 @@
         </div>
         <div id="goalOut" aria-live="polite"></div>
       </div>
-      <div class="adm-rev__cal adm-card">
-        <div class="adm-rev__calhead">
-          <button class="pill pill--sm" type="button" id="revPrev" aria-label="Mese precedente">‹</button>
-          <h2 class="adm-h2" id="revMonth" aria-live="polite"></h2>
-          <button class="pill pill--sm" type="button" id="revNext" aria-label="Mese successivo">›</button>
-          <select class="form-select form-select-sm adm-rev__year" id="revYear" aria-label="Anno del fatturato"></select>
-          <button class="pill pill--sm" type="button" id="revToday">Oggi</button>
-        </div>
-        <div class="adm-rev__grid" id="revGrid" role="grid" aria-labelledby="revMonth"></div>
-        <div class="adm-rev__legend" id="revLegend"></div>
-      </div>
-      <div class="adm-card adm-rev__day" id="revDay" aria-live="polite"></div>
     </section>
   </main>
 </div>
@@ -171,6 +191,7 @@
       <button type="button" role="tab" aria-selected="false" data-sub="payments">Pagamenti</button>
       <button type="button" role="tab" aria-selected="false" data-sub="referral">Porta un amico</button>
       <button type="button" role="tab" aria-selected="false" data-sub="package">Pacchetto annuale</button>
+      <button type="button" role="tab" aria-selected="false" data-sub="deadlines">Scadenze</button>
     </nav>
 
     <!-- dati -->
@@ -209,6 +230,26 @@
         <button class="pill" type="button" id="invoiceLinkBtn" hidden>Link per pagare la fattura</button>
         <button class="pill" type="button" id="transferMsgBtn" hidden>Messaggio bonifico</button>
         <button class="pill pill--danger" type="button" id="cancelClientBtn" hidden>Segna disdetta</button>
+      </div>
+      <p class="adm-hint" id="cancelInfo" hidden></p>
+      <div class="adm-token" id="cancelBox" hidden>
+        <p class="adm-hint">Perché disdice? Il motivo serve in <strong>Fatturato</strong> per capire perché si perdono clienti.</p>
+        <div class="adm-grid">
+          <div class="field"><label for="cReason">Motivo</label><select id="cReason">
+            <option value="chiusura">Ha chiuso o venduto l’attività</option>
+            <option value="non_serve">Il sito non gli serve più</option>
+            <option value="prezzo">Costa troppo</option>
+            <option value="concorrenza">Va da un altro</option>
+            <option value="pagamento">Non ha più pagato</option>
+            <option value="altro">Altro</option>
+          </select></div>
+          <div class="field"><label for="cDay">Disdetta dal</label><input id="cDay" type="date"></div>
+          <div class="field adm-span2"><label for="cNote">Nota (facoltativa)</label><input id="cNote" maxlength="500" placeholder="Es. va in pensione, ha trovato un prezzo più basso…"></div>
+        </div>
+        <div class="adm-actions">
+          <button class="pill pill--danger" type="button" id="cancelConfirm">Conferma disdetta</button>
+          <button class="pill" type="button" id="cancelAbort">Annulla</button>
+        </div>
       </div>
       <div class="adm-token" id="checkoutBox" hidden>
         <p class="adm-hint" id="checkoutHint"></p>
@@ -281,6 +322,30 @@
       <ol class="adm-log" id="friendList"></ol>
     </div>
 
+    <!-- scadenze tecniche: dominio, email, Google… -->
+    <div class="adm-sub" data-pane="deadlines" hidden>
+      <form class="adm-inline-form" id="dlForm" novalidate>
+        <strong>Aggiungi una scadenza</strong>
+        <div class="adm-grid">
+          <div class="field"><label for="dlKind">Cosa</label><select id="dlKind">
+            <option value="dominio">Dominio</option>
+            <option value="email">Email</option>
+            <option value="google">Scheda Google</option>
+            <option value="hosting">Hosting</option>
+            <option value="certificato">Certificato o licenza</option>
+            <option value="altro">Altro</option>
+          </select></div>
+          <div class="field"><label for="dlDue">Scade il</label><input id="dlDue" type="date" required></div>
+          <div class="field"><label for="dlEvery">Si rinnova ogni (mesi)</label><input id="dlEvery" type="number" min="1" max="120" step="1" value="12"></div>
+          <div class="field"><label for="dlLabel">Descrizione</label><input id="dlLabel" maxlength="120" placeholder="Es. pizzeriadamario.it"></div>
+          <div class="field adm-span2"><label for="dlNote">Nota (facoltativa)</label><input id="dlNote" maxlength="500" placeholder="Es. registrato su Aruba, paga il cliente"></div>
+        </div>
+        <button class="pill pill--solid" type="submit" id="dlSave">Aggiungi scadenza</button>
+      </form>
+      <p class="adm-hint">Ti avvisa in alto nel gestionale 30 giorni prima. «Rinnovato» sposta la scadenza avanti dei mesi indicati; senza mesi la toglie.</p>
+      <ol class="adm-log" id="dlList"></ol>
+    </div>
+
     <!-- pacchetto annuale a prezzo scontato -->
     <div class="adm-sub" data-pane="package" hidden>
       <div class="adm-quota" id="packageSummary"></div>
@@ -297,6 +362,7 @@
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" integrity="sha256-hZaWX+kY5lZgChtWjToWj1wNPSKmAIhrtvRKZVXbAec=" crossorigin="anonymous"></script>
 <script src="js/supabase-config.js"></script>
-<script src="js/admin.js?v=36"></script>
+<script src="js/calendario.js?v=1"></script>
+<script src="js/admin.js?v=48"></script>
 </body>
 </html>

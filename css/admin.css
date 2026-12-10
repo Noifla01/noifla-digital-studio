@@ -259,7 +259,8 @@ select.adm-input { appearance: auto; }
 .adm-rev__dot--omaggio { background: #f5c451; }
 .adm-rev__cal { display: grid; gap: 12px; }
 .adm-rev__calhead { display: flex; align-items: center; gap: 8px; }
-.adm-rev__calhead .adm-h2 { margin: 0 auto 0 0; order: -1; }
+.adm-rev__calhead .ncal-wrap { margin-right: auto; order: -1; }
+.adm-rev__calhead .adm-h2 { margin: 0; }
 .adm-rev__grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
 .adm-rev__wd { font-size: 12px; color: var(--muted); text-align: center; padding-bottom: 2px; }
 .adm-rev__d { display: grid; align-content: start; gap: 2px; min-height: 68px; padding: 6px 8px; text-align: left; font: inherit; color: inherit;
@@ -272,6 +273,17 @@ select.adm-input { appearance: auto; }
 .adm-rev__n { font-size: 13px; }
 .adm-rev__amt { font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .adm-rev__dots { display: flex; gap: 3px; }
+.adm-rev__cnt { font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+.adm-rev__who { font-size: 13px; color: var(--muted); }
+.adm-rev__clients { display: grid; gap: 12px; }
+.adm-rev__clients .adm-h2 { margin: 0 0 4px; }
+.adm-rev__ctable { min-width: 860px; }
+.adm-rev__ctable .adm-rev__gone { color: #f5c451; }
+.adm-rev__ctable th, .adm-rev__ctable td { padding: 10px 12px; white-space: nowrap; }
+.adm-rev__ctable tr.is-sel td { background: rgba(56,189,248,.08); }
+.adm-rev__ctable tr.is-sel td:first-child { box-shadow: inset 3px 0 0 #38bdf8; }
+.adm-rev__ctable tr.is-future td { color: var(--muted); }
+.adm-rev__ctable tfoot th, .adm-rev__ctable tfoot td { border-top: 1px solid var(--rule); border-bottom: 0; background: var(--bg-2); }
 .adm-rev__dots .adm-rev__dot { width: 7px; height: 7px; }
 .adm-rev__legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; font-size: 13px; color: var(--muted); }
 .adm-rev__legend > span { display: inline-flex; align-items: center; gap: 6px; }
@@ -287,6 +299,8 @@ select.adm-input { appearance: auto; }
   .adm-rev__grid { gap: 3px; }
   .adm-rev__d { min-height: 52px; padding: 4px; border-radius: 8px; }
   .adm-rev__amt { font-size: 10.5px; }
+  .adm-rev__cnt { font-size: 10px; }
+  .adm-rev__cntl { display: none; }
 }
 
 /* foto dei ticket (gestionale e area clienti) */
@@ -305,7 +319,26 @@ select.adm-input { appearance: auto; }
 .tk-photos { display: grid; gap: 8px; }
 .tk-photos__label { font-size: 14px; }
 .tk-photos__row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.adm-rev__year { width: auto; min-width: 90px; }
+/* scelta veloce di anno e mese (js/calendario.js) */
+.ncal-wrap { position: relative; }
+.ncal-trigger { display: inline-flex; align-items: center; gap: 8px; margin: 0; padding: 4px 10px; border: 1px solid transparent; border-radius: 10px;
+  background: none; color: inherit; font-family: inherit; cursor: pointer; }
+.ncal-trigger::after { content: ''; width: 7px; height: 7px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor;
+  transform: translateY(-2px) rotate(45deg); opacity: .6; }
+.ncal-trigger:hover, .ncal-trigger[aria-expanded="true"] { border-color: var(--rule); background: rgba(255,255,255,.04); }
+.ncal-trigger:focus-visible { outline: 2px solid #38bdf8; outline-offset: 2px; }
+.ncal-pop { position: absolute; top: calc(100% + 8px); left: 0; z-index: 40; width: 300px; max-width: calc(100vw - 32px); display: grid; gap: 12px;
+  padding: 14px; border: 1px solid var(--rule); border-radius: 16px; background: var(--bg-2, #0b111c); box-shadow: 0 18px 40px rgba(0,0,0,.45); }
+.ncal-pop__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ncal-pop__years, .ncal-pop__months { display: grid; gap: 6px; }
+.ncal-pop__years { grid-template-columns: repeat(3, 1fr); }
+.ncal-pop__months { grid-template-columns: repeat(4, 1fr); padding-top: 12px; border-top: 1px solid var(--rule); }
+.ncal-pop__cell { padding: 8px 0; border: 1px solid var(--rule); border-radius: 10px; background: none; color: inherit; font: inherit; font-size: 14px; cursor: pointer; }
+.ncal-pop__cell:hover { border-color: rgba(255,255,255,.3); }
+.ncal-pop__cell:focus-visible { outline: 2px solid #38bdf8; outline-offset: 1px; }
+.ncal-pop__cell.is-now { color: var(--accent); }
+.ncal-pop__cell.is-sel { border-color: #38bdf8; background: rgba(56,189,248,.15); color: var(--ink); font-weight: 500; }
+.ncal-pop__foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 /* fatturato: obiettivo di guadagno */
 .adm-goal__form { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .adm-goal__form input { width: 100%; }
@@ -327,3 +360,62 @@ select.adm-input { appearance: auto; }
 .adm-goal__months li.is-ok strong { color: #5fd39a; }
 .adm-goal__months li.is-sel { border-color: #38bdf8; }
 @media (max-width: 760px) { .adm-goal__months { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+
+/* appuntamenti (ricerca.html) */
+.rc-appt { display: grid; gap: 14px; margin-bottom: 16px; }
+.rc-appt__head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 14px; }
+.rc-appt__head .adm-h2 { margin: 0; }
+.rc-appt__body { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.rc-appt__cal { display: grid; gap: 12px; }
+.rc-appt__day { display: grid; gap: 12px; }
+.rc-appt__daytitle { margin: 0; font-size: 17px; font-weight: 500; }
+.rc-appt__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.rc-appt__empty { padding: 10px 0; }
+.rc-appt__item { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 14px; padding: 12px; border: 1px solid var(--rule); border-radius: 12px; }
+.rc-appt__item.is-done { opacity: .6; }
+.rc-appt__item.is-done .rc-appt__info strong { text-decoration: line-through; }
+.rc-appt__time { font-variant-numeric: tabular-nums; font-weight: 500; color: #38bdf8; white-space: nowrap; }
+.rc-appt__info { display: grid; gap: 2px; min-width: 0; }
+.rc-appt__info a.adm-sub-line { color: var(--muted); text-decoration: none; }
+.rc-appt__info a.adm-sub-line:hover { color: var(--ink); text-decoration: underline; }
+.rc-appt__notes { margin: 4px 0 0; font-size: 14px; color: var(--muted); white-space: pre-wrap; }
+.rc-appt__acts { grid-column: 2; }
+.rc-appt__form { display: grid; gap: 10px; padding-top: 14px; border-top: 1px solid var(--rule); }
+.rc-appt__grid { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 10px; }
+.rc-appt__grid--2 { grid-template-columns: 1.6fr 1fr; }
+.rc-appt__dot { background: #38bdf8; }
+#apGrid .adm-rev__d.is-past:not(.is-sel) { opacity: .55; }
+@media (max-width: 900px) { .rc-appt__body { grid-template-columns: 1fr; } }
+@media (max-width: 480px) { .rc-appt__grid, .rc-appt__grid--2 { grid-template-columns: 1fr 1fr; } .rc-appt__item { grid-template-columns: 1fr; } .rc-appt__acts { grid-column: 1; } }
+
+/* ---------- gestionale completo: appuntamenti di oggi, ore lavorate, tasse, entrate fisse, conversioni ---------- */
+.adm-today, .adm-work-sum { margin-bottom: 16px; }
+.adm-today { gap: 10px; padding: 20px 24px; }
+.adm-today__head, .adm-tax__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.adm-today__head .adm-h2, .adm-tax__head .adm-h2 { margin: 0; }
+.adm-today__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.adm-today__list li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 8px 12px; border: 1px solid var(--rule); border-radius: 12px; background: var(--bg); }
+.adm-today__list li.is-done { opacity: .6; }
+.adm-today__time { min-width: 104px; color: #38bdf8; font-variant-numeric: tabular-nums; }
+.adm-tax__stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.adm-tax__stats--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 900px) { .adm-tax__stats, .adm-tax__stats--4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 480px) { .adm-tax__stats, .adm-tax__stats--4 { grid-template-columns: 1fr; } }
+.adm-goal__fill.is-bad { background: #ff8a7a; }
+.adm-goal__bad { color: #ff8a7a; font-weight: 600; }
+.adm-health__why .adm-h3 { margin-top: 0; }
+.adm-health__barcell { white-space: nowrap; }
+.adm-health__bar { display: inline-block; width: 120px; height: 8px; margin-right: 8px; vertical-align: middle; border-radius: 999px; background: var(--bg); border: 1px solid var(--rule); overflow: hidden; }
+.adm-health__fill { display: block; height: 100%; background: #f5c451; }
+.adm-work-sum__weeks { min-width: 560px; }
+.adm-work-sum__times p, .adm-work-sum__due p { margin: 0; }
+.adm-work-sum__times, .adm-work-sum__due { display: grid; gap: 8px; }
+.adm-work-sum__due .adm-h3 { margin: 0; }
+.adm-work__pay { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.rc-appt__outcome { width: auto; }
+.rc-conv { margin: 0 0 20px; }
+.rc-conv__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.rc-conv__head .adm-h2 { margin: 0; }
+.rc-conv__flow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 760px) { .rc-conv__flow { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.rc-conv p { margin: 0; }

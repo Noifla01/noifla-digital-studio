@@ -189,6 +189,9 @@
     showCalls();
     show('#viewApp');
     await load();
+    fillWhoList();
+    apResetForm();
+    loadAppts();
     loadHist();
   }
   $('#logoutBtn').addEventListener('click', async function () { await sb.auth.signOut(); location.href = 'admin.html'; });
@@ -636,6 +639,11 @@
       mk.addEventListener('click', function () { mk.disabled = true; makeClient(p).finally(function () { mk.disabled = false; }); });
       acts.appendChild(mk);
     }
+    if (p.status !== 'non_interessato' && p.status !== 'cliente') {
+      var fa = el('button', { type: 'button', class: 'pill pill--sm', text: 'Fissa appuntamento', title: 'Apre il calendario degli appuntamenti con questa attività già scritta' });
+      fa.addEventListener('click', function () { apFrom(p); });
+      acts.appendChild(fa);
+    }
     if (acts.childNodes.length) li.appendChild(acts);
 
     // stato del contatto, ricontatto e (per chi non ha un sito) social controllati a mano
@@ -737,6 +745,7 @@
 
   /* ---------- statistiche per mestiere ---------- */
   function renderStats() {
+    renderConv();
     var by = {};
     state.rows.forEach(function (p) {
       var k = (p.search_query || p.category || 'altro').toLowerCase();
@@ -833,6 +842,258 @@
   }
   $('#viewList').addEventListener('click', function () { setView('list'); });
   $('#viewMap').addEventListener('click', function () { setView('map'); });
+
+  /* ---------- appuntamenti ---------- */
+  var dayKeyAp = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Rome', year: 'numeric', month: '2-digit', day: '2-digit' });
+  var dfHourAp = new Intl.DateTimeFormat('it-IT', { timeZone: 'Europe/Rome', hour: '2-digit', minute: '2-digit' });
+  var dfLongAp = new Intl.DateTimeFormat('it-IT', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+  var dfMonthAp = new Intl.DateTimeFormat('it-IT', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+  var ap = { list: [], month: todayIso().slice(0, 7), day: todayIso(), editing: null };
+  function apDate(k) { return new Date(k + 'T12:00:00Z'); }
+  function apAdd(k, n) { var d = apDate(k); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+  function cap(t) { return t.replace(/^./, function (c) { return c.toUpperCase(); }); }
+  // giorno e ora scritti in Italia → istante esatto (anche con l'ora legale)
+  function romeInstant(day, time) {
+    var guess = new Date(day + 'T' + time + ':00Z');
+    var parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Rome', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(guess);
+    var g = {}; parts.forEach(function (p) { g[p.type] = p.value; });
+    var shown = Date.UTC(+g.year, +g.month - 1, +g.day, +g.hour, +g.minute);
+    return new Date(guess.getTime() - (shown - guess.getTime())).toISOString();
+  }
+
+  async function loadAppts() {
+    var all = [], STEP = 1000;
+    for (var from = 0; from < 20000; from += STEP) {
+      var r = await sb.from('appointments').select('*').order('starts_at').order('id').range(from, from + STEP - 1);
+      if (r.error) { toast('Appuntamenti non caricati: ' + r.error.message, true); return; }
+      all = all.concat(r.data || []);
+      if (!r.data || r.data.length < STEP) break;
+    }
+    ap.list = all.map(function (a) { a.day = dayKeyAp.format(new Date(a.starts_at)); return a; });
+    renderAppts();
+  }
+  function apOfDay(k) { return ap.list.filter(function (a) { return a.day === k; }); }
+  function prospectOf(a) { return a.prospect_id && state.rows.filter(function (p) { return p.id === a.prospect_id; })[0]; }
+
+  function renderAppts() { renderApCal(); renderApDay(); renderApNext(); renderConv(); }
+
+  function renderApNext() {
+    var now = new Date().toISOString();
+    var next = ap.list.filter(function (a) { return !a.done && a.starts_at >= now; });
+    var today = apOfDay(todayIso()).filter(function (a) { return !a.done; }).length;
+    $('#apNextHint').textContent = (today ? 'Oggi: ' + today + (today === 1 ? ' appuntamento' : ' appuntamenti') + ' · ' : '') +
+      (next.length ? 'Prossimo: ' + fmtDate(next[0].day) + ' alle ' + dfHourAp.format(new Date(next[0].starts_at)) + ' con ' + next[0].title : 'Nessun appuntamento in programma');
+  }
+
+  function renderApCal() {
+    var ym = ap.month, first = ym + '-01', today = todayIso();
+    $('#apMonth').textContent = cap(dfMonthAp.format(apDate(first)));
+    var grid = $('#apGrid'); grid.textContent = '';
+    ['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom'].forEach(function (d) { grid.appendChild(el('span', { class: 'adm-rev__wd', role: 'columnheader', text: d })); });
+    var lead = (apDate(first).getUTCDay() + 6) % 7;
+    for (var i = 0; i < lead; i++) grid.appendChild(el('span', { class: 'adm-rev__blank', 'aria-hidden': 'true' }));
+    for (var k = first; k.slice(0, 7) === ym; k = apAdd(k, 1)) {
+      var as = apOfDay(k), open = as.filter(function (a) { return !a.done; }).length;
+      var btn = el('button', {
+        type: 'button', role: 'gridcell',
+        class: 'adm-rev__d' + (k === today ? ' is-today' : '') + (k === ap.day ? ' is-sel' : '') + (as.length ? ' has-pay' : '') + (k < today ? ' is-past' : ''),
+        'aria-pressed': String(k === ap.day),
+        'aria-label': dfLongAp.format(apDate(k)) + (as.length ? ': ' + as.length + (as.length === 1 ? ' appuntamento' : ' appuntamenti') : '')
+      }, [
+        el('span', { class: 'adm-rev__n', text: String(Number(k.slice(8))) }),
+        as.length ? el('span', { class: 'adm-rev__amt', text: dfHourAp.format(new Date(as[0].starts_at)) }) : null,
+        as.length ? el('span', { class: 'adm-rev__cnt' }, [String(as.length), el('span', { class: 'adm-rev__cntl', text: as.length === 1 ? ' app.' : ' app.' })]) : null,
+        open ? el('span', { class: 'adm-rev__dots', 'aria-hidden': 'true' }, [el('span', { class: 'adm-rev__dot rc-appt__dot' })]) : null
+      ]);
+      (function (day) { btn.addEventListener('click', function () { apPick(day); }); })(k);
+      grid.appendChild(btn);
+    }
+  }
+  function apPick(day) {
+    ap.day = day; ap.month = day.slice(0, 7);
+    if (!ap.editing) $('#apDate').value = day;
+    renderApCal(); renderApDay();
+  }
+
+  function renderApDay() {
+    var k = ap.day, list = $('#apList'); list.textContent = '';
+    var as = apOfDay(k);
+    $('#apDayTitle').textContent = cap(dfLongAp.format(apDate(k))) + (as.length ? ' · ' + as.length + (as.length === 1 ? ' appuntamento' : ' appuntamenti') : '');
+    if (!as.length) { list.appendChild(el('li', { class: 'adm-muted rc-appt__empty', text: 'Nessun appuntamento in questo giorno.' })); return; }
+    as.forEach(function (a) {
+      var start = new Date(a.starts_at), end = new Date(start.getTime() + a.duration_min * 60000);
+      var p = prospectOf(a);
+      var info = el('div', { class: 'rc-appt__info' }, [
+        el('strong', { text: a.title }),
+        p ? el('span', { class: 'adm-sub-line', text: [p.category, STATUS[p.status] ? STATUS[p.status][0] : null].filter(Boolean).join(' · ') }) : null,
+        a.place ? el('a', { class: 'adm-sub-line', href: 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(a.place), target: '_blank', rel: 'noopener noreferrer', text: '📍 ' + a.place }) : null,
+        a.phone ? el('a', { class: 'adm-sub-line', href: 'tel:' + a.phone.replace(/\s/g, ''), text: '☎ ' + a.phone }) : null,
+        a.notes ? el('p', { class: 'rc-appt__notes', text: a.notes }) : null
+      ]);
+      var done = el('button', { type: 'button', class: 'pill pill--sm' + (a.done ? ' pill--solid' : ''), 'aria-pressed': String(!!a.done), text: a.done ? '✓ Fatto' : 'Segna fatto' });
+      done.addEventListener('click', function () { apUpdate(a, { done: !a.done }, a.done ? 'Di nuovo da fare' : 'Appuntamento fatto'); });
+      var edit = el('button', { type: 'button', class: 'pill pill--sm', text: 'Modifica' });
+      edit.addEventListener('click', function () { apEdit(a); });
+      var del = el('button', { type: 'button', class: 'pill pill--sm', text: 'Elimina' });
+      del.addEventListener('click', function () { apDelete(a); });
+      // esito: con «Firmato» si apre la scheda del nuovo cliente già compilata
+      var oc = el('select', { class: 'adm-input adm-input--auto adm-input--sm rc-appt__outcome', 'aria-label': 'Esito dell\u2019appuntamento' },
+        [['', 'Esito…'], ['firmato', 'Firmato'], ['ci_pensa', 'Ci pensa'], ['no', 'Non interessato']].map(function (o) { return el('option', { value: o[0], text: o[1] }); }));
+      oc.value = a.outcome || '';
+      oc.addEventListener('change', async function () {
+        var v = oc.value || null;
+        await apUpdate(a, { outcome: v, outcome_at: v ? new Date().toISOString() : null, done: v ? true : a.done }, v ? 'Esito: ' + oc.options[oc.selectedIndex].text : 'Esito tolto');
+        if (v === 'firmato' && confirm('Contratto firmato con ' + a.title + '! Apro la scheda del nuovo cliente già compilata?')) {
+          location.href = p ? 'admin.html?da_ricerca=' + encodeURIComponent(p.id)
+            : 'admin.html?nuovo=' + encodeURIComponent(a.title) + (a.phone ? '&tel=' + encodeURIComponent(a.phone) : '');
+        }
+      });
+      list.appendChild(el('li', { class: 'rc-appt__item' + (a.done ? ' is-done' : '') }, [
+        el('span', { class: 'rc-appt__time', text: dfHourAp.format(start) + '–' + dfHourAp.format(end) }),
+        info,
+        el('div', { class: 'adm-actions rc-appt__acts' }, [oc, done, edit, del])
+      ]));
+    });
+  }
+
+  /* ---------- da contatto a cliente ---------- */
+  function renderConv() {
+    var body = $('#convBody'); if (!body) return;
+    var per = $('#convPeriod').value, today = todayIso(), from = '0000-01-01';
+    if (per === 'month') from = today.slice(0, 7) + '-01';
+    else if (per === '3m') from = apAdd(today, -91);
+    else if (per === 'year') from = today.slice(0, 4) + '-01-01';
+    var nowIso = new Date().toISOString();
+    var contacted = state.rows.filter(function (p) { return p.contacted_at && dayKeyAp.format(new Date(p.contacted_at)) >= from; }).length;
+    // appuntamenti già passati (o segnati fatti / con un esito) nel periodo
+    var met = ap.list.filter(function (a) { return a.day >= from && a.day <= today && (a.done || a.outcome || a.starts_at <= nowIso); });
+    var count = function (o) { return met.filter(function (a) { return a.outcome === o; }).length; };
+    var signed = count('firmato'), think = count('ci_pensa'), no = count('no'), open = met.length - signed - think - no;
+    var pct = function (a, b) { return b ? Math.round(a / b * 100) + '%' : '–'; };
+    var stat = function (label, n, hint) { return el('div', { class: 'adm-stat' }, [el('span', { class: 'adm-stat__l', text: label }), el('span', { class: 'adm-stat__n', text: String(n) }), el('span', { class: 'adm-hint', text: hint })]); };
+    body.textContent = '';
+    body.appendChild(el('div', { class: 'rc-conv__flow' }, [
+      stat('Attività contattate', contacted, 'telefonate o visite segnate nella ricerca'),
+      stat('Appuntamenti fatti', met.length, pct(met.length, contacted) + ' delle contattate'),
+      stat('Contratti firmati', signed, pct(signed, met.length) + ' degli appuntamenti · ' + think + ' ci pensano, ' + no + ' no'),
+      stat('Da contatto a cliente', pct(signed, contacted), signed ? 'circa 1 cliente ogni ' + Math.round(contacted / signed) + ' contatti' : 'ancora nessun contratto nel periodo')
+    ]));
+    body.appendChild(el('p', { class: signed && contacted ? null : 'adm-hint', text: signed && contacted
+      ? 'Per 4 clienti al mese ti servono circa ' + Math.ceil(4 * contacted / signed) + ' contatti e ' + Math.ceil(4 * met.length / signed) + ' appuntamenti al mese.'
+      : 'Dopo ogni appuntamento scegli l\u2019esito («Firmato», «Ci pensa», «Non interessato»): qui vedrai quanti contatti servono per trovare un cliente.' }));
+    if (open) body.appendChild(el('p', { class: 'adm-hint', text: open + (open === 1 ? ' appuntamento passato senza esito.' : ' appuntamenti passati senza esito.') }));
+  }
+  $('#convPeriod').addEventListener('change', renderConv);
+
+  // «Con chi»: le attività trovate, così si collegano e si riempiono indirizzo e telefono
+  function whoLabel(p) { return p.name + (town(p) ? ' — ' + town(p) : ''); }
+  function fillWhoList() {
+    var dl = $('#apWhoList'); dl.textContent = '';
+    state.rows.filter(function (p) { return p.status !== 'non_interessato'; }).slice(0, 800)
+      .forEach(function (p) { dl.appendChild(el('option', { value: whoLabel(p) })); });
+  }
+  function matchWho() {
+    var v = $('#apWho').value.trim();
+    return state.rows.filter(function (p) { return whoLabel(p) === v; })[0] || null;
+  }
+  $('#apWho').addEventListener('change', function () {
+    var p = matchWho();
+    if (!p) return;
+    if (!$('#apPlace').value) $('#apPlace').value = p.address || '';
+    if (!$('#apPhone').value) $('#apPhone').value = p.phone || '';
+  });
+
+  function apResetForm() {
+    ap.editing = null;
+    $('#apForm').reset();
+    $('#apDate').value = ap.day;
+    $('#apFormTitle').textContent = 'Nuovo appuntamento';
+    $('#apSave').textContent = 'Fissa appuntamento';
+    $('#apCancel').hidden = true;
+  }
+  function apEdit(a) {
+    ap.editing = a;
+    var p = prospectOf(a);
+    $('#apDate').value = a.day;
+    $('#apTime').value = dfHourAp.format(new Date(a.starts_at));
+    $('#apDur').value = String(a.duration_min);
+    $('#apWho').value = p ? whoLabel(p) : a.title;
+    $('#apPlace').value = a.place || '';
+    $('#apPhone').value = a.phone || '';
+    $('#apNotes').value = a.notes || '';
+    $('#apFormTitle').textContent = 'Modifica appuntamento';
+    $('#apSave').textContent = 'Salva modifiche';
+    $('#apCancel').hidden = false;
+    $('#apTime').focus();
+  }
+  $('#apCancel').addEventListener('click', apResetForm);
+
+  $('#apForm').addEventListener('submit', async function (ev) {
+    ev.preventDefault();
+    var day = $('#apDate').value, time = $('#apTime').value, who = $('#apWho').value.trim();
+    if (!day || !time || !who) { toast('Servono giorno, ora e con chi', true); return; }
+    var p = matchWho();
+    var row = {
+      starts_at: romeInstant(day, time), duration_min: +$('#apDur').value,
+      title: p ? p.name : who, prospect_id: p ? p.id : (ap.editing && ap.editing.title === who ? ap.editing.prospect_id : null),
+      place: $('#apPlace').value.trim() || null, phone: $('#apPhone').value.trim() || null, notes: $('#apNotes').value.trim()
+    };
+    // stesso giorno e ora già occupati: avviso, ma si può fissare lo stesso
+    var clash = ap.list.filter(function (a) {
+      if (ap.editing && a.id === ap.editing.id) return false;
+      var s = new Date(a.starts_at).getTime(), e = s + a.duration_min * 60000, ns = new Date(row.starts_at).getTime(), ne = ns + row.duration_min * 60000;
+      return !a.done && ns < e && s < ne;
+    })[0];
+    if (clash && !confirm('A quell\u2019ora hai già «' + clash.title + '» (' + dfHourAp.format(new Date(clash.starts_at)) + '). Fissare lo stesso?')) return;
+    $('#apSave').disabled = true;
+    var r = ap.editing
+      ? await sb.from('appointments').update(row).eq('id', ap.editing.id).select().single()
+      : await sb.from('appointments').insert(row).select().single();
+    $('#apSave').disabled = false;
+    if (r.error) { toast('Non salvato: ' + r.error.message, true); return; }
+    toast(ap.editing ? 'Appuntamento aggiornato' : 'Appuntamento fissato il ' + fmtDate(day) + ' alle ' + time);
+    ap.day = day; ap.month = day.slice(0, 7);
+    apResetForm();
+    await loadAppts();
+  });
+
+  async function apUpdate(a, patch, msg) {
+    var r = await sb.from('appointments').update(patch).eq('id', a.id).select().single();
+    if (r.error) { toast('Non salvato: ' + r.error.message, true); return; }
+    Object.assign(a, r.data); a.day = dayKeyAp.format(new Date(a.starts_at));
+    toast(msg); renderAppts();
+  }
+  async function apDelete(a) {
+    if (!confirm('Eliminare l\u2019appuntamento con ' + a.title + ' del ' + fmtDate(a.day) + ' alle ' + dfHourAp.format(new Date(a.starts_at)) + '?')) return;
+    var r = await sb.from('appointments').delete().eq('id', a.id);
+    if (r.error) { toast('Non eliminato: ' + r.error.message, true); return; }
+    if (ap.editing && ap.editing.id === a.id) apResetForm();
+    toast('Appuntamento eliminato');
+    await loadAppts();
+  }
+  // dalla scheda di un'attività: «Fissa appuntamento» riempie il modulo e porta al calendario
+  function apFrom(p) {
+    apResetForm();
+    $('#apWho').value = whoLabel(p);
+    $('#apPlace').value = p.address || '';
+    $('#apPhone').value = p.phone || '';
+    $('#apptBox').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    setTimeout(function () { $('#apTime').focus(); }, 400);
+  }
+
+  function apMove(n) {
+    var d = apDate(ap.month + '-01'); d.setUTCMonth(d.getUTCMonth() + n);
+    ap.month = d.toISOString().slice(0, 7);
+    renderApCal();
+  }
+  $('#apPrev').addEventListener('click', function () { apMove(-1); });
+  $('#apNext').addEventListener('click', function () { apMove(1); });
+  $('#apToday').addEventListener('click', function () { apPick(todayIso()); });
+  NoiflaCal.picker({
+    anchor: $('#apMonth'),
+    get: function () { return ap.month; },
+    pick: function (ym) { apPick(ym === todayIso().slice(0, 7) ? todayIso() : ym + '-01'); }
+  });
 
   boot();
 })();
