@@ -162,6 +162,7 @@
     f.elements.business_name.value = p.name || '';
     f.elements.phone.value = p.phone || '';
     if (p.kind === 'sito_vecchio' && p.website) f.elements.site_url.value = p.website;
+    f.elements.address.value = p.address || '';
     f.elements.payment_method.value = '';   // il metodo di pagamento lo scegli tu
     showMethodFields();
     toast('Scheda compilata da «' + p.name + '»: completa e salva');
@@ -194,13 +195,17 @@
   async function loadClients() {
     var res = await Promise.all([
       sb.from('client_overview').select('*').order('business_name', { ascending: true }),
-      sb.from('clients').select('id, transfer_kind')   // tipo di bonifico: non è nella vista
+      sb.from('clients').select('id, transfer_kind, address, lat, lng')   // tipo di bonifico e indirizzo: non sono nella vista
     ]);
     var r = res[0];
     if (r.error) throw r.error;
     var kinds = {};
-    (res[1].data || []).forEach(function (x) { kinds[x.id] = x.transfer_kind; });
-    state.clients = (r.data || []).map(function (c) { c.transfer_kind = kinds[c.id] || null; return c; });
+    (res[1].data || []).forEach(function (x) { kinds[x.id] = x; });
+    state.clients = (r.data || []).map(function (c) {
+      var k = kinds[c.id] || {};
+      c.transfer_kind = k.transfer_kind || null; c.address = k.address || null; c.lat = k.lat == null ? null : k.lat; c.lng = k.lng == null ? null : k.lng;
+      return c;
+    });
   }
   // Supabase dà al massimo 1000 righe per richiesta: si leggono a blocchi finché arrivano
   async function fetchAll(make) {
@@ -1337,7 +1342,7 @@
 
   function fillForm(c) {
     var f = $('#clientForm');
-    ['business_name', 'contact_name', 'phone', 'email', 'site_url', 'plan', 'monthly_rate', 'contract_start_date',
+    ['business_name', 'contact_name', 'phone', 'email', 'site_url', 'address', 'plan', 'monthly_rate', 'contract_start_date',
       'paid_months_count', 'subscription_status', 'billing_anchor', 'covered_periods',
       'payment_method', 'stripe_customer_id', 'stripe_subscription_id'].forEach(function (k) {
       var v = c ? c[k] : null;
@@ -1349,6 +1354,8 @@
       f.elements[k].value = v == null ? '' : v;
     });
     $('#fPlan').dataset.prev = f.elements.plan.value;   // per aggiornare la tariffa quando cambia il piano
+    $('#fAddrHint').textContent = c && c.address ? (c.lat != null ? 'Sulla mappa della ricerca clienti ✓' : 'Posizione non trovata: scrivi via, numero e città e salva di nuovo.')
+      : 'Serve per vedere il cliente sulla mappa e nel giro di visite della ricerca clienti.';
     $('#fRef').value = (c && c.payment_ref) || '';
     $('#fUntil').value = c && c.paid_until ? fmtDate(c.paid_until) : '';
     f.elements.referrer_code.value = (c && c.referred_by_code) || '';
@@ -1546,7 +1553,7 @@
     var f = ev.target;
     if (!f.elements.business_name.value.trim()) { clientError('Il nome dell\'attività è obbligatorio.'); f.elements.business_name.focus(); return; }
     var data = {};
-    ['business_name', 'contact_name', 'phone', 'email', 'site_url', 'plan', 'contract_start_date',
+    ['business_name', 'contact_name', 'phone', 'email', 'site_url', 'address', 'plan', 'contract_start_date',
       'subscription_status', 'billing_anchor', 'payment_method', 'stripe_customer_id', 'stripe_subscription_id'].forEach(function (k) {
       var v = f.elements[k].value.trim(); data[k] = v === '' ? null : v;
     });
@@ -1590,6 +1597,8 @@
       !confirm('Stai cambiando a mano il primo giorno di servizio o i canoni coperti.\nDi solito li aggiornano i bonifici che segni in Pagamenti. Salvare comunque?')) return;
     if (data.covered_periods > 0 && !data.billing_anchor) { clientError('Con dei canoni coperti serve anche il primo giorno di servizio.'); return; }
     var btn = $('#clientSave'); btn.disabled = true;
+    var place = await placeOf(cur, data.address);
+    if (place) { data.lat = place.lat; data.lng = place.lng; }
     var r = state.current
       ? await sb.from('clients').update(data).eq('id', state.current.id).select('id').single()
       : await sb.from('clients').insert(data).select('id').single();
@@ -1611,11 +1620,24 @@
       refMsg = rr.data ? ' · presentato da ' + rr.data : ' · presentatore tolto';
     }
     btn.disabled = false;
-    toast((state.current ? 'Cliente aggiornato' : 'Cliente creato') + refMsg);
+    toast((state.current ? 'Cliente aggiornato' : 'Cliente creato') + refMsg + (place && place.miss ? ' · indirizzo non trovato sulla mappa' : ''));
     await refreshAll();
     if (state.current) { fillForm(state.current); loadPayments(); loadPackage(); }   // il metodo cambia pagamenti e pacchetto
     else openClient(r.data.id);
   });
+
+  // posizione dell'indirizzo per la mappa: dalla ricerca clienti se c'è già, altrimenti la chiede a Google (1 chiamata)
+  async function placeOf(cur, address) {
+    if (!address) return { lat: null, lng: null };
+    if (cur && cur.address === address && cur.lat != null) return null;   // niente da ricalcolare
+    var fp = state.fromProspect;
+    if (!cur && fp && fp.address === address && fp.lat != null) return { lat: fp.lat, lng: fp.lng };
+    try {
+      var g = await sb.functions.invoke('prospect-search', { body: { action: 'geocode', query: address } });
+      if (g.error || !g.data || g.data.lat == null) throw new Error('non trovato');
+      return { lat: g.data.lat, lng: g.data.lng };
+    } catch (e) { return { lat: null, lng: null, miss: true }; }
+  }
 
   /* disdetta: il cliente passa a «Scaduto» (niente più avvisi né ticket); «Riattiva» lo riporta ad attivo */
   $('#cancelClientBtn').addEventListener('click', async function () {

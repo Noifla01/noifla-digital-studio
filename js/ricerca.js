@@ -33,7 +33,8 @@
   var KIND = {
     nessun_sito: ['Senza sito né social', 'bad'],
     solo_social: ['Solo social', 'warn'],
-    sito_vecchio: ['Sito vecchio', 'info']
+    sito_vecchio: ['Sito vecchio', 'info'],
+    cliente_gestionale: ['Cliente del gestionale', 'ok']
   };
   var STATUS = {
     da_contattare: ['Da contattare', 'muted'],
@@ -96,7 +97,7 @@
   try { saved = JSON.parse(localStorage.getItem(STORE) || '{}') || {}; } catch (e) { saved = {}; }
   // newIds: le attività nuove dell'ultima ricerca (mai trovate prima), in alto con l'etichetta «Nuova»
   var state = { rows: [], center: saved.center || null, radius: saved.radius || 10, zone: saved.zone || '', newIds: saved.newIds || [],
-    sort: saved.sort || 'nuove', hist: [], view: 'list', listed: [] };
+    sort: saved.sort || 'nuove', hist: [], view: 'list', listed: [], custs: [] };
   try { var vSaved = localStorage.getItem(VIEW_STORE); if (vSaved === 'map' || vSaved === 'both') state.view = vSaved; } catch (e) { /* niente */ }
   state.page = 0;
   function persist() {
@@ -210,8 +211,20 @@
       if (!r.data || r.data.length < STEP) break;
     }
     state.rows = all;
+    await loadCusts();
     if (!keepPage) state.page = 0;
     render();
+  }
+  // i clienti del gestionale (non disdetti): nella lista e sulla mappa insieme alle attività trovate
+  async function loadCusts() {
+    var r = await sb.from('clients').select('id, business_name, contact_name, phone, site_url, address, lat, lng, plan, payment_method, created_at')
+      .neq('subscription_status', 'scaduto').order('business_name').limit(1000);
+    if (r.error) { toast('Clienti del gestionale non caricati: ' + r.error.message, true); state.custs = []; return; }
+    state.custs = (r.data || []).map(function (c) {
+      return { id: c.id, _cust: true, name: c.business_name, contact: c.contact_name, phone: c.phone, website: c.site_url,
+        address: c.address, lat: c.lat, lng: c.lng, plan: c.plan, gift: c.payment_method === 'regalo',
+        status: 'cliente', client_id: c.id, kind: 'cliente_gestionale', first_seen_at: c.created_at, site_issues: [] };
+    });
   }
 
   /* ---------- storico delle ricerche ---------- */
@@ -451,9 +464,17 @@
     var kinds = $$('.fKind').filter(function (c) { return c.checked; }).map(function (c) { return c.value; });
     var near = $('#fNear').checked && state.center;
     var last = $('#fLast').checked;
+    // i clienti del gestionale già collegati a un'attività della ricerca compaiono una volta sola (con la scheda della ricerca)
+    var linked = {}; state.rows.forEach(function (p) { if (p.client_id) linked[p.client_id] = true; });
+    var custs = ['aperte', 'tutte', 'cliente'].indexOf(st) >= 0 && !last ? state.custs.filter(function (c) {
+      if (linked[c.id]) return false;
+      if (near && c.lat != null && km(state.center, c) > state.radius) return false;   // senza indirizzo: sempre nella lista
+      if (text && [c.name, c.address, c.contact, c.phone].join(' ').toLowerCase().indexOf(text) < 0) return false;
+      return true;
+    }) : [];
     return state.rows.filter(function (p) {
       if (kinds.indexOf(group(p)) < 0) return false;
-      if (st === 'aperte' && !isOpen(p)) return false;
+      if (st === 'aperte' && !isOpen(p) && p.status !== 'cliente') return false;
       if (st === 'ricontattare' && !dueToday(p)) return false;
       if (st === 'visitare' && !(p.last_outcome === 'di_persona' && isOpen(p))) return false;
       if (st === 'gia_contattate' && p.status === 'da_contattare') return false;
@@ -462,7 +483,7 @@
       if (near && km(state.center, p) > state.radius) return false;
       if (text && [p.name, p.address, p.category, p.notes, p.phone].join(' ').toLowerCase().indexOf(text) < 0) return false;
       return true;
-    }).sort(withGiveUp(sorter()));
+    }).concat(custs).sort(withGiveUp(sorter()));
   }
   // in ogni ordine tranne quello alfabetico chi non risponde da 3 tentativi va in fondo
   function withGiveUp(cmp) {
@@ -588,7 +609,45 @@
     nav.appendChild(btn('›', cur + 1, { aria: 'Pagina successiva' }));
   }
 
+  // scheda di un cliente del gestionale: contatti, mappa, giro e collegamento alla sua scheda
+  function custCard(p) {
+    var li = el('li', { class: 'adm-log__item rc-item rc-item--cust' + (inTour(p) ? ' is-tour' : ''), 'data-id': p.id });
+    var dist = state.center && p.lat != null ? Math.round(km(state.center, p) * 10) / 10 : null;
+    li.appendChild(el('div', { class: 'adm-log__row' }, [
+      el('div', null, [
+        el('strong', { class: 'rc-name', text: p.name }),
+        el('span', { class: 'adm-sub-line', text: [p.contact, p.address || 'Indirizzo da aggiungere nella scheda del cliente'].filter(Boolean).join(' · ') })
+      ]),
+      el('div', { class: 'adm-badges rc-badges' }, [
+        badge('Cliente del gestionale', 'ok'),
+        badge((p.plan === 'piano_base' ? 'Base' : 'Completo') + (p.gift ? ' · regalo' : ''), 'muted'),
+        p.lat == null ? badge('Non sulla mappa', 'warn') : null,
+        dist != null ? badge(String(dist).replace('.', ',') + ' km', 'muted') : null
+      ])
+    ]));
+    var links = el('div', { class: 'adm-actions rc-links' });
+    if (p.phone) links.appendChild(el('a', { class: 'pill pill--sm', href: 'tel:' + p.phone.replace(/\s/g, ''), text: '☎ ' + p.phone }));
+    var wa = mobile(p.phone);
+    if (wa) links.appendChild(el('a', { class: 'pill pill--sm', href: 'https://wa.me/' + wa, target: '_blank', rel: 'noopener', text: 'WhatsApp' }));
+    if (safeUrl(p.website)) links.appendChild(el('a', { class: 'pill pill--sm', href: p.website, target: '_blank', rel: 'noopener noreferrer', text: 'Apri il sito' }));
+    if (p.lat != null) links.appendChild(el('a', { class: 'pill pill--sm', href: 'https://www.google.com/maps/dir/?api=1&destination=' + p.lat + ',' + p.lng, target: '_blank', rel: 'noopener noreferrer', text: 'Indicazioni' }));
+    links.appendChild(el('a', { class: 'pill pill--sm pill--solid', href: 'admin.html?cliente=' + encodeURIComponent(p.id), text: p.lat == null ? 'Apri il cliente e aggiungi l\u2019indirizzo' : 'Apri il cliente' }));
+    if (p.lat != null) {
+      var tb = el('button', { type: 'button', class: 'pill pill--sm' + (inTour(p) ? ' pill--solid' : ''), text: inTour(p) ? 'Nel giro ✓ (togli)' : 'Aggiungi al giro' });
+      tb.addEventListener('click', function () { toggleTour(p); });
+      links.appendChild(tb);
+      if (state.view === 'both') {
+        var sm = el('button', { type: 'button', class: 'pill pill--sm', text: 'Sulla mappa' });
+        sm.addEventListener('click', function () { focusOnMap(p); });
+        links.appendChild(sm);
+      }
+    }
+    li.appendChild(links);
+    return li;
+  }
+
   function card(p) {
+    if (p._cust) return custCard(p);
     var li = el('li', { class: 'adm-log__item rc-item' + (dueToday(p) ? ' is-due' : '') + (inTour(p) ? ' is-tour' : ''), 'data-id': p.id });
     var g = group(p);
     var dist = state.center ? Math.round(km(state.center, p) * 10) / 10 : null;
@@ -789,7 +848,7 @@
 
   /* ---------- mappa (OpenStreetMap con Leaflet, caricato solo quando serve) ---------- */
   var map = null, mapLayer = null, tourLayer = null, markers = {}, mapFitKey = null, skipMap = false;
-  var KIND_COLOR = { nessun_sito: '#ef4444', solo_social: '#f59e0b', sito_vecchio: '#38bdf8' };
+  var KIND_COLOR = { nessun_sito: '#ef4444', solo_social: '#f59e0b', sito_vecchio: '#38bdf8' }, CLIENT_COLOR = '#a78bfa';
   function loadLeaflet() {
     if (window.L) return Promise.resolve();
     if (loadLeaflet.p) return loadLeaflet.p;
@@ -822,6 +881,7 @@
     var t = el('button', { type: 'button', class: 'rc-pop__btn', text: inTour(p) ? 'Togli dal giro' : 'Aggiungi al giro' });
     t.addEventListener('click', function () { map.closePopup(); toggleTour(p); });
     acts.appendChild(t);
+    if (p.client_id) acts.appendChild(el('a', { href: 'admin.html?cliente=' + encodeURIComponent(p.client_id), text: 'Apri il cliente' }));
     if (state.view === 'both') {
       var go = el('button', { type: 'button', class: 'rc-pop__btn', text: 'Vai alla scheda' });
       go.addEventListener('click', function () { showCard(p); });
@@ -880,7 +940,7 @@
       if (p.lat == null || p.lng == null) return;
       var due = dueToday(p);
       markers[p.id] = L.circleMarker([p.lat, p.lng], { radius: due ? 8 : 6, color: due ? '#fff' : '#0b1220', weight: due ? 2 : 1,
-        fillColor: KIND_COLOR[group(p)], fillOpacity: p.status === 'da_contattare' ? 0.95 : 0.5 })
+        fillColor: p.status === 'cliente' ? CLIENT_COLOR : KIND_COLOR[group(p)], fillOpacity: p.status === 'da_contattare' || p.status === 'cliente' ? 0.95 : 0.5 })
         .bindPopup(function () { return popup(p); }).addTo(mapLayer);
       pts.push([p.lat, p.lng]);
     });
@@ -925,7 +985,7 @@
   function tourSave() { localStorage.setItem(TOUR_STORE, JSON.stringify({ ids: tour.ids, start: tour.start })); }
   function inTour(p) { return tour.ids.indexOf(p.id) >= 0; }
   function tourStops() {
-    var by = {}; state.rows.forEach(function (p) { by[p.id] = p; });
+    var by = {}; state.rows.concat(state.custs).forEach(function (p) { by[p.id] = p; });
     return tour.ids.map(function (id) { return by[id]; }).filter(function (p) { return p && p.lat != null; });
   }
   function tourOrigin() {

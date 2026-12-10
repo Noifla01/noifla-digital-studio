@@ -450,3 +450,5 @@ select.adm-input { appearance: auto; }
 .rc-tour__name { text-align: left; font-weight: 500; }
 .rc-tour__km { font-size: 13px; white-space: nowrap; }
 @media (max-width: 575.98px) { .rc-tour__list li { grid-template-columns: 28px minmax(0, 1fr); } .rc-tour__km, .rc-tour__list .adm-actions { grid-column: 2; } }
+.rc-item--cust { border-color: #a78bfa; }
+.rc-item--cust.is-tour { border-color: #22c55e; }
