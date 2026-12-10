@@ -419,3 +419,34 @@ select.adm-input { appearance: auto; }
 .rc-conv__flow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 @media (max-width: 760px) { .rc-conv__flow { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .rc-conv p { margin: 0; }
+
+/* ricerca clienti: elenco e mappa affiancati, giro di visite */
+.rc-split.is-both { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 16px; align-items: start; }
+.rc-split.is-both .rc-map { order: 2; position: sticky; top: 12px; margin-bottom: 0; }
+.rc-split.is-both .rc-split__list { order: 1; max-height: calc(100vh - 40px); overflow: auto; padding-right: 4px; }
+.rc-split.is-both #map { height: calc(100vh - 120px); min-height: 420px; }
+@media (max-width: 991.98px) {
+  .rc-split.is-both { grid-template-columns: 1fr; }
+  .rc-split.is-both .rc-map { order: 0; position: static; }
+  .rc-split.is-both .rc-split__list { max-height: none; overflow: visible; }
+  .rc-split.is-both #map { height: 420px; }
+}
+.rc-bounds { margin: 0 0 10px; }
+.rc-bounds[hidden] { display: none; }
+.rc-item.is-tour { border-color: #22c55e; }
+.rc-item.is-focus { box-shadow: 0 0 0 2px #38bdf8; }
+.rc-pop__btn { font: inherit; font-size: 13px; padding: 3px 10px; border-radius: 999px; border: 1px solid #0b1220; background: #fff; color: #0b1220; cursor: pointer; }
+.rc-pop__btn:hover { background: #0b1220; color: #fff; }
+.rc-tour-pin { display: flex; align-items: center; justify-content: center; border-radius: 50%; background: #22c55e; color: #0b1220; font: 700 12px/1 system-ui, sans-serif; border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.5); }
+.rc-tour { display: grid; gap: 10px; margin: 0 0 16px; padding: 16px 18px; border: 1px solid #22c55e; border-radius: 16px; background: var(--bg); }
+.rc-tour[hidden] { display: none; }
+.rc-tour__head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.rc-tour__head .adm-h3 { margin: 0 auto 0 0; }
+.rc-tour__info, .rc-tour .adm-hint { margin: 0; }
+.rc-tour__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 360px; overflow: auto; }
+.rc-tour__list li { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto auto; align-items: center; gap: 10px; padding: 6px 8px; border: 1px solid var(--rule, rgba(255,255,255,.08)); border-radius: 10px; }
+.rc-tour__n { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%; background: #22c55e; color: #0b1220; font-weight: 700; font-size: 12px; }
+.rc-tour__what { display: grid; min-width: 0; }
+.rc-tour__name { text-align: left; font-weight: 500; }
+.rc-tour__km { font-size: 13px; white-space: nowrap; }
+@media (max-width: 575.98px) { .rc-tour__list li { grid-template-columns: 28px minmax(0, 1fr); } .rc-tour__km, .rc-tour__list .adm-actions { grid-column: 2; } }

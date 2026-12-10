@@ -10,7 +10,9 @@
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var STORE = 'noifla-ricerca';
   var CALLS_STORE = 'noifla-ricerca-chiamate';
-  var ZONES_STORE = 'noifla-ricerca-zone';   // zone già trovate su Google: non si cercano più
+  var ZONES_STORE = 'noifla-ricerca-zone';
+  var VIEW_STORE = 'noifla-ricerca-vista';   // elenco, mappa o tutti e due
+  var TOUR_STORE = 'noifla-ricerca-giro';    // tappe del giro di visite   // zone già trovate su Google: non si cercano più
   var PAGE = 25;              // attività per pagina nell'elenco
   var FREE_CALLS = 1000;      // chiamate «Text Search Enterprise» gratuite al mese su Google
   var CALLS = { normale: 3, ampia: 15 };   // come in supabase/functions/prospect-search/handler.js
@@ -94,7 +96,8 @@
   try { saved = JSON.parse(localStorage.getItem(STORE) || '{}') || {}; } catch (e) { saved = {}; }
   // newIds: le attività nuove dell'ultima ricerca (mai trovate prima), in alto con l'etichetta «Nuova»
   var state = { rows: [], center: saved.center || null, radius: saved.radius || 10, zone: saved.zone || '', newIds: saved.newIds || [],
-    sort: saved.sort || 'nuove', hist: [], view: 'list' };
+    sort: saved.sort || 'nuove', hist: [], view: 'list', listed: [] };
+  try { var vSaved = localStorage.getItem(VIEW_STORE); if (vSaved === 'map' || vSaved === 'both') state.view = vSaved; } catch (e) { /* niente */ }
   state.page = 0;
   function persist() {
     localStorage.setItem(STORE, JSON.stringify({
@@ -527,20 +530,27 @@
     renderStats();
     var list = visible(), ul = $('#list');
     ul.textContent = '';
-    var onMap = state.view === 'map';
-    $('#mapBox').hidden = !onMap;
+    var onMap = state.view === 'map', both = state.view === 'both';
+    $('#mapBox').hidden = !(onMap || both);
     ul.hidden = onMap;
+    $('#splitBox').classList.toggle('is-both', both);
+    $('#boundsWrap').hidden = !both;
+    renderTour();
+    if ((onMap || both) && !skipMap) renderMap(list);
+    skipMap = false;
+    var near = $('#fNear').checked && state.center ? ' entro ' + state.radius + ' km da ' + state.center.label : '';
     if (onMap) {
-      $('#listCount').textContent = list.length + ' attività sulla mappa' +
-        ($('#fNear').checked && state.center ? ' entro ' + state.radius + ' km da ' + state.center.label : '');
+      $('#listCount').textContent = list.length + ' attività sulla mappa' + near;
       pager(0);
-      renderMap(list);
       return;
     }
+    // accanto alla mappa: solo quelle nella zona inquadrata
+    var all = list.length;
+    if (both && $('#fBounds').checked && map) list = list.filter(inView);
+    state.listed = list;
     var pages = Math.max(1, Math.ceil(list.length / PAGE));
     if (state.page >= pages) state.page = pages - 1;
-    $('#listCount').textContent = list.length + ' attività' +
-      ($('#fNear').checked && state.center ? ' entro ' + state.radius + ' km da ' + state.center.label : '');
+    $('#listCount').textContent = both && list.length !== all ? list.length + ' di ' + all + ' attività nella zona della mappa' : list.length + ' attività' + near;
     if (!list.length) {
       ul.appendChild(el('li', { class: 'adm-empty', text: rows.length ? 'Nessuna attività con questi filtri.' : 'Ancora nessuna attività: fai una ricerca qui sopra.' }));
       pager(0, 0);
@@ -557,7 +567,7 @@
     nav.textContent = '';
     nav.hidden = pages <= 1;
     if (pages <= 1) return;
-    function go(i) { state.page = i; render(); $('#list').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+    function go(i) { state.page = i; skipMap = true; render(); $('#list').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
     function btn(label, i, opts) {
       var b = el('button', { type: 'button', class: 'pill pill--sm' + (opts && opts.active ? ' is-active' : ''), text: label,
         'aria-label': opts && opts.aria, 'aria-current': opts && opts.active ? 'page' : null });
@@ -579,7 +589,7 @@
   }
 
   function card(p) {
-    var li = el('li', { class: 'adm-log__item rc-item' + (dueToday(p) ? ' is-due' : '') });
+    var li = el('li', { class: 'adm-log__item rc-item' + (dueToday(p) ? ' is-due' : '') + (inTour(p) ? ' is-tour' : ''), 'data-id': p.id });
     var g = group(p);
     var dist = state.center ? Math.round(km(state.center, p) * 10) / 10 : null;
 
@@ -638,6 +648,15 @@
         title: 'La sposta in «Cliente» e la aggiunge in «Clienti e ticket» con nome, telefono e note' });
       mk.addEventListener('click', function () { mk.disabled = true; makeClient(p).finally(function () { mk.disabled = false; }); });
       acts.appendChild(mk);
+    }
+    var tb = el('button', { type: 'button', class: 'pill pill--sm' + (inTour(p) ? ' pill--solid' : ''), text: inTour(p) ? 'Nel giro ✓ (togli)' : 'Aggiungi al giro',
+      title: 'Il giro di visite mette in ordine le attività da visitare e apre il percorso in Google Maps' });
+    tb.addEventListener('click', function () { toggleTour(p); });
+    acts.appendChild(tb);
+    if (state.view === 'both') {
+      var sm = el('button', { type: 'button', class: 'pill pill--sm', text: 'Sulla mappa' });
+      sm.addEventListener('click', function () { focusOnMap(p); });
+      acts.appendChild(sm);
     }
     if (p.status !== 'non_interessato' && p.status !== 'cliente') {
       var fa = el('button', { type: 'button', class: 'pill pill--sm', text: 'Fissa appuntamento', title: 'Apre il calendario degli appuntamenti con questa attività già scritta' });
@@ -769,7 +788,7 @@
   }
 
   /* ---------- mappa (OpenStreetMap con Leaflet, caricato solo quando serve) ---------- */
-  var map = null, mapLayer = null;
+  var map = null, mapLayer = null, tourLayer = null, markers = {}, mapFitKey = null, skipMap = false;
   var KIND_COLOR = { nessun_sito: '#ef4444', solo_social: '#f59e0b', sito_vecchio: '#38bdf8' };
   function loadLeaflet() {
     if (window.L) return Promise.resolve();
@@ -799,7 +818,42 @@
     if (safeUrl(p.maps_url)) links.appendChild(el('a', { href: p.maps_url, target: '_blank', rel: 'noopener noreferrer', text: 'Google Maps' }));
     links.appendChild(el('a', { href: 'https://www.google.com/maps/dir/?api=1&destination=' + p.lat + ',' + p.lng, target: '_blank', rel: 'noopener noreferrer', text: 'Indicazioni' }));
     box.appendChild(links);
+    var acts = el('div', { class: 'rc-pop__links' });
+    var t = el('button', { type: 'button', class: 'rc-pop__btn', text: inTour(p) ? 'Togli dal giro' : 'Aggiungi al giro' });
+    t.addEventListener('click', function () { map.closePopup(); toggleTour(p); });
+    acts.appendChild(t);
+    if (state.view === 'both') {
+      var go = el('button', { type: 'button', class: 'rc-pop__btn', text: 'Vai alla scheda' });
+      go.addEventListener('click', function () { showCard(p); });
+      acts.appendChild(go);
+    }
+    box.appendChild(acts);
     return box;
+  }
+  // la scheda nell'elenco accanto alla mappa: la cerca anche nelle altre pagine
+  function showCard(p) {
+    var li = $('#list').querySelector('[data-id="' + p.id + '"]');
+    if (!li) {
+      var i = state.listed.indexOf(p);
+      if (i < 0) return;
+      state.page = Math.floor(i / PAGE); skipMap = true; render();
+      li = $('#list').querySelector('[data-id="' + p.id + '"]');
+    }
+    if (!li) return;
+    li.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    li.classList.add('is-focus');
+    setTimeout(function () { li.classList.remove('is-focus'); }, 2200);
+  }
+  function focusOnMap(p) {
+    if (!map || p.lat == null) return;
+    map.setView([p.lat, p.lng], Math.max(map.getZoom(), 16));
+    var m = markers[p.id];
+    if (m) m.openPopup();
+  }
+  // cambia solo quando cambiano i filtri: allora la mappa si centra sulle attività, altrimenti resta dove l'hai portata
+  function fitKey() {
+    return JSON.stringify([$('#fText').value, $('#fStatus').value, $$('.fKind').map(function (c) { return c.checked; }),
+      $('#fNear').checked, $('#fLast').checked, state.center && [state.center.lat, state.center.lng, state.radius], state.view]);
   }
   async function renderMap(list) {
     try { await loadLeaflet(); } catch (e) { toast('Mappa non caricata: controlla la connessione', true); return; }
@@ -809,9 +863,14 @@
       L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
       }).addTo(map);
+      // accanto all'elenco: spostando la mappa l'elenco mostra le attività della zona inquadrata
+      map.on('moveend', function () {
+        if (state.view === 'both' && $('#fBounds').checked) { state.page = 0; skipMap = true; render(); }
+      });
     }
     if (mapLayer) mapLayer.remove();
     mapLayer = L.layerGroup().addTo(map);
+    markers = {};
     var pts = [];
     if (state.center) {
       L.circle([state.center.lat, state.center.lng], { radius: state.radius * 1000, color: '#94a3b8', weight: 1, fill: false, interactive: false }).addTo(mapLayer);
@@ -820,28 +879,213 @@
     list.slice(0, 2000).forEach(function (p) {
       if (p.lat == null || p.lng == null) return;
       var due = dueToday(p);
-      L.circleMarker([p.lat, p.lng], { radius: due ? 8 : 6, color: due ? '#fff' : '#0b1220', weight: due ? 2 : 1,
+      markers[p.id] = L.circleMarker([p.lat, p.lng], { radius: due ? 8 : 6, color: due ? '#fff' : '#0b1220', weight: due ? 2 : 1,
         fillColor: KIND_COLOR[group(p)], fillOpacity: p.status === 'da_contattare' ? 0.95 : 0.5 })
         .bindPopup(function () { return popup(p); }).addTo(mapLayer);
       pts.push([p.lat, p.lng]);
     });
+    drawTour();
     $('#mapNote').textContent = list.length > 2000 ? 'Sulla mappa le prime 2000 di ' + list.length + ': restringi i filtri.' : '';
+    var key = fitKey();
     setTimeout(function () {
       map.invalidateSize();
+      if (key === mapFitKey) return;
+      mapFitKey = key;
       if (pts.length) map.fitBounds(pts, { padding: [24, 24], maxZoom: 15 });
       else map.setView([44.2, 12.1], 9);
     }, 0);
   }
+  function inView(p) {
+    if (!map || p.lat == null) return true;
+    return map.getBounds().contains([p.lat, p.lng]);
+  }
+  function viewButtons() {
+    [['list', '#viewList'], ['map', '#viewMap'], ['both', '#viewBoth']].forEach(function (x) {
+      $(x[1]).classList.toggle('is-active', state.view === x[0]);
+      $(x[1]).setAttribute('aria-pressed', String(state.view === x[0]));
+    });
+  }
+  viewButtons();
   function setView(v) {
     state.view = v;
-    $('#viewList').classList.toggle('is-active', v === 'list');
-    $('#viewMap').classList.toggle('is-active', v === 'map');
-    $('#viewList').setAttribute('aria-pressed', String(v === 'list'));
-    $('#viewMap').setAttribute('aria-pressed', String(v === 'map'));
+    viewButtons();
+    mapFitKey = null; state.page = 0;
+    try { localStorage.setItem(VIEW_STORE, v); } catch (e) { /* niente */ }
     render();
   }
   $('#viewList').addEventListener('click', function () { setView('list'); });
   $('#viewMap').addEventListener('click', function () { setView('map'); });
+  $('#viewBoth').addEventListener('click', function () { setView('both'); });
+  $('#fBounds').addEventListener('change', function () { state.page = 0; skipMap = true; render(); });
+
+  /* ---------- giro di visite ---------- */
+  var tour = { ids: [], start: 'zona', here: null };
+  try { var tSaved = JSON.parse(localStorage.getItem(TOUR_STORE) || '{}') || {}; tour.ids = tSaved.ids || []; tour.start = tSaved.start || 'zona'; } catch (e) { /* niente */ }
+  $('#tourStart').value = tour.start;
+  function tourSave() { localStorage.setItem(TOUR_STORE, JSON.stringify({ ids: tour.ids, start: tour.start })); }
+  function inTour(p) { return tour.ids.indexOf(p.id) >= 0; }
+  function tourStops() {
+    var by = {}; state.rows.forEach(function (p) { by[p.id] = p; });
+    return tour.ids.map(function (id) { return by[id]; }).filter(function (p) { return p && p.lat != null; });
+  }
+  function tourOrigin() {
+    if (tour.start === 'qui') return tour.here;
+    return state.center ? { lat: state.center.lat, lng: state.center.lng, label: 'il centro di ' + state.center.label } : null;
+  }
+  function toggleTour(p) {
+    if (inTour(p)) { tour.ids = tour.ids.filter(function (id) { return id !== p.id; }); toast(p.name + ' tolta dal giro'); }
+    else { tour.ids.push(p.id); toast(p.name + ' aggiunta al giro (' + tour.ids.length + (tour.ids.length === 1 ? ' tappa)' : ' tappe)')); }
+    tourSave(); skipMap = true; render(); drawTour();
+  }
+  // percorso più corto (in linea d'aria) che parte dall'origine e passa da tutte le tappe:
+  // prima la tappa più vicina ogni volta, poi si migliora invertendo i tratti che si incrociano (2-opt)
+  function shortest(origin, stops) {
+    var left = stops.slice(), path = [], cur = origin || null;
+    if (!cur) { cur = left.shift(); path.push(cur); }
+    while (left.length) {
+      var bi = 0;
+      for (var i = 1; i < left.length; i++) if (km(cur, left[i]) < km(cur, left[bi])) bi = i;
+      cur = left.splice(bi, 1)[0]; path.push(cur);
+    }
+    var pts = origin ? [origin].concat(path) : path, first = origin ? 1 : 0, better = true, loops = 0;
+    while (better && loops++ < 200) {
+      better = false;
+      for (var a = first; a < pts.length - 1; a++) {
+        for (var b = a + 1; b < pts.length; b++) {
+          var before = (a > 0 ? km(pts[a - 1], pts[a]) : 0) + (b < pts.length - 1 ? km(pts[b], pts[b + 1]) : 0);
+          var after = (a > 0 ? km(pts[a - 1], pts[b]) : 0) + (b < pts.length - 1 ? km(pts[a], pts[b + 1]) : 0);
+          if (after < before - 1e-9) {
+            pts = pts.slice(0, a).concat(pts.slice(a, b + 1).reverse(), pts.slice(b + 1)); better = true;
+          }
+        }
+      }
+    }
+    return origin ? pts.slice(1) : pts;
+  }
+  function here() {
+    return new Promise(function (ok, ko) {
+      if (!navigator.geolocation) { ko(new Error('posizione non disponibile')); return; }
+      navigator.geolocation.getCurrentPosition(function (pos) {
+        tour.here = { lat: pos.coords.latitude, lng: pos.coords.longitude, label: 'la tua posizione' }; ok(tour.here);
+      }, function () { ko(new Error('posizione non concessa')); }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 300000 });
+    });
+  }
+  $('#tourStart').addEventListener('change', async function () {
+    tour.start = this.value; tourSave();
+    if (tour.start === 'qui' && !tour.here) {
+      try { await here(); toast('Posizione trovata: premi «Ordina il percorso più corto»'); }
+      catch (e) { toast('Non riesco a leggere la tua posizione: consenti la posizione al browser', true); }
+    }
+    renderTour(); drawTour();
+  });
+  $('#tourSort').addEventListener('click', async function () {
+    var stops = tourStops();
+    if (stops.length < 2) { toast('Aggiungi almeno 2 tappe al giro', true); return; }
+    if (tour.start === 'qui' && !tour.here) {
+      try { await here(); } catch (e) { toast('Non riesco a leggere la tua posizione: parto dalla prima tappa', true); }
+    }
+    var before = tourKm();
+    tour.ids = shortest(tourOrigin(), stops).map(function (p) { return p.id; });
+    tourSave(); renderTour(); drawTour();
+    var after = tourKm();
+    toast('Giro ordinato: circa ' + fmtKm(after) + ' in linea d’aria' + (before - after > 0.5 ? ' (' + fmtKm(before - after) + ' in meno)' : ''));
+  });
+  $('#tourClear').addEventListener('click', function () {
+    if (!tour.ids.length || !confirm('Svuotare il giro di visite (' + tour.ids.length + ' tappe)?')) return;
+    tour.ids = []; tourSave(); skipMap = true; render(); drawTour();
+  });
+  function showTourOnMap() {
+    var pts = tourStops().map(function (p) { return [p.lat, p.lng]; }), o = tourOrigin();
+    if (o) pts.unshift([o.lat, o.lng]);
+    if (map && pts.length) map.fitBounds(pts, { padding: [32, 32], maxZoom: 16 });
+    $('#mapBox').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  $('#tourShow').addEventListener('click', function () {
+    if (state.view === 'list') setView('both');
+    afterMap(showTourOnMap);
+  });
+  // aspetta che la mappa sia pronta (la prima volta Leaflet si carica da internet)
+  function afterMap(fn) {
+    var n = 0;
+    (function wait() { if (map && mapFitKey) { setTimeout(fn, 50); return; } if (n++ < 60) setTimeout(wait, 100); })();
+  }
+  function fmtKm(n) { return (Math.round(n * 10) / 10).toLocaleString('it-IT') + ' km'; }
+  function tourKm() {
+    var s = tourStops(), o = tourOrigin(), t = 0;
+    s.forEach(function (p, i) { var prev = i ? s[i - 1] : o; if (prev) t += km(prev, p); });
+    return t;
+  }
+  function gmapsLeg(origin, stops) {
+    var u = 'https://www.google.com/maps/dir/?api=1&travelmode=driving';
+    var last = stops[stops.length - 1], mid = stops.slice(0, -1);
+    if (origin) u += '&origin=' + origin.lat + ',' + origin.lng;
+    u += '&destination=' + last.lat + ',' + last.lng + (last.place_id ? '&destination_place_id=' + encodeURIComponent(last.place_id) : '');
+    if (mid.length) {
+      u += '&waypoints=' + encodeURIComponent(mid.map(function (p) { return p.lat + ',' + p.lng; }).join('|'));
+      if (mid.every(function (p) { return p.place_id; })) u += '&waypoint_place_ids=' + encodeURIComponent(mid.map(function (p) { return p.place_id; }).join('|'));
+    }
+    return u;
+  }
+  function renderTour() {
+    var box = $('#tourBox'), stops = tourStops(), o = tourOrigin();
+    box.hidden = !stops.length;
+    if (!stops.length) return;
+    $('#tourTitle').textContent = 'Giro di visite · ' + stops.length + (stops.length === 1 ? ' tappa' : ' tappe');
+    $('#tourInfo').textContent = 'Circa ' + fmtKm(tourKm()) + ' in linea d’aria' +
+      (o ? ' partendo da ' + o.label : tour.start === 'qui' ? ' (posizione non ancora letta)' : ' dalla prima tappa') +
+      '. Su strada saranno di più: il percorso vero te lo dà Google Maps.';
+    var ol = $('#tourList'); ol.textContent = '';
+    stops.forEach(function (p, i) {
+      var prev = i ? stops[i - 1] : o;
+      var up = el('button', { type: 'button', class: 'pill pill--sm', text: '↑', 'aria-label': 'Sposta prima ' + p.name });
+      var down = el('button', { type: 'button', class: 'pill pill--sm', text: '↓', 'aria-label': 'Sposta dopo ' + p.name });
+      var rm = el('button', { type: 'button', class: 'pill pill--sm', text: 'Togli', 'aria-label': 'Togli ' + p.name + ' dal giro' });
+      var name = el('button', { type: 'button', class: 'adm-link rc-tour__name', text: p.name });
+      up.disabled = i === 0; down.disabled = i === stops.length - 1;
+      function move(d) {
+        var ids = stops.map(function (x) { return x.id; }), j = i + d;
+        ids[i] = ids[j]; ids[j] = p.id; tour.ids = ids; tourSave(); renderTour(); drawTour();
+      }
+      up.addEventListener('click', function () { move(-1); });
+      down.addEventListener('click', function () { move(1); });
+      rm.addEventListener('click', function () { toggleTour(p); });
+      name.addEventListener('click', function () {
+        if (state.view === 'list') setView('both');
+        afterMap(function () { focusOnMap(p); $('#mapBox').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+      });
+      ol.appendChild(el('li', null, [
+        el('span', { class: 'rc-tour__n', text: String(i + 1) }),
+        el('div', { class: 'rc-tour__what' }, [name, el('span', { class: 'adm-sub-line', text: [p.address, p.phone].filter(Boolean).join(' · ') })]),
+        el('span', { class: 'adm-muted rc-tour__km', text: prev ? '+' + fmtKm(km(prev, p)) : '' }),
+        el('div', { class: 'adm-actions' }, [up, down, rm])
+      ]));
+    });
+    // Google Maps apre al massimo 10 tappe per volta (9 intermedie + arrivo): i giri lunghi si dividono in tratti
+    var links = $('#tourLinks'); links.textContent = '';
+    var LEG = 10;
+    for (var k = 0; k < stops.length; k += LEG) {
+      var part = stops.slice(k, k + LEG), from = k ? stops[k - 1] : (tour.start === 'qui' ? null : o);
+      var label = stops.length <= LEG ? 'Apri il percorso in Google Maps' : 'Tappe ' + (k + 1) + '–' + (k + part.length) + ' in Google Maps';
+      links.appendChild(el('a', { class: 'pill pill--sm' + (k ? '' : ' pill--solid'), href: gmapsLeg(from, part), target: '_blank', rel: 'noopener noreferrer', text: label }));
+    }
+    if (stops.length > LEG) links.appendChild(el('span', { class: 'adm-hint', text: 'Google Maps accetta 10 tappe per volta: finito un tratto apri il successivo. Dal telefono le tappe intermedie possono essere meno: se ne mancano, apri il tratto dal computer o dividi il giro.' }));
+    else if (tour.start === 'qui') links.appendChild(el('span', { class: 'adm-hint', text: 'Google Maps parte da dove sei in quel momento.' }));
+  }
+  function drawTour() {
+    if (!map || !window.L) return;
+    var L = window.L;
+    if (tourLayer) tourLayer.remove();
+    tourLayer = L.layerGroup().addTo(map);
+    var stops = tourStops(), o = tourOrigin();
+    if (!stops.length) return;
+    var line = stops.map(function (p) { return [p.lat, p.lng]; });
+    if (o) line.unshift([o.lat, o.lng]);
+    L.polyline(line, { color: '#22c55e', weight: 3, opacity: 0.8, dashArray: '6 6', interactive: false }).addTo(tourLayer);
+    stops.forEach(function (p, i) {
+      L.marker([p.lat, p.lng], { icon: L.divIcon({ className: 'rc-tour-pin', html: String(i + 1), iconSize: [24, 24], iconAnchor: [12, 12] }),
+        keyboard: false, zIndexOffset: 1000 }).bindPopup(function () { return popup(p); }).addTo(tourLayer);
+    });
+  }
 
   /* ---------- appuntamenti ---------- */
   var dayKeyAp = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Rome', year: 'numeric', month: '2-digit', day: '2-digit' });
