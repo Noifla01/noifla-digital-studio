@@ -26,7 +26,8 @@
     ['Auto e moto', ['officina meccanica', 'carrozzeria', 'gommista', 'elettrauto', 'autolavaggio', 'concessionaria moto']],
     ['Negozi', ['negozio di abbigliamento', 'calzature', 'ferramenta', 'fiorista', 'ottico', 'gioielleria', 'cartoleria', 'negozio di animali', 'sartoria', 'calzolaio']],
     ['Salute e servizi', ['studio fisioterapico', 'veterinario', 'toelettatura', 'lavanderia', 'scuola guida', 'fotografo']],
-    ['Ospitalità', ['bed and breakfast', 'agriturismo', 'affittacamere', 'hotel']]
+    ['Ospitalità', ['bed and breakfast', 'agriturismo', 'affittacamere', 'hotel']],
+    ['Mare e turismo', ['stabilimento balneare', 'chiosco', 'campeggio', 'noleggio bici', 'noleggio barche', 'scuola di vela']]
   ];
   var ALL_TRADES = [].concat.apply([], TRADES.map(function (g) { return g[1]; }));
 
