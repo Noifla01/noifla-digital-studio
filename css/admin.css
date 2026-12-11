@@ -11,6 +11,8 @@
 /* ---------- login e configurazione ---------- */
 .adm-center { min-height: 100vh; display: grid; place-items: center; padding: 24px var(--gutter); }
 .adm-card { display: grid; gap: 16px; padding: 28px; border: 1px solid var(--pill-line); border-radius: 22px; background: var(--bg-2); }
+/* nella griglia una tabella larga scorre dentro la scheda invece di allargarla oltre lo schermo */
+.adm-card > * { min-width: 0; }
 .adm-narrow { width: min(420px, 100%); }
 .adm-wm { width: 96px; color: var(--ink); }
 
@@ -412,6 +414,18 @@ select.adm-input { appearance: auto; }
 .adm-work-sum__times, .adm-work-sum__due { display: grid; gap: 8px; }
 .adm-work-sum__due .adm-h3 { margin: 0; }
 .adm-work__pay { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+#workBody { display: grid; gap: 16px; }
+@media (max-width: 600px) {
+  .adm-work-sum { padding: 18px 16px; }
+  .adm-work-sum .adm-rev__calhead { flex-wrap: wrap; }
+  .adm-work-sum .adm-rev__calhead .ncal-wrap { flex: 1 0 100%; }
+  .adm-work-sum #workMonth { font-size: 22px; text-align: left; }
+  .adm-work-sum .adm-tax__stats--4 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .adm-work-sum .adm-stat { padding: 12px; }
+  .adm-work-sum .adm-stat__n { font-size: 22px; }
+  .adm-work-sum__weeks { min-width: 480px; }
+  .adm-late li > span:not(.adm-badge) { flex: 1 1 100%; }
+}
 .rc-appt__outcome { width: auto; }
 .rc-conv { margin: 0 0 20px; }
 .rc-conv__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
