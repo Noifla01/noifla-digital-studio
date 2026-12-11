@@ -265,8 +265,13 @@ html.anim .hero__content > *, html.anim .hero__work, html.anim .hero__fact { vis
 .case__meta { font-size: 14px; color: var(--muted); margin-bottom: 6px; }
 .case__name { font-size: clamp(26px, 2.4vw, 38px); font-weight: 500; letter-spacing: var(--track); line-height: 1.1; margin-bottom: 14px; }
 .case__text > p:not(.case__meta) { color: var(--muted); max-width: 44ch; margin-bottom: 22px; font-size: 17px; line-height: 1.55; }
+/* il secondo caso: screenshot a destra, per alternare */
+.case + .case { margin-top: clamp(56px, 9vh, 96px); }
+.case--flip { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+.case--flip .case__shot { order: 2; }
 @media (max-width: 860px) {
-  .case { grid-template-columns: 1fr; }
+  .case, .case--flip { grid-template-columns: 1fr; }
+  .case--flip .case__shot { order: 0; }
 }
 .pcard__mock {
   width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--radius); background: var(--pill);
