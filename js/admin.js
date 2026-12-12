@@ -400,17 +400,17 @@
       var name = el('button', { class: 'adm-link', type: 'button', text: c.business_name });
       name.addEventListener('click', function () { openClient(c.id); });
       var sub = c.contact_name ? el('span', { class: 'adm-sub-line', text: c.contact_name }) : null;
-      var months = el('td', null, [el('span', { class: 'adm-num', text: String(c.paid_months_count) }), ' ', loyaltyBadge(c)]);
+      var months = el('td', { 'data-label': 'Mensilità' }, [el('span', { class: 'adm-num', text: String(c.paid_months_count) }), ' ', loyaltyBadge(c)]);
       body.appendChild(el('tr', { class: needsAttention(c) ? 'is-attention' : null }, [
-        el('td', null, [name, sub]),
-        el('td', null, [LABEL.plan[c.plan] + ' · ' + euro(c.monthly_rate), el('span', { class: 'adm-sub-line', text: methodName(c) })]),
-        el('td', null, [badge(LABEL.sub[c.subscription_status], TONE.sub[c.subscription_status])]),
-        el('td', null, c.paid_until
+        el('td', { 'data-label': 'Attività' }, [name, sub]),
+        el('td', { 'data-label': 'Piano' }, [LABEL.plan[c.plan] + ' · ' + euro(c.monthly_rate), el('span', { class: 'adm-sub-line', text: methodName(c) })]),
+        el('td', { 'data-label': 'Abbonamento' }, [badge(LABEL.sub[c.subscription_status], TONE.sub[c.subscription_status])]),
+        el('td', { 'data-label': 'Coperto fino al' }, c.paid_until
           ? [el('span', { text: fmtDate(c.paid_until) }), el('span', { class: 'adm-sub-line' }, [stageBadge(c)])]
           : [el('span', { class: 'adm-muted', text: checkoutOpen(c) ? 'link di pagamento inviato' : noMethod(c) ? 'metodo da scegliere' : isGift(c) ? 'sito in regalo' : isStripe(c) || isCash(c) ? 'nessun pagamento' : 'nessun bonifico' })]),
         months,
-        el('td', null, [quotaBadge(c)]),
-        el('td', null, [c.open_tickets ? badge(String(c.open_tickets), 'info') : el('span', { class: 'adm-muted', text: '0' })])
+        el('td', { 'data-label': 'Modifiche' }, [quotaBadge(c)]),
+        el('td', { 'data-label': 'Ticket aperti' }, [c.open_tickets ? badge(String(c.open_tickets), 'info') : el('span', { class: 'adm-muted', text: '0' })])
       ]));
     });
     $('#clientEmpty').hidden = rows.length > 0;
@@ -462,15 +462,15 @@
       var cl = el('button', { class: 'adm-link', type: 'button', text: c ? c.business_name : '–' });
       if (c) cl.addEventListener('click', function () { openClient(c.id, 'tickets'); });
       body.appendChild(el('tr', null, [
-        el('td', { text: fmtTime(t.created_at) }),
-        el('td', null, [cl]),
-        el('td', null, [el('strong', { text: t.title }), t.description ? el('span', { class: 'adm-sub-line adm-pre', text: t.description }) : null,
+        el('td', { 'data-label': 'Data', text: fmtTime(t.created_at) }),
+        el('td', { 'data-label': 'Cliente' }, [cl]),
+        el('td', { 'data-label': 'Richiesta', class: 'adm-td--wide' }, [el('strong', { text: t.title }), t.description ? el('span', { class: 'adm-sub-line adm-pre', text: t.description }) : null,
           t.source === 'cliente' ? badge('dal cliente', 'info') : null,
           state.photoCount && state.photoCount[t.id] ? ' ' : null,
           state.photoCount && state.photoCount[t.id] ? badge(state.photoCount[t.id] + ' foto', 'muted') : null]),
-        el('td', null, [ticketSelect(t, 'category')]),
-        el('td', null, [statusSelect(t)]),
-        el('td', { text: fmtTime(t.closed_at) })
+        el('td', { 'data-label': 'Categoria' }, [ticketSelect(t, 'category')]),
+        el('td', { 'data-label': 'Stato' }, [statusSelect(t)]),
+        el('td', { 'data-label': 'Chiuso il', text: fmtTime(t.closed_at) })
       ]));
     });
     $('#ticketEmpty').hidden = rows.length > 0;
@@ -1320,9 +1320,9 @@
     '/privacy-policy': 'Privacy policy', '/cookie-policy': 'Cookie policy' };
   var VIS_DEVICES = { telefono: 'Telefono', tablet: 'Tablet', computer: 'Computer' };
   var visDays = 7;
-  var nf = new Intl.NumberFormat('it-IT');
-  var dfShort = new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'short', timeZone: 'UTC' });
-  var dfMonth = new Intl.DateTimeFormat('it-IT', { month: 'short', year: '2-digit', timeZone: 'UTC' });
+  var visNum = new Intl.NumberFormat('it-IT');
+  var visDayFmt = new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+  var visMonthFmt = new Intl.DateTimeFormat('it-IT', { month: 'short', year: '2-digit', timeZone: 'UTC' });
   function visChange(now, before) {
     if (!before) return now ? 'prima: 0' : '';
     var d = Math.round((now - before) / before * 100);
@@ -1338,7 +1338,7 @@
       var fill = el('span', { class: 'adm-vis__fill' }); fill.style.width = Math.max(3, r.n / max * 100) + '%';
       ul.appendChild(el('li', null, [
         el('span', { class: 'adm-vis__name', text: labelOf(r.key) }),
-        el('strong', { text: nf.format(r.n) }),
+        el('strong', { text: visNum.format(r.n) }),
         el('span', { class: 'adm-vis__bar', 'aria-hidden': 'true' }, [fill])
       ]));
     });
@@ -1363,7 +1363,7 @@
     stats.textContent = '';
     cards.forEach(function (c) {
       stats.appendChild(el('div', { class: 'adm-stat' }, [
-        el('span', { class: 'adm-stat__n', text: nf.format(c.n || 0) }),
+        el('span', { class: 'adm-stat__n', text: visNum.format(c.n || 0) }),
         el('span', { class: 'adm-stat__l', text: c.l }),
         c.sub ? el('span', { class: 'adm-vis__sub', text: c.sub }) : null
       ]));
@@ -1378,7 +1378,7 @@
       var bars = el('div', { class: 'adm-vis__bars', role: 'img', 'aria-label': 'Visitatori ' + (bucket === 'month' ? 'per mese' : 'per giorno') });
       var every = Math.ceil(series.length / (innerWidth < 600 ? 5 : 10));
       series.forEach(function (x, i) {
-        var label = bucket === 'month' ? dfMonth.format(dayDate(x.b)) : dfShort.format(dayDate(x.b));
+        var label = bucket === 'month' ? visMonthFmt.format(dayDate(x.b)) : visDayFmt.format(dayDate(x.b));
         var col = el('div', { class: 'adm-vis__col', title: label + ': ' + x.visitors + ' visitatori, ' + x.views + ' pagine viste' });
         var bar = el('span', { class: 'adm-vis__barv' }); bar.style.height = 'calc((100% - 46px) * ' + (x.visitors / max).toFixed(4) + ')';   // 46px: numero e data
         col.appendChild(el('span', { class: 'adm-vis__val', text: x.visitors ? String(x.visitors) : '' }));

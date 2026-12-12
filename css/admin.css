@@ -494,3 +494,68 @@ select.adm-input { appearance: auto; }
 @media (max-width: 575.98px) { .rc-tour__list li { grid-template-columns: 28px minmax(0, 1fr); } .rc-tour__km, .rc-tour__list .adm-actions { grid-column: 2; } }
 .rc-item--cust { border-color: #a78bfa; }
 .rc-item--cust.is-tour { border-color: #22c55e; }
+
+/* ---------- telefono: niente deve allargare la pagina oltre lo schermo ---------- */
+.adm-top, .adm-main { max-width: 100vw; }
+.adm-main { overflow-x: clip; }
+@media (max-width: 760px) {
+  .adm { font-size: 14px; }
+  .adm-h2 { font-size: 20px; }
+  .adm-top { gap: 10px; padding: 10px var(--gutter); }
+  .adm-brand { gap: 10px; }
+  .adm-brand svg { width: 58px; }
+  .adm-brand__sep { height: 20px; }
+  .adm-brand__app span { font-size: 13px; }
+  .adm-user { margin-left: auto; }
+  .adm-user #userEmail { display: none; }
+  /* sezioni su una riga che scorre di lato, sotto il logo */
+  .adm-tabs { order: 3; flex: 1 0 100%; overflow-x: auto; scrollbar-width: none; margin: 0 calc(-1 * var(--gutter)); padding: 2px var(--gutter); }
+  .adm-tabs::-webkit-scrollbar { display: none; }
+  .adm-tabs .pill { flex: 0 0 auto; padding: 7px 14px; font-size: 13px; }
+  .adm-user .pill { padding: 6px 12px; font-size: 13px; }
+  .adm-main { padding: 16px var(--gutter) 48px; gap: 16px; }
+  .adm-card { padding: 18px 16px; border-radius: 18px; gap: 12px; }
+  .adm-stats, .adm-stats--5 { gap: 8px; }
+  .adm-stat { padding: 12px 14px; border-radius: 14px; }
+  .adm-stat__n { font-size: 26px; }
+  .adm-tax__stats, .adm-tax__stats--4 { gap: 8px; }
+}
+@media (max-width: 560px) {
+  /* riepilogo: 5 numeri in 3 colonne strette invece di riquadri giganti */
+  .adm-stats--5 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .adm-stats--5 .adm-stat { padding: 10px; }
+  .adm-stats--5 .adm-stat__n { font-size: 22px; }
+  .adm-stats--5 .adm-stat__l { font-size: 12px; line-height: 1.25; }
+  .adm-tax__stats, .adm-tax__stats--4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .adm-tax__stats .adm-stat__n { font-size: 22px; }
+  .adm-bar .adm-input--auto { flex: 1 1 140px; min-width: 0; }
+  .adm-bar .pill { flex: 1 1 auto; }
+}
+/* Clienti e Ticket: sul telefono ogni riga diventa una scheda, niente scorrimento di lato */
+@media (max-width: 760px) {
+  .adm-table-wrap:has(.adm-table--cards) { overflow: visible; border: 0; border-radius: 0; }
+  .adm-table--cards { min-width: 0; }
+  .adm-table--cards thead { display: none; }
+  .adm-table--cards, .adm-table--cards tbody { display: block; }
+  .adm-table--cards tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; padding: 14px; margin-bottom: 10px; border: 1px solid var(--rule); border-radius: 16px; background: var(--bg-2); }
+  .adm-table--cards tbody tr:hover { background: var(--bg-2); }
+  .adm-table--cards td { display: block; min-width: 0; padding: 0; border: 0; }
+  .adm-table--cards td::before { content: attr(data-label); display: block; margin-bottom: 2px; font-size: 12px; color: var(--muted); }
+  .adm-table--cards td:first-child, .adm-table--cards td.adm-td--wide { grid-column: 1 / -1; }
+  .adm-table--cards td:first-child::before { display: none; }
+  .adm-table--cards td:first-child .adm-link { font-size: 17px; font-weight: 500; }
+  .adm-table--cards tr.is-attention { box-shadow: inset 3px 0 0 #f5c451; }
+  .adm-table--cards tr.is-attention td:first-child { box-shadow: none; }
+  .adm-table--cards select { width: 100%; }
+  #ticketRows td:first-child::before { display: block; }
+  #ticketRows td:first-child { grid-column: auto; }
+}
+/* telefono: righe dei registri in colonna, titoli del Fatturato più piccoli */
+@media (max-width: 575.98px) {
+  .adm-log__row { flex-direction: column; align-items: stretch; }
+  .adm-log__ctl { justify-content: flex-start; flex: 1 1 auto; }
+  .adm-log__ctl .adm-input--auto { flex: 1 1 140px; min-width: 0; }
+  #revMonth, #workMonth, .adm-rev__calhead .adm-h2 { font-size: 20px; }
+  .adm-rev__dayhead strong { font-size: 18px; }
+  .adm-rev__calhead { gap: 6px; }
+}
