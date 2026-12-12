@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <!-- sicurezza: solo codice di questo sito e delle librerie indicate (se aggiungi Google Analytics o altro, va aggiunto qui) -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-hashes' 'sha256-1jAmyYXcRq6zFldLe/GCgIDJBiOONdXjTLgEFMDnDSM='; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/ https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/; object-src 'none'; base-uri 'none'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-hashes' 'sha256-1jAmyYXcRq6zFldLe/GCgIDJBiOONdXjTLgEFMDnDSM='; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/ https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/ https://thdrceezrtwdxeqaglib.supabase.co http://127.0.0.1:54321; object-src 'none'; base-uri 'none'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Privacy Policy | Noifla Digital Studio</title>
   <meta name="description" content="Informativa privacy di Noifla Digital Studio ai sensi del Regolamento UE 2016/679.">
@@ -54,8 +54,11 @@
           il tuo codice amico, chi ti ha presentato e i premi della promo «Porta un amico», l'eventuale pacchetto annuale.</li>
           <li><strong>Dati di navigazione</strong>: dati tecnici raccolti automaticamente dai server che ospitano il
           sito (indirizzo IP, browser, data e ora di accesso), usati per farlo funzionare e proteggerlo.</li>
-          <li><strong>Dati statistici</strong>: solo se accetti i cookie analitici, dati aggregati sull'uso del sito
-          raccolti tramite Google Analytics (vedi la <a href="cookie-policy.html">Cookie Policy</a>).</li>
+          <li><strong>Statistiche di visita</strong>: un contatore anonimo, senza cookie, registra le pagine viste, il sito
+          di provenienza (es. Google o Instagram), il tipo di dispositivo e i clic su «Richiedi un preventivo» e WhatsApp.
+          L'indirizzo IP non viene salvato: serve solo, insieme al browser, a calcolare un codice anonimo che cambia ogni
+          giorno, così una persona non si può riconoscere né seguire da un giorno all'altro
+          (vedi la <a href="cookie-policy.html">Cookie Policy</a>).</li>
         </ul>
 
         <h2>3. Perché li trattiamo e su quale base giuridica</h2>
@@ -72,8 +75,8 @@
                 <td>Obbligo di legge (art. 6.1.c GDPR)</td></tr>
             <tr><td>Sicurezza e funzionamento tecnico del sito</td>
                 <td>Legittimo interesse (art. 6.1.f GDPR)</td></tr>
-            <tr><td>Statistiche di visita (Google Analytics)</td>
-                <td>Consenso, revocabile in qualsiasi momento (art. 6.1.a GDPR)</td></tr>
+            <tr><td>Statistiche di visita anonime, per capire quali pagine funzionano e da dove arrivano i visitatori</td>
+                <td>Legittimo interesse (art. 6.1.f GDPR)</td></tr>
           </tbody>
         </table>
         </div>
@@ -91,9 +94,9 @@
         <ul>
           <li>hosting del sito: Cloudflare Pages (Cloudflare, Inc.);</li>
           <li>WhatsApp / Meta, per le conversazioni avviate dal modulo;</li>
-          <li>Google, per le statistiche (solo con il tuo consenso) e per i caratteri tipografici (Google Fonts);</li>
+          <li>Google, per i caratteri tipografici (Google Fonts);</li>
           <li>jsDelivr, la rete che distribuisce i file grafici e le animazioni del sito (Bootstrap e GSAP);</li>
-          <li>Supabase Inc., per il database del gestionale e dell'area clienti (server nell'Unione Europea);</li>
+          <li>Supabase Inc., per il database del gestionale, dell'area clienti e delle statistiche di visita (server nell'Unione Europea);</li>
           <li>Stripe Payments Europe Ltd., per l'incasso dei canoni con carta o addebito SEPA: tratta i dati di pagamento
           (carta, IBAN, nome, email, indirizzo di fatturazione) anche come titolare autonomo per gli obblighi antiriciclaggio e antifrode;</li>
           <li>Resend Inc., per le email di avviso che riceviamo quando invii una richiesta dall'area clienti;</li>
@@ -111,7 +114,7 @@
           <li>Dati del contratto e dei contenuti del sito: per tutta la durata dell'abbonamento e fino a 12 mesi
           dopo la disdetta, poi vengono cancellati.</li>
           <li>Fatture e documenti contabili: 10 anni, come previsto dalla legge.</li>
-          <li>Dati statistici: 14 mesi (impostazione di conservazione di Google Analytics). <span class="todo">[verifica nelle impostazioni GA4]</span></li>
+          <li>Statistiche di visita anonime: 26 mesi, poi vengono cancellate automaticamente.</li>
         </ul>
 
         <h2>8. I tuoi diritti</h2>
@@ -155,6 +158,6 @@
   </div>
 </div>
 
-<script src="js/main.js?v=10" defer></script>
+<script src="js/main.js?v=15" defer></script>
 </body>
 </html>

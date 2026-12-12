@@ -75,6 +75,29 @@
     if (stored) apply(stored); else setTimeout(show, 1500);
   })();
 
+  /* ---------- visite: contatore anonimo, senza cookie (sezione «Visite» del gestionale) ---------- */
+  (function visits() {
+    var local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+    var url = (local ? 'http://127.0.0.1:54321' : 'https://thdrceezrtwdxeqaglib.supabase.co') + '/functions/v1/track';
+    try { if (localStorage.getItem('noifla_no_track') === '1') return; } catch (e) { /* storage non disponibile: si conta */ }
+    var utm = '';
+    try { utm = new URLSearchParams(location.search).get('utm_source') || ''; } catch (e) { /* niente */ }
+    function send(kind) {
+      var body = JSON.stringify({ k: kind, p: location.pathname, r: kind === 'view' ? document.referrer : location.href, u: kind === 'view' ? utm : '', w: innerWidth });
+      try {
+        if (navigator.sendBeacon && navigator.sendBeacon(url, new Blob([body], { type: 'text/plain' }))) return;
+        fetch(url, { method: 'POST', body: body, mode: 'no-cors', keepalive: true, headers: { 'Content-Type': 'text/plain' } });
+      } catch (e) { /* il conteggio non deve mai bloccare il sito */ }
+    }
+    send('view');
+    document.addEventListener('click', function (e) {
+      var t = e.target.closest && e.target.closest('[data-contact], a[href*="wa.me/"]');
+      if (t) send(t.hasAttribute('data-contact') ? 'preventivo' : 'whatsapp');
+    }, true);
+    var form = $('#contactForm');
+    if (form) form.addEventListener('submit', function () { if (form.checkValidity()) send('richiesta'); });
+  })();
+
   if (!N || !N.mockups) return; // pagine legali: basta il banner
 
   /* ---------- nav: sparisce scendendo, torna risalendo ---------- */

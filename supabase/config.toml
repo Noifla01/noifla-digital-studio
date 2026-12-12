@@ -343,3 +343,7 @@ s3_secret_key = "env(S3_SECRET_KEY)"
 
 [functions.ticket-photos]
 verify_jwt = false
+
+# contatore visite: lo chiamano le pagine pubbliche, i visitatori non hanno un login
+[functions.track]
+verify_jwt = false

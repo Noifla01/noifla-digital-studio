@@ -410,6 +410,34 @@ select.adm-input { appearance: auto; }
 .adm-health__bar { display: inline-block; width: 120px; height: 8px; margin-right: 8px; vertical-align: middle; border-radius: 999px; background: var(--bg); border: 1px solid var(--rule); overflow: hidden; }
 .adm-health__fill { display: block; height: 100%; background: #f5c451; }
 .adm-work-sum__weeks { min-width: 560px; }
+
+/* ---------- Visite del sito ---------- */
+.adm-vis { display: grid; gap: 16px; }
+.adm-vis__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.adm-vis__periods { display: flex; flex-wrap: wrap; gap: 6px; }
+.adm-vis__periods .pill.is-active { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.adm-vis__sub { font-size: var(--fs-small); color: var(--muted); }
+.adm-vis__chart .adm-h2, .adm-vis__cols .adm-h2 { margin: 0 0 12px; }
+.adm-vis__bars { display: flex; align-items: stretch; gap: 3px; height: 200px; overflow: hidden; }
+.adm-vis__col { flex: 1 1 0; min-width: 8px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; }
+.adm-vis__barv { display: block; width: 100%; min-height: 2px; max-width: 40px; border-radius: 4px 4px 0 0; background: var(--accent); }
+.adm-vis__val { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.adm-vis__tick { height: 14px; font-size: 11px; color: var(--muted); white-space: nowrap; }
+.adm-vis__cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.adm-vis__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.adm-vis__list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; align-items: baseline; }
+.adm-vis__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.adm-vis__list strong { font-variant-numeric: tabular-nums; }
+.adm-vis__bar { grid-column: 1 / -1; height: 6px; border-radius: 999px; background: var(--bg); border: 1px solid var(--rule); overflow: hidden; }
+.adm-vis__fill { display: block; height: 100%; background: var(--accent); }
+@media (max-width: 900px) { .adm-vis__cols { grid-template-columns: 1fr; } }
+@media (max-width: 600px) {
+  .adm-vis__bars { height: 160px; gap: 2px; }
+  .adm-vis__col { min-width: 3px; }
+  .adm-vis__val { display: none; }
+  .adm-vis .adm-tax__stats--4 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .adm-vis .adm-stat__n { font-size: 24px; }
+}
 .adm-work-sum__times p, .adm-work-sum__due p { margin: 0; }
 .adm-work-sum__times, .adm-work-sum__due { display: grid; gap: 8px; }
 .adm-work-sum__due .adm-h3 { margin: 0; }

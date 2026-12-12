@@ -127,6 +127,8 @@
       return;
     }
     $('#userEmail').textContent = session.user.email || '';
+    // le tue visite al sito da questo browser non contano nella sezione «Visite»
+    try { localStorage.setItem('noifla_no_track', '1'); } catch (e) { /* storage non disponibile */ }
     show('#viewApp');
     await refreshAll();
     await openFromLink();
@@ -1313,6 +1315,95 @@
       'Disdette in 12 mesi: clienti il cui ultimo periodo pagato è finito nei 12 mesi fino a ' + monthName + ', sui clienti medi del periodo. Quanto vale un cliente: canone medio per i mesi che in media resta.' }));
   }
 
+  /* ---------- visite del sito (contatore anonimo, funzione «track») ---------- */
+  var VIS_PAGES = { '/': 'Home', '/pacchetto-annuale': 'Pacchetto annuale', '/porta-un-amico': 'Porta un amico', '/pagamento': 'Pagamento',
+    '/privacy-policy': 'Privacy policy', '/cookie-policy': 'Cookie policy' };
+  var VIS_DEVICES = { telefono: 'Telefono', tablet: 'Tablet', computer: 'Computer' };
+  var visDays = 7;
+  var nf = new Intl.NumberFormat('it-IT');
+  var dfShort = new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+  var dfMonth = new Intl.DateTimeFormat('it-IT', { month: 'short', year: '2-digit', timeZone: 'UTC' });
+  function visChange(now, before) {
+    if (!before) return now ? 'prima: 0' : '';
+    var d = Math.round((now - before) / before * 100);
+    return (d > 0 ? '+' : '') + d + '% rispetto a prima';
+  }
+  function visList(box, title, rows, labelOf, unit) {
+    box.textContent = '';
+    box.appendChild(el('h2', { class: 'adm-h2', text: title }));
+    if (!rows.length) { box.appendChild(el('p', { class: 'adm-muted', text: 'Ancora niente in questo periodo.' })); return; }
+    var max = rows.reduce(function (m, r) { return Math.max(m, r.n); }, 0) || 1;
+    var ul = el('ul', { class: 'adm-vis__list' });
+    rows.forEach(function (r) {
+      var fill = el('span', { class: 'adm-vis__fill' }); fill.style.width = Math.max(3, r.n / max * 100) + '%';
+      ul.appendChild(el('li', null, [
+        el('span', { class: 'adm-vis__name', text: labelOf(r.key) }),
+        el('strong', { text: nf.format(r.n) }),
+        el('span', { class: 'adm-vis__bar', 'aria-hidden': 'true' }, [fill])
+      ]));
+    });
+    box.appendChild(ul);
+    if (unit) box.appendChild(el('p', { class: 'adm-hint', text: unit }));
+  }
+  async function renderVisits() {
+    var to = todayIso(), from = addDays(to, -(visDays - 1)), bucket = visDays > 90 ? 'month' : 'day';
+    if (bucket === 'month') from = from.slice(0, 7) + '-01';
+    $$('#visPeriods [data-days]').forEach(function (b) { var on = +b.dataset.days === visDays; b.classList.toggle('is-active', on); b.setAttribute('aria-pressed', String(on)); });
+    var stats = $('#visStats');
+    var r = await sb.rpc('site_stats', { p_from: from, p_to: to, p_bucket: bucket });
+    if (r.error) { stats.textContent = ''; stats.appendChild(el('p', { class: 'adm-muted', text: 'Non riesco a leggere le visite: ' + r.error.message })); return; }
+    var s = r.data, p = s.prev || {};
+    var perVisitor = s.visitors ? s.views / s.visitors : 0;
+    var cards = [
+      { n: s.visitors, l: visDays === 1 ? 'visitatori oggi' : 'visitatori', sub: visChange(s.visitors, p.visitors) },
+      { n: s.views, l: 'pagine viste', sub: s.visitors ? perVisitor.toLocaleString('it-IT', { maximumFractionDigits: 1 }) + ' per visitatore' : '' },
+      { n: s.preventivo, l: 'preventivi aperti', sub: s.richiesta + (s.richiesta === 1 ? ' richiesta inviata' : ' richieste inviate') },
+      { n: s.whatsapp, l: 'clic su WhatsApp', sub: s.visitors ? Math.round((s.richiesta + s.whatsapp) / s.visitors * 100) + '% dei visitatori ti contatta' : '' }
+    ];
+    stats.textContent = '';
+    cards.forEach(function (c) {
+      stats.appendChild(el('div', { class: 'adm-stat' }, [
+        el('span', { class: 'adm-stat__n', text: nf.format(c.n || 0) }),
+        el('span', { class: 'adm-stat__l', text: c.l }),
+        c.sub ? el('span', { class: 'adm-vis__sub', text: c.sub }) : null
+      ]));
+    });
+
+    // grafico: visitatori per giorno (o per mese sui 12 mesi)
+    var chart = $('#visChart'); chart.textContent = '';
+    chart.appendChild(el('h2', { class: 'adm-h2', text: bucket === 'month' ? 'Visitatori per mese' : 'Visitatori per giorno' }));
+    var series = s.series || [], max = series.reduce(function (m, x) { return Math.max(m, x.visitors); }, 0);
+    if (!max) chart.appendChild(el('p', { class: 'adm-muted', text: 'Ancora nessuna visita in questo periodo.' }));
+    else {
+      var bars = el('div', { class: 'adm-vis__bars', role: 'img', 'aria-label': 'Visitatori ' + (bucket === 'month' ? 'per mese' : 'per giorno') });
+      var every = Math.ceil(series.length / (innerWidth < 600 ? 5 : 10));
+      series.forEach(function (x, i) {
+        var label = bucket === 'month' ? dfMonth.format(dayDate(x.b)) : dfShort.format(dayDate(x.b));
+        var col = el('div', { class: 'adm-vis__col', title: label + ': ' + x.visitors + ' visitatori, ' + x.views + ' pagine viste' });
+        var bar = el('span', { class: 'adm-vis__barv' }); bar.style.height = 'calc((100% - 46px) * ' + (x.visitors / max).toFixed(4) + ')';   // 46px: numero e data
+        col.appendChild(el('span', { class: 'adm-vis__val', text: x.visitors ? String(x.visitors) : '' }));
+        col.appendChild(bar);
+        var tick = el('span', { class: 'adm-vis__tick', text: (i % every === 0 || i === series.length - 1) ? label : '' });
+        if (i === 0) tick.style.alignSelf = 'flex-start';                       // la prima e l'ultima data restano dentro il riquadro
+        else if (i === series.length - 1) tick.style.alignSelf = 'flex-end';
+        col.appendChild(tick);
+        bars.appendChild(col);
+      });
+      chart.appendChild(bars);
+    }
+
+    visList($('#visPages'), 'Pagine più viste', (s.pages || []).map(function (x) { return { key: x.path, n: x.views }; }),
+      function (k) { return VIS_PAGES[k] || k; }, 'Pagine viste nel periodo.');
+    visList($('#visSources'), 'Da dove arrivano', (s.sources || []).map(function (x) { return { key: x.source, n: x.visitors }; }),
+      function (k) { return k === 'Diretto' ? 'Diretto o da un’app' : k; }, 'Visitatori entrati da fuori.');
+    visList($('#visDevices'), 'Dispositivi', (s.devices || []).map(function (x) { return { key: x.device, n: x.visitors }; }),
+      function (k) { return VIS_DEVICES[k] || k; }, 'Visitatori.');
+  }
+  $$('#visPeriods [data-days]').forEach(function (b) {
+    b.addEventListener('click', function () { visDays = +b.dataset.days; renderVisits(); });
+  });
+  $('#visReload').addEventListener('click', function () { renderVisits(); });
+
   /* ---------- schede principali ---------- */
   function showView(v) {
     state.view = v;
@@ -1320,7 +1411,9 @@
     $('#paneClients').hidden = v !== 'clients';
     $('#paneTickets').hidden = v !== 'tickets';
     $('#paneRevenue').hidden = v !== 'revenue';
+    $('#paneVisits').hidden = v !== 'visits';
     if (v === 'revenue') renderRevenue();
+    if (v === 'visits') renderVisits();
     markStats();
   }
   $$('.adm-tabs [data-view]').forEach(function (b) {
