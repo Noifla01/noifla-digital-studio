@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Demo: ordini online e comande | Noifla Digital Studio</title>
+  <meta name="description" content="Prova come funziona un sistema di ordini online per ristoranti: il cliente ordina dal sito, l'ordine arriva in cucina e la comanda esce dalla stampante. Demo di un gestionale su misura Noifla.">
+  <meta name="robots" content="index, follow">
+  <meta name="theme-color" content="#0c0d0f">
+  <link rel="icon" href="images/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500&family=Geist+Mono:wght@400;500&display=swap">
+  <link rel="stylesheet" href="css/demo-ordini.css?v=1">
+</head>
+<body>
+  <a class="skip" href="#app">Vai alla demo</a>
+
+  <header class="bar">
+    <a class="bar__brand" href="index.html#su-misura" aria-label="Noifla Digital Studio, torna ai gestionali su misura"><svg viewBox="0 0 214 64" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><g fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="butt" stroke-linejoin="miter"><path d="M4 24V60M4 41A15 15 0 0 1 34 41V60"/><circle cx="63" cy="42" r="17.5"/><path d="M95 26V60M95 7V16"/><path d="M117 60V17A10 10 0 0 1 127 7H136M106 27H134"/><path d="M148 4V60"/><circle cx="178" cy="42" r="17.5"/><path d="M195.5 24V60"/></g><rect class="bar__dot" x="204" y="53" width="7" height="7"/></svg></a>
+    <p class="bar__title">Demo: ordini online e comande</p>
+    <div class="bar__actions">
+      <button class="btn btn--ghost" type="button" data-reset>Ricomincia</button>
+      <a class="btn btn--primary" href="index.html#su-misura" id="backLink">Lo voglio per il mio locale</a>
+    </div>
+  </header>
+
+  <main id="app" class="app">
+    <section class="intro" aria-labelledby="intro-title">
+      <h1 class="intro__title" id="intro-title">Il cliente ordina dal tuo sito. La comanda esce in cucina.</h1>
+      <p class="intro__text">Ordina a sinistra come farebbe un cliente, poi gestisci l’ordine a destra come in cucina. Il ristorante e i piatti sono inventati e non si paga niente.</p>
+    </section>
+
+    <nav class="switch" aria-label="Vista della demo">
+      <button class="switch__opt" type="button" data-view="sito" aria-pressed="true">Sito del ristorante</button>
+      <button class="switch__opt" type="button" data-view="cucina" aria-pressed="false">Cucina <span class="switch__count" id="kitchenBadge" hidden>0</span></button>
+    </nav>
+
+    <div class="stage" id="stage" data-view="sito">
+
+      <!-- ============ SITO DEL RISTORANTE ============ -->
+      <section class="pane pane--site" aria-labelledby="site-title">
+        <div class="site">
+          <header class="site__head">
+            <h2 class="site__name" id="site-title">Trattoria La Bozza</h2>
+            <p class="site__meta">Cucina romagnola. Asporto e consegna a domicilio, ordini dalle 18:30 alle 22:30.</p>
+          </header>
+
+          <div class="site__body" id="siteBody">
+            <!-- menu -->
+            <div class="menu" id="menuView">
+              <div class="menu__cats" role="tablist" aria-label="Categorie del menu" id="menuCats"></div>
+              <div class="menu__list" id="menuList" role="tabpanel" aria-label="Piatti"><noscript><p class="menu__note">Per provare la demo serve JavaScript attivo nel browser.</p></noscript></div>
+              <p class="menu__note">Allergeni indicati per ogni piatto. Per intolleranze scrivilo nelle note.</p>
+            </div>
+
+            <!-- checkout -->
+            <form class="checkout" id="checkoutView" hidden novalidate>
+              <button class="link" type="button" id="backToMenu">Torna al menu</button>
+              <h3 class="checkout__title">Completa l’ordine</h3>
+
+              <fieldset class="field">
+                <legend class="field__label">Come lo vuoi</legend>
+                <div class="seg" id="typeSeg">
+                  <label class="seg__opt"><input type="radio" name="tipo" value="ritiro" checked><span>Ritiro al locale</span></label>
+                  <label class="seg__opt"><input type="radio" name="tipo" value="consegna"><span>Consegna a casa</span></label>
+                </div>
+              </fieldset>
+
+              <div class="field" id="addrField" hidden>
+                <label class="field__label" for="fAddr">Indirizzo di consegna</label>
+                <input class="input" id="fAddr" name="indirizzo" autocomplete="off" placeholder="Via e numero, città">
+                <span class="field__err" id="errAddr">Scrivi l’indirizzo per la consegna.</span>
+                <span class="field__hint">Consegna 2,50 €, ordine minimo 15 €.</span>
+              </div>
+
+              <fieldset class="field">
+                <legend class="field__label">Per che ora</legend>
+                <div class="slots" id="slots" aria-describedby="slotsHint"></div>
+                <span class="field__hint" id="slotsHint">Le fasce barrate sono già piene: il locale decide quanti ordini accettare ogni quarto d’ora.</span>
+              </fieldset>
+
+              <div class="field field--two">
+                <div>
+                  <label class="field__label" for="fName">Nome</label>
+                  <input class="input" id="fName" name="nome" autocomplete="off" required>
+                  <span class="field__err">Scrivi il nome per l’ordine.</span>
+                </div>
+                <div>
+                  <label class="field__label" for="fTel">Telefono</label>
+                  <input class="input" id="fTel" name="tel" inputmode="tel" autocomplete="off" required>
+                  <span class="field__err">Scrivi un numero per essere richiamato.</span>
+                </div>
+              </div>
+
+              <div class="field">
+                <label class="field__label" for="fNote">Note per la cucina (facoltative)</label>
+                <input class="input" id="fNote" name="note" autocomplete="off" placeholder="Es. senza cipolla, citofono Rossi">
+              </div>
+
+              <fieldset class="field">
+                <legend class="field__label">Pagamento</legend>
+                <div class="seg">
+                  <label class="seg__opt"><input type="radio" name="pagamento" value="online" checked><span>Online con carta</span></label>
+                  <label class="seg__opt"><input type="radio" name="pagamento" value="locale"><span>Al ritiro o alla consegna</span></label>
+                </div>
+                <span class="field__hint">Nella versione vera il pagamento online passa da Stripe e i soldi vanno direttamente al ristorante. Qui non si paga niente.</span>
+              </fieldset>
+
+              <div class="sum" id="sumBox"></div>
+              <p class="field__err field__err--form" id="errMin">L’ordine minimo per la consegna è 15 €.</p>
+              <button class="btn btn--primary btn--wide" type="submit" id="placeOrder">Invia l’ordine</button>
+            </form>
+
+            <!-- conferma -->
+            <div class="done" id="doneView" hidden tabindex="-1">
+              <h3 class="done__title" id="doneTitle"></h3>
+              <ol class="track" id="track">
+                <li data-step="nuovo">Ricevuto dalla cucina</li>
+                <li data-step="preparazione">In preparazione</li>
+                <li data-step="pronto" id="trackReady">Pronto</li>
+                <li data-step="chiuso" id="trackClosed">Ritirato</li>
+              </ol>
+              <p class="done__text" id="doneText"></p>
+              <button class="btn btn--ghost" type="button" id="newOrder">Fai un altro ordine</button>
+            </div>
+          </div>
+
+          <!-- carrello -->
+          <div class="cart" id="cartBar" hidden>
+            <button class="cart__btn" type="button" id="openCheckout">
+              <span class="cart__qty" id="cartQty">0</span>
+              <span class="cart__label">Vai all’ordine</span>
+              <span class="cart__total" id="cartTotal">0,00 €</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ CUCINA ============ -->
+      <section class="pane pane--kitchen" aria-labelledby="kitchen-title">
+        <div class="kitchen">
+          <header class="kitchen__head">
+            <h2 class="kitchen__title" id="kitchen-title">Ordini di stasera</h2>
+            <div class="kitchen__tools">
+              <label class="toggle"><input type="checkbox" id="autoPrint" checked><span class="toggle__track" aria-hidden="true"></span><span>Stampa la comanda quando accetti</span></label>
+              <button class="btn btn--ghost btn--sm" type="button" id="simulate">Simula un ordine</button>
+            </div>
+          </header>
+
+          <div class="kitchen__grid">
+            <div class="queue">
+              <div class="queue__filters" role="group" aria-label="Filtra gli ordini">
+                <button class="chip" type="button" data-filter="attivi" aria-pressed="true">Da fare <span id="cntAttivi">0</span></button>
+                <button class="chip" type="button" data-filter="chiusi" aria-pressed="false">Chiusi <span id="cntChiusi">0</span></button>
+              </div>
+              <ul class="queue__list" id="queue"></ul>
+              <div class="empty" id="queueEmpty">
+                <p class="empty__title">Nessun ordine da fare.</p>
+                <p class="empty__text">Ordina dal sito del ristorante, oppure usa «Simula un ordine», e lo vedi arrivare qui.</p>
+              </div>
+            </div>
+
+            <aside class="printer" aria-labelledby="printer-title">
+              <h3 class="printer__title" id="printer-title">Stampante delle comande</h3>
+              <div class="printer__body">
+                <div class="printer__slot" aria-hidden="true"></div>
+                <div class="printer__paper" id="paper" aria-live="polite">
+                  <p class="printer__idle" id="paperIdle">Accetta un ordine e la comanda esce qui.</p>
+                </div>
+              </div>
+              <p class="printer__note">Nella versione vera la comanda esce da una stampante termica collegata a internet, oppure arriva sul programma di cassa se lo permette.</p>
+            </aside>
+          </div>
+          <p class="sr" aria-live="assertive" id="kitchenLive"></p>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="foot">
+    <p>Demo di un gestionale su misura di <a class="link" href="index.html#su-misura">Noifla Digital Studio</a>. Gli ordini restano solo in questo browser. <button class="link" type="button" data-reset>Cancella gli ordini e ricomincia</button></p>
+  </footer>
+
+  <script src="js/demo-ordini.js?v=1" defer></script>
+</body>
+</html>

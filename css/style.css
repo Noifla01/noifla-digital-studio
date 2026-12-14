@@ -255,7 +255,7 @@ html.anim .hero__content > *, html.anim .hero__work, html.anim .hero__fact { vis
 .custom__list { margin: 16px 0 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 8px; }
 .custom__list li { font-size: 15px; color: var(--ink); padding: 6px 12px; border: 1px solid var(--rule); border-radius: 99px; }
 .custom__list + p { margin-top: 18px; }
-.custom .pill { margin-top: 22px; }
+.custom__actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
 @media (max-width: 860px) {
   .services__grid { grid-template-columns: 1fr; gap: 18px; }
   .services__text p { font-size: 17px; }
