@@ -303,6 +303,7 @@
       // il testo precompilato segue l'ultimo pulsante cliccato; se il cliente ha scritto qualcosa di suo, non lo tocchiamo
       if (topic && (!msg.value.trim() || msg.value === autoMsg)) {
         autoMsg = /^(Piano|Pacchetto) /.test(topic) ? 'Mi interessa il ' + topic + (/^Pacchetto/.test(topic) ? ' (12 mesi a prezzo scontato).' : '.')
+          : topic === 'Gestionale su misura' ? 'Mi interessa un gestionale su misura. Mi servirebbe per: '
           : 'Mi interessa un sito come il concept "' + topic + '".';
         msg.value = autoMsg;
       }

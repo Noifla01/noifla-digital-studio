@@ -36,7 +36,7 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
   <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500&display=swap" onload="this.onload=null;this.rel='stylesheet'">
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500&display=swap"></noscript>
-  <link rel="stylesheet" href="css/style.css?v=19">
+  <link rel="stylesheet" href="css/style.css?v=20">
 
   <script type="application/ld+json">
   {
@@ -83,7 +83,8 @@
           { "@type": "Question", "name": "Posso cambiare piano?", "acceptedAnswer": { "@type": "Answer", "text": "Sì, puoi passare da un piano all'altro in qualsiasi momento." } },
           { "@type": "Question", "name": "Il dominio è mio?", "acceptedAnswer": { "@type": "Answer", "text": "Sì, è registrato a tuo nome. Se vai via ti do gratis il codice di trasferimento." } },
           { "@type": "Question", "name": "Posso pagare un anno in anticipo?", "acceptedAnswer": { "@type": "Answer", "text": "Sì, con il pacchetto annuale: paghi 12 mesi in una volta sola a prezzo scontato. Completo 499€ invece di 588€, Base 299€ invece di 348€. Le modifiche restano quelle del tuo piano: 3 al mese incluse con il Completo, a parte a 20€/ora con il Base. Il pacchetto non è rimborsabile." } },
-          { "@type": "Question", "name": "Come funziona «Porta un amico»?", "acceptedAnswer": { "@type": "Answer", "text": "Se un cliente ti ha consigliato Noifla, scrivi il suo codice amico quando chiedi il preventivo. Quando paghi il primo canone, il secondo mese è gratis per te e un mese è gratis anche per lui." } }
+          { "@type": "Question", "name": "Come funziona «Porta un amico»?", "acceptedAnswer": { "@type": "Answer", "text": "Se un cliente ti ha consigliato Noifla, scrivi il suo codice amico quando chiedi il preventivo. Quando paghi il primo canone, il secondo mese è gratis per te e un mese è gratis anche per lui." } },
+          { "@type": "Question", "name": "Fai anche gestionali o app?", "acceptedAnswer": { "@type": "Answer", "text": "Sì, su preventivo: prenotazioni, ordini, schede clienti, aree riservate e altro. Paghi il 40% per iniziare e il resto quando lo hai provato e approvato; i servizi tecnici sono compresi nel prezzo. Dopo la consegna c’è un canone, mensile o annuale." } }
         ]
       }
     ]
@@ -312,8 +313,31 @@
       </section>
     </div>
     <div class="plans__foot">
-      <p class="extras"><strong>Extra una tantum</strong> <span>Rifacimento totale <b>499€</b></span> <span>Riscatto del codice <b>499€</b></span></p>
+      <p class="extras"><strong>Extra una tantum</strong> <span>Rifacimento totale <b>499€</b></span> <span>Riscatto del codice <b>499€</b></span> <span>Gestionali su misura <a class="ul" href="#su-misura">su preventivo</a></span></p>
       <p class="plans__vat">Prezzi senza IVA: operazioni in regime forfettario (art. 1, commi 54-89, L. 190/2014).</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ GESTIONALI SU MISURA ============ -->
+<section class="sec services custom" id="su-misura" aria-labelledby="custom-title">
+  <div class="wrap services__grid">
+    <div>
+      <h2 class="sec__title" id="custom-title">Gestionali su misura.</h2>
+      <p class="sec__sub">Solo su preventivo.</p>
+    </div>
+    <div class="services__text">
+      <p>Oltre ai siti realizzo gestionali e piccole app web su misura: strumenti che usate tu e chi lavora con te, ogni giorno, dal computer o dal telefono.</p>
+      <ul class="custom__list">
+        <li>prenotazioni e appuntamenti</li>
+        <li>ordini e asporto</li>
+        <li>schede clienti, scadenze e incassi</li>
+        <li>area riservata per i tuoi clienti, con richieste e documenti</li>
+        <li>listini e piccolo magazzino</li>
+      </ul>
+      <p>È lo stesso lavoro che ho fatto per Noifla: il mio gestionale tiene clienti, pagamenti, richieste e appuntamenti, e lo uso ogni giorno anche dal telefono.</p>
+      <p><b>Come funziona.</b> Prima scriviamo insieme cosa deve fare, poi ricevi un preventivo con prezzo, tempi e canone. Paghi il 40% per iniziare e il resto quando lo hai provato e approvato. Database, hosting e servizi tecnici li attivo io e sono compresi nel prezzo: non devi aprire account né pagare altri fornitori. Dopo la consegna c’è un canone, mensile o annuale come concordiamo, per aggiornamenti, backup e assistenza.</p>
+      <button class="pill pill--solid" type="button" data-contact="Gestionale su misura">Chiedi un preventivo <span class="arrow" aria-hidden="true">→</span></button>
     </div>
   </div>
 </section>
@@ -351,6 +375,10 @@
         <div class="accordion-item">
           <h3 class="accordion-header"><button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq5" aria-expanded="false" aria-controls="faq5">Come funziona «Porta un amico»?</button></h3>
           <div id="faq5" class="accordion-collapse collapse" data-bs-parent="#faqList"><div class="accordion-body">Se un cliente ti ha consigliato Noifla, scrivi il suo codice amico quando chiedi il preventivo. Quando paghi il primo canone, il secondo mese è gratis per te e un mese è gratis anche per lui. <a class="ul" href="porta-un-amico.html">Regolamento</a></div></div>
+        </div>
+        <div class="accordion-item">
+          <h3 class="accordion-header"><button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq7" aria-expanded="false" aria-controls="faq7">Fai anche gestionali o app?</button></h3>
+          <div id="faq7" class="accordion-collapse collapse" data-bs-parent="#faqList"><div class="accordion-body">Sì, su preventivo: prenotazioni, ordini, schede clienti, aree riservate e altro. Paghi il 40% per iniziare e il resto quando lo hai provato e approvato; i servizi tecnici sono compresi nel prezzo. Dopo la consegna c’è un canone, mensile o annuale. <a class="ul" href="#su-misura">Come funziona</a></div></div>
         </div>
       </div>
     </div>
@@ -469,6 +497,6 @@
 <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/gsap.min.js" integrity="sha384-3vCAhD+a3BOliP3QqjQINn6ZWiZxoqu0WFxX5ZQZgqekDZuSb1mJBrrLMmu94H8f" crossorigin="anonymous" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/ScrollTrigger.min.js" integrity="sha384-H2WL1iy/jKQQ7MTHU2hskZKNHTYWWD/KgKE1vCNnaWY8An2ESTh23KN/fTp8XS3j" crossorigin="anonymous" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/SplitText.min.js" integrity="sha384-e98MX/fxZrUXA/6T+aCptryLfHgR2FpEmWxDbbPloHT0Qg79dEXKdLJ/iwD2lzxs" crossorigin="anonymous" defer></script>
-<script src="js/main.js?v=15" defer></script>
+<script src="js/main.js?v=16" defer></script>
 </body>
 </html>
