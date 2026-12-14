@@ -289,6 +289,20 @@
   })();
 
   /* ---------- contatto: modale Bootstrap che apre WhatsApp con il messaggio pronto ---------- */
+  /* ---------- prezzi: interruttore mensile / annuale ---------- */
+  (function billing() {
+    var box = $('#prezzi');
+    if (!box) return;
+    var opts = box.querySelectorAll('[data-billing]');
+    Array.prototype.forEach.call(opts, function (b) {
+      b.addEventListener('click', function () {
+        var year = b.getAttribute('data-billing') === 'year';
+        box.classList.toggle('is-annual', year);
+        Array.prototype.forEach.call(opts, function (o) { o.setAttribute('aria-pressed', String(o === b)); });
+      });
+    });
+  })();
+
   (function contact() {
     var el = $('#contact');
     if (!el) return;

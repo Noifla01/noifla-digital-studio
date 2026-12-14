@@ -7,7 +7,7 @@
   <script>if(!matchMedia('(prefers-reduced-motion: reduce)').matches){document.documentElement.classList.add('anim');setTimeout(function(){document.documentElement.classList.remove('anim')},2500)}</script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Noifla Digital Studio · Siti per le attività di Ravenna, da 29€ al mese</title>
-  <meta name="description" content="Siti per le attività di Ravenna, fatti e aggiornati da me. Da 29€ al mese con dominio e hosting, bozza gratis in 2 giorni lavorativi, nessun vincolo.">
+  <meta name="description" content="Siti per le attività di Ravenna, fatti e aggiornati da me. Da 29€ al mese con dominio e hosting, paghi solo se la bozza ti piace, online in 2 giorni lavorativi, nessun vincolo.">
   <meta name="theme-color" content="#0c0d0f">
   <meta name="color-scheme" content="dark">
   <!-- TODO: con il dominio definitivo aggiornare canonical, og:url, og:image, JSON-LD, sitemap.xml e robots.txt -->
@@ -36,7 +36,7 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
   <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500&display=swap" onload="this.onload=null;this.rel='stylesheet'">
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500&display=swap"></noscript>
-  <link rel="stylesheet" href="css/style.css?v=20">
+  <link rel="stylesheet" href="css/style.css?v=21">
 
   <script type="application/ld+json">
   {
@@ -127,7 +127,7 @@
     </figure>
   </div>
   <dl class="hero__facts wrap" aria-label="In breve">
-    <div class="hero__fact"><dt>2 giorni lavorativi</dt><dd>per vedere la prima bozza</dd></div>
+    <div class="hero__fact"><dt>2 giorni lavorativi</dt><dd>per avere il sito online, da quando approvi la bozza</dd></div>
     <div class="hero__fact"><dt>Da 29€ al mese</dt><dd>dominio, hosting e SSL compresi</dd></div>
     <div class="hero__fact"><dt>Nessun vincolo</dt><dd>disdici quando vuoi, senza penali</dd></div>
   </dl>
@@ -253,8 +253,8 @@
       <h3 class="about__how-title">Come funziona</h3>
       <ol class="timeline">
         <li class="timeline__item"><h4 class="timeline__t">Mi racconti la tua attività</h4><p class="timeline__d">Due messaggi su WhatsApp bastano: cosa fai, chi sono i tuoi clienti, cosa devono trovare.</p></li>
-        <li class="timeline__item"><h4 class="timeline__t">Ti mando la bozza</h4><p class="timeline__d">In 2 giorni lavorativi, su un link di anteprima. Fino a qui non paghi nulla.</p></li>
-        <li class="timeline__item"><h4 class="timeline__t">La sistemiamo insieme</h4><p class="timeline__d">Fino a 3 giri di revisione. Quando ti piace, paghi il primo canone e va online.</p></li>
+        <li class="timeline__item"><h4 class="timeline__t">Ti mando la bozza</h4><p class="timeline__d">Su un link di anteprima, solo per te. Fino a qui non paghi nulla.</p></li>
+        <li class="timeline__item"><h4 class="timeline__t">La sistemiamo insieme</h4><p class="timeline__d">Fino a 3 giri di revisione. Quando ti piace, paghi il primo canone e in 2 giorni lavorativi è online.</p></li>
         <li class="timeline__item"><h4 class="timeline__t">Lo tengo aggiornato io</h4><p class="timeline__d">Nuovi orari, menu o prezzi: me li scrivi e li cambio. Con il Piano Completo, 3 modifiche al mese.</p></li>
       </ol>
     </div>
@@ -271,11 +271,16 @@
       </div>
       <button class="ul plans__compare" type="button" data-bs-toggle="modal" data-bs-target="#compare">Confronta i piani nel dettaglio</button>
     </header>
+    <div class="billing" role="group" aria-label="Come vuoi pagare">
+      <button class="billing__opt" type="button" data-billing="month" aria-pressed="true">Mensile</button>
+      <button class="billing__opt" type="button" data-billing="year" aria-pressed="false">Annuale <span class="billing__save">fino a −15%</span></button>
+    </div>
     <div class="plans__grid">
       <article class="plan plan--main" aria-labelledby="plan-full">
         <p class="plan__note">Con le modifiche incluse</p>
         <h3 class="plan__name" id="plan-full">Piano Completo</h3>
-        <p class="plan__price">49€<span>/mese</span></p>
+        <p class="plan__price"><b class="is-month">49€<span>/mese</span></b><b class="is-year">499€<span>/anno</span></b></p>
+        <p class="plan__save is-year"><s>588€</s> per 12 mesi · <strong>risparmi 15%</strong></p>
         <ul class="plan__list">
           <li class="is-yes"><span class="visually-hidden">Incluso: </span>Realizzazione del sito, fino a 5 pagine o sezioni</li>
           <li class="is-yes"><span class="visually-hidden">Incluso: </span>Dominio .it o .com a tuo nome, hosting cloud e SSL</li>
@@ -283,19 +288,22 @@
           <li class="is-yes"><span class="visually-hidden">Incluso: </span>Fino a 3 modifiche al mese</li>
           <li class="is-yes"><span class="visually-hidden">Incluso: </span>Aggiornamenti tecnici e di sicurezza</li>
         </ul>
-        <button class="pill pill--solid pill--lg plan__cta" type="button" data-contact="Piano Completo">Scegli il Completo</button>
+        <button class="pill pill--solid pill--lg plan__cta is-month" type="button" data-contact="Piano Completo">Scegli il Completo</button>
+        <button class="pill pill--solid pill--lg plan__cta is-year" type="button" data-contact="Pacchetto annuale Completo">Scegli il Completo annuale</button>
       </article>
       <article class="plan" aria-labelledby="plan-base">
         <p class="plan__note">Per chi aggiorna raramente</p>
         <h3 class="plan__name" id="plan-base">Piano Base</h3>
-        <p class="plan__price">29€<span>/mese</span></p>
+        <p class="plan__price"><b class="is-month">29€<span>/mese</span></b><b class="is-year">299€<span>/anno</span></b></p>
+        <p class="plan__save is-year"><s>348€</s> per 12 mesi · <strong>risparmi 14%</strong></p>
         <ul class="plan__list">
           <li class="is-yes"><span class="visually-hidden">Incluso: </span>Realizzazione del sito, fino a 5 pagine o sezioni</li>
           <li class="is-yes"><span class="visually-hidden">Incluso: </span>Dominio, hosting cloud e SSL</li>
           <li class="is-no"><span class="visually-hidden">Non incluso: </span>SEO di base e Google Business</li>
           <li class="is-no"><span class="visually-hidden">Non incluso: </span>Manutenzione: modifiche a 20€/ora</li>
         </ul>
-        <button class="pill pill--lg plan__cta" type="button" data-contact="Piano Base">Scegli il Base</button>
+        <button class="pill pill--lg plan__cta is-month" type="button" data-contact="Piano Base">Scegli il Base</button>
+        <button class="pill pill--lg plan__cta is-year" type="button" data-contact="Pacchetto annuale Base">Scegli il Base annuale</button>
       </article>
     </div>
     <div class="plans__dots" aria-hidden="true"><i class="is-active"></i><i></i></div>
@@ -384,7 +392,7 @@
     </div>
     <div class="close__contact">
       <h2 class="close__title">Scrivimi, ti rispondo io.</h2>
-      <p class="close__lead">Rispondo entro 24 ore. Ti chiedo che attività hai, cosa deve trovare chi ti cerca e se hai già logo e foto. In 2 giorni lavorativi ti mando la prima bozza, con 3 giri di revisione, e fino a lì non paghi nulla.</p>
+      <p class="close__lead">Rispondo entro 24 ore. Ti chiedo che attività hai, cosa deve trovare chi ti cerca e se hai già logo e foto. Poi ti mando la bozza, con 3 giri di revisione, e fino a lì non paghi nulla. Quando la approvi, in 2 giorni lavorativi il sito è online.</p>
       <div class="close__ctas">
         <button class="pill pill--solid pill--lg" type="button" data-contact>Richiedi un preventivo</button>
         <a class="pill pill--lg" href="https://wa.me/393522230127?text=Ciao%20Alfion%21%20Vorrei%20informazioni%20per%20il%20sito%20della%20mia%20attivit%C3%A0.%0A%0A%E2%80%A2%20Il%20mio%20nome%3A%0A%E2%80%A2%20Attivit%C3%A0%20e%20citt%C3%A0%3A%0A%E2%80%A2%20Mi%20serve%3A%20sito%20nuovo%20%2F%20rifare%20quello%20che%20ho%0A%E2%80%A2%20Piano%20che%20mi%20interessa%3A%20Completo%20%2F%20Base%20%2F%20non%20so%20ancora%0A%E2%80%A2%20Ho%20gi%C3%A0%20logo%20e%20foto%3A%20s%C3%AC%20%2F%20no%0A%E2%80%A2%20Sito%20attuale%20o%20pagina%20social%20%28se%20c%27%C3%A8%29%3A%0A%0AGrazie%21" target="_blank" rel="noopener">Scrivimi su WhatsApp</a>
@@ -420,7 +428,7 @@
           <h2 class="modal-title" id="contact-title">Richiedi un preventivo</h2>
           <button class="modal-x" type="button" data-bs-dismiss="modal" aria-label="Chiudi">✕</button>
         </div>
-        <p class="modal-lead">Ti rispondo entro 24 ore. La prima bozza arriva in 2 giorni lavorativi e non paghi finché non ti piace.</p>
+        <p class="modal-lead">Ti rispondo entro 24 ore. Non paghi finché la bozza non ti piace, e da quando la approvi il sito è online in 2 giorni lavorativi.</p>
         <div class="field"><label for="cNome">Nome dell'attività</label><input id="cNome" name="nome" required autocomplete="organization"><span class="err">Inserisci il nome della tua attività.</span></div>
         <div class="field"><label for="cContatto">Telefono o email</label><input id="cContatto" name="contatto" required autocomplete="tel"><span class="err">Inserisci un recapito per ricontattarti.</span></div>
         <div class="field"><label for="cAmico">Codice amico (facoltativo)</label><input id="cAmico" name="amico" maxlength="12" autocomplete="off" placeholder="Te l'ha dato chi ti ha consigliato Noifla" class="field__upper"></div>
@@ -455,7 +463,7 @@
               <tr><th scope="row">Aggiornamenti tecnici e di sicurezza</th><td class="cmp-main"><span class="cmp-y" aria-label="Incluso">✓</span> Sempre inclusi</td><td><span class="cmp-y" aria-label="Incluso">✓</span> Solo quelli indispensabili per tenerlo online e sicuro</td></tr>
               <tr><th scope="row">Costi di attivazione</th><td class="cmp-main">0€</td><td>0€</td></tr>
               <tr><th scope="row">Vincolo di durata</th><td class="cmp-main">Nessuno con il mensile, disdici senza penali</td><td>Nessuno con il mensile, disdici senza penali</td></tr>
-              <tr><th scope="row">Prima bozza</th><td class="cmp-main">2 giorni lavorativi, 3 giri di revisione</td><td>2 giorni lavorativi, 3 giri di revisione</td></tr>
+              <tr><th scope="row">Bozza e messa online</th><td class="cmp-main">3 giri di revisione, online in 2 giorni lavorativi dall’approvazione</td><td>3 giri di revisione, online in 2 giorni lavorativi dall’approvazione</td></tr>
               <tr><th scope="row">Primo pagamento</th><td class="cmp-main">Solo quando approvi la bozza, prima della messa online</td><td>Solo quando approvi la bozza, prima della messa online</td></tr>
               <tr><th scope="row">Pacchetto annuale</th><td class="cmp-main"><b>499€</b> per 12 mesi invece di 588€, non rimborsabile</td><td><b>299€</b> per 12 mesi invece di 348€, non rimborsabile</td></tr>
               <tr><th scope="row">Cambio di piano</th><td class="cmp-main">In qualsiasi momento</td><td>In qualsiasi momento</td></tr>
@@ -497,6 +505,6 @@
 <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/gsap.min.js" integrity="sha384-3vCAhD+a3BOliP3QqjQINn6ZWiZxoqu0WFxX5ZQZgqekDZuSb1mJBrrLMmu94H8f" crossorigin="anonymous" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/ScrollTrigger.min.js" integrity="sha384-H2WL1iy/jKQQ7MTHU2hskZKNHTYWWD/KgKE1vCNnaWY8An2ESTh23KN/fTp8XS3j" crossorigin="anonymous" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/SplitText.min.js" integrity="sha384-e98MX/fxZrUXA/6T+aCptryLfHgR2FpEmWxDbbPloHT0Qg79dEXKdLJ/iwD2lzxs" crossorigin="anonymous" defer></script>
-<script src="js/main.js?v=16" defer></script>
+<script src="js/main.js?v=17" defer></script>
 </body>
 </html>

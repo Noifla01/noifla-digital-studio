@@ -424,6 +424,18 @@ html.anim .hero__content > *, html.anim .hero__work, html.anim .hero__fact { vis
 .plan__price { font-size: clamp(44px, min(4.4vw, 8svh), 72px); font-weight: 500; letter-spacing: -0.055em; line-height: .95; margin: 6px 0 clamp(12px, 2.2vh, 20px); }
 .plan--main .plan__price { font-size: clamp(52px, min(5.8vw, 10svh), 96px); }
 .plan__price span { font-size: 15px; letter-spacing: 0; color: var(--muted); font-weight: 400; margin-left: 4px; }
+/* interruttore mensile / annuale */
+.billing { display: inline-flex; gap: 4px; padding: 4px; margin-bottom: clamp(14px, 2.4vh, 22px); border: 1px solid var(--pill-line); border-radius: 99px; background: var(--pill); }
+.billing__opt { background: none; border: 0; color: var(--muted); font: inherit; font-size: 15px; padding: 8px 16px; border-radius: 99px; cursor: pointer; transition: background .2s, color .2s; }
+.billing__opt:hover { color: var(--ink); }
+.billing__opt[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+.billing__save { margin-left: 6px; font-size: 12.5px; color: var(--accent); }
+.billing__opt[aria-pressed="true"] .billing__save { color: #0b7a4f; }
+.plans:not(.is-annual) .is-year, .plans.is-annual .is-month { display: none; }
+.plan__price b { font-weight: inherit; }
+.plan__save { margin: -6px 0 clamp(12px, 2vh, 18px); font-size: 14px; color: var(--muted); }
+.plan__save s { color: var(--muted); }
+.plan__save strong { color: var(--accent); font-weight: 500; }
 .plan__list { display: grid; gap: 8px; margin-bottom: clamp(16px, 2.6vh, 24px); font-size: 15.5px; line-height: 1.35; }
 .plan__list li { display: flex; gap: 10px; align-items: baseline; }
 .plan__list li::before { flex: none; width: 16px; font-weight: 500; }
