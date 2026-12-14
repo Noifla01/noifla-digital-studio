@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500&family=Geist+Mono:wght@400;500&display=swap">
-  <link rel="stylesheet" href="css/demo-ordini.css?v=1">
+  <link rel="stylesheet" href="css/demo-ordini.css?v=2">
 </head>
 <body>
   <a class="skip" href="#app">Vai alla demo</a>
@@ -105,8 +105,30 @@
                   <label class="seg__opt"><input type="radio" name="pagamento" value="online" checked><span>Online con carta</span></label>
                   <label class="seg__opt"><input type="radio" name="pagamento" value="locale"><span>Al ritiro o alla consegna</span></label>
                 </div>
-                <span class="field__hint">Nella versione vera il pagamento online passa da Stripe e i soldi vanno direttamente al ristorante. Qui non si paga niente.</span>
               </fieldset>
+
+              <div class="pay" id="payBox" aria-labelledby="payTitle">
+                <div class="pay__head">
+                  <p class="pay__title" id="payTitle">Carta di pagamento</p>
+                  <p class="pay__demo">Dati di prova</p>
+                </div>
+                <label class="pay__label" for="payNum">Numero della carta</label>
+                <input class="input pay__input" id="payNum" value="4242 4242 4242 4242" readonly aria-describedby="payNote">
+                <div class="pay__row">
+                  <div>
+                    <label class="pay__label" for="payExp">Scadenza</label>
+                    <input class="input pay__input" id="payExp" value="12 / 30" readonly>
+                  </div>
+                  <div>
+                    <label class="pay__label" for="payCvc">Codice di sicurezza</label>
+                    <input class="input pay__input" id="payCvc" value="123" readonly>
+                  </div>
+                </div>
+                <p class="pay__wallets">Si può pagare anche con Apple Pay, Google Pay o Satispay.</p>
+                <button class="link pay__switch" type="button" id="payDecline" aria-pressed="false">Prova con una carta rifiutata</button>
+                <p class="pay__status" id="payStatus" role="status" aria-live="polite"></p>
+                <p class="field__hint" id="payNote">I campi sono bloccati: non scrivere mai qui i dati della tua carta. Nella versione vera questo riquadro è del fornitore di pagamenti del ristorante (ad esempio Stripe): i dati della carta non passano dal sito né da Noifla, e i soldi vanno direttamente sul conto del ristorante.</p>
+              </div>
 
               <div class="sum" id="sumBox"></div>
               <p class="field__err field__err--form" id="errMin">L’ordine minimo per la consegna è 15 €.</p>
@@ -183,6 +205,6 @@
     <p>Demo di un gestionale su misura di <a class="link" href="index.html#su-misura">Noifla Digital Studio</a>. Gli ordini restano solo in questo browser. <button class="link" type="button" data-reset>Cancella gli ordini e ricomincia</button></p>
   </footer>
 
-  <script src="js/demo-ordini.js?v=1" defer></script>
+  <script src="js/demo-ordini.js?v=2" defer></script>
 </body>
 </html>

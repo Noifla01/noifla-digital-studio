@@ -168,21 +168,45 @@
     $('#sumBox').innerHTML = rows.join('');
     const under = tipo() === 'consegna' && sub < MIN_DELIVERY;
     $('#errMin').classList.toggle('is-on', under);
-    $('#placeOrder').disabled = under;
+    const btn = $('#placeOrder');
+    btn.disabled = under;
+    btn.textContent = online() ? `Paga ${euro(sub + fee)}` : 'Invia l’ordine';
   }
+  function online() { return form.elements.pagamento.value === 'online'; }
+  let declined = false;
+  function setStatus(kind, text) {
+    const el = $('#payStatus');
+    el.className = 'pay__status' + (kind ? ' is-' + kind : '');
+    el.textContent = text || '';
+  }
+  function syncPay() {
+    $('#payBox').hidden = !online();
+    setStatus('', '');
+    renderSum();
+  }
+  $('#payDecline').addEventListener('click', e => {
+    declined = !declined;
+    e.currentTarget.setAttribute('aria-pressed', String(declined));
+    e.currentTarget.textContent = declined ? 'Torna alla carta che funziona' : 'Prova con una carta rifiutata';
+    $('#payNum').value = declined ? '4000 0000 0000 0002' : '4242 4242 4242 4242';
+    setStatus('', '');
+  });
   function syncType() {
     $('#addrField').hidden = tipo() !== 'consegna';
     renderSum();
   }
 
   $('#openCheckout').addEventListener('click', () => {
-    showView('checkout'); renderSlots(); syncType();
+    showView('checkout'); renderSlots(); syncType(); syncPay();
     const t = $('.checkout__title');
     t.setAttribute('tabindex', '-1');
     t.focus();
   });
   $('#backToMenu').addEventListener('click', () => { showView('menu'); renderMenu(); });
-  form.addEventListener('change', e => { if (e.target.name === 'tipo') syncType(); });
+  form.addEventListener('change', e => {
+    if (e.target.name === 'tipo') syncType();
+    if (e.target.name === 'pagamento') syncPay();
+  });
   form.addEventListener('input', e => {
     const wrap = e.target.closest('.field--two > div') || e.target.closest('.field');
     if (wrap) wrap.classList.remove('is-invalid');
@@ -206,8 +230,24 @@
     if (!cartCount()) { showView('menu'); return; }
 
     const btn = $('#placeOrder');
-    btn.disabled = true; btn.textContent = 'Invio in corso…';
+    btn.disabled = true;
+    if (!online()) { btn.textContent = 'Invio in corso…'; setTimeout(placeOrder, 650); return; }
+    btn.textContent = 'Pagamento in corso…';
+    setStatus('wait', 'Verifica con la banca…');
     setTimeout(() => {
+      if (declined) {
+        setStatus('err', 'La banca ha rifiutato il pagamento. Prova con un’altra carta: l’ordine non è stato inviato.');
+        renderSum();
+        return;
+      }
+      setStatus('ok', 'Pagamento riuscito.');
+      setTimeout(placeOrder, 600);
+    }, 1400);
+  });
+
+  function placeOrder() {
+    const btn = $('#placeOrder');
+    {
       const o = makeOrder({
         nome: $('#fName').value.trim(),
         tel: $('#fTel').value.trim(),
@@ -221,13 +261,20 @@
       myOrder = o.n;
       cart.clear();
       form.reset();
-      btn.disabled = false; btn.textContent = 'Invia l’ordine';
-      $('#doneTitle').textContent = `Grazie ${o.nome.split(' ')[0]}, l’ordine ${o.n} è arrivato in cucina.`;
+      btn.disabled = false;
+      declined = false;
+      $('#payDecline').setAttribute('aria-pressed', 'false');
+      $('#payDecline').textContent = 'Prova con una carta rifiutata';
+      $('#payNum').value = '4242 4242 4242 4242';
+      setStatus('', '');
+      $('#doneTitle').textContent = o.pagamento === 'online'
+        ? `Grazie ${o.nome.split(' ')[0]}, hai pagato ${euro(o.totale)} e l’ordine ${o.n} è arrivato in cucina.`
+        : `Grazie ${o.nome.split(' ')[0]}, l’ordine ${o.n} è arrivato in cucina.`;
       showView('done');
       arrived(o);
       $('#doneView').focus();
-    }, 650);
-  });
+    }
+  }
 
   $('#newOrder').addEventListener('click', () => { showView('menu'); renderMenu(); });
 

@@ -244,6 +244,30 @@ a { color: inherit; }
 .checkout .btn--primary { background: var(--r-acc); border-color: var(--r-acc); color: var(--r-acc-ink); }
 .checkout .btn--primary:hover { background: var(--r-ink); border-color: var(--r-ink); color: var(--r-bg); }
 
+/* pagamento integrato */
+.pay { display: grid; gap: 8px; padding: 16px; border: 1px solid var(--r-rule); border-radius: 12px; background: var(--r-bg-2); }
+.pay__head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 4px; }
+.pay__title { font-size: 15px; font-weight: 500; }
+.pay__demo { font-size: 13px; color: var(--r-muted); padding: 2px 10px; border: 1px solid var(--r-rule); border-radius: 99px; background: var(--r-bg); }
+.pay__label { font-size: 13.5px; color: var(--r-muted); }
+.pay__input { font-variant-numeric: tabular-nums; letter-spacing: .02em; cursor: default; }
+.pay__input:hover { border-color: var(--r-rule); }
+.pay__row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+.pay__row > div { display: grid; gap: 8px; }
+.pay__wallets { font-size: 13.5px; color: var(--r-muted); }
+.pay__switch { justify-self: start; font-size: 13.5px; color: var(--r-ink); }
+.pay__switch[aria-pressed="true"] { color: var(--r-acc); }
+.pay__status { font-size: 14.5px; min-height: 0; }
+.pay__status:empty { display: none; }
+.pay__status.is-wait { color: var(--r-muted); display: flex; align-items: center; gap: 10px; }
+.pay__status.is-wait::before {
+  content: ""; width: 14px; height: 14px; border-radius: 99px; border: 2px solid var(--r-rule); border-top-color: var(--r-ink);
+  animation: spin .8s linear infinite; flex: none;
+}
+.pay__status.is-ok { color: var(--r-ink); font-weight: 500; }
+.pay__status.is-err { color: var(--r-acc); font-weight: 500; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
 /* conferma */
 .done { padding: 32px 24px; display: grid; gap: 18px; }
 .done:focus { outline: none; }
