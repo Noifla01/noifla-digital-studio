@@ -80,6 +80,85 @@
     var d = String(phone || '').replace(/\D/g, '').replace(/^00/, '').replace(/^39(?=3\d{8,9}$)/, '');
     return /^3\d{8,9}$/.test(d) ? '39' + d : null;
   }
+  // numero fisso italiano per provare WhatsApp (alcune attività usano WhatsApp Business sul fisso)
+  function landline(phone) {
+    var d = String(phone || '').replace(/\D/g, '').replace(/^00/, '').replace(/^39(?=0\d{5,10}$)/, '');
+    return /^0\d{5,10}$/.test(d) ? '39' + d : null;
+  }
+
+  /* ---------- messaggi pronti per WhatsApp e social ---------- */
+  var MSG_KEY = 'noifla_rc_msg_v1';
+  var MSG_DEFAULT = {
+    nessun_sito: 'Buongiorno, sono Alfion di Noifla Digital Studio. Ho visto che {nome} non ha ancora un sito internet. Se le fa piacere le preparo una bozza gratis: la vede prima e decide solo dopo se tenerla, da 29€ al mese con dominio e hosting compresi. Le interessa? Se preferisce non essere ricontattato me lo dica pure, non le scriverò più.',
+    solo_social: 'Buongiorno, sono Alfion di Noifla Digital Studio. Ho visto la pagina di {nome}: un sito tutto vostro vi farebbe trovare meglio su Google, anche da chi non usa i social. Se vuole le preparo una bozza gratis da vedere prima di decidere, da 29€ al mese con dominio e hosting compresi. Le interessa? Se preferisce non essere ricontattato me lo dica pure, non le scriverò più.',
+    sito_vecchio: 'Buongiorno, sono Alfion di Noifla Digital Studio. Ho visto il sito di {nome}: si potrebbe rendere più veloce e comodo da telefono, così chi vi cerca trova subito orari e contatti. Se vuole le preparo una bozza nuova gratis da vedere prima di decidere. Le interessa? Se preferisce non essere ricontattato me lo dica pure, non le scriverò più.'
+  };
+  function msgTemplates() {
+    var saved = {};
+    try { saved = JSON.parse(localStorage.getItem(MSG_KEY) || '{}') || {}; } catch (e) { saved = {}; }
+    var out = {};
+    Object.keys(MSG_DEFAULT).forEach(function (k) { out[k] = typeof saved[k] === 'string' && saved[k].trim() ? saved[k] : MSG_DEFAULT[k]; });
+    return out;
+  }
+  function msgFor(p) {
+    var t = msgTemplates()[group(p)] || MSG_DEFAULT.nessun_sito;
+    return t.replace(/\{nome\}/g, p.name || 'la sua attività').replace(/\{paese\}/g, town(p) || '');
+  }
+  function waHref(num, p) { return 'https://wa.me/' + num + '?text=' + encodeURIComponent(msgFor(p)); }
+  // la chat della pagina social, dal link salvato (Instagram e Facebook)
+  function socialChat(p) {
+    var u; try { u = new URL(p.website); } catch (e) { return null; }
+    var host = u.hostname.replace(/^(www|m|web)\./, '');
+    var seg = u.pathname.split('/').filter(Boolean);
+    if (/(^|\.)instagram\.com$/.test(host)) {
+      var user = seg[0];
+      if (!user || /^(p|reel|reels|stories|explore|tv)$/i.test(user)) return null;
+      return { net: 'Instagram', href: 'https://ig.me/m/' + encodeURIComponent(user) };
+    }
+    if (/(^|\.)(facebook\.com|fb\.com)$/.test(host)) {
+      var id = null;
+      if (seg[0] === 'profile.php') id = u.searchParams.get('id');
+      else if (seg[0] === 'pages') id = seg[seg.length - 1];
+      else if (seg[0] && !/^(groups|events|watch|share|people|sharer\.php)$/i.test(seg[0])) {
+        var m = seg[0].match(/-(\d{6,})$/);
+        id = m ? m[1] : seg[0];
+      }
+      if (!id) return null;
+      return { net: 'Facebook', href: 'https://m.me/' + encodeURIComponent(id) + '?text=' + encodeURIComponent(msgFor(p)) };
+    }
+    return null;
+  }
+  // copia il messaggio, così nella chat dei social basta incollarlo
+  function copyMsg(p) {
+    var text = msgFor(p);
+    var done = function () { toast('Messaggio copiato: nella chat tieni premuto (o Ctrl+V) e incolla, poi invia.'); };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done, function () { toast('Non sono riuscito a copiare il messaggio: copialo da «Messaggi pronti».', true); });
+    } else toast('Il browser non permette di copiare: copia il messaggio da «Messaggi pronti».', true);
+  }
+  function socialPill(text, href, p, cls) {
+    var a = el('a', { class: cls || 'pill pill--sm', href: href, target: '_blank', rel: 'noopener noreferrer', text: text });
+    a.addEventListener('click', function () { copyMsg(p); });
+    return a;
+  }
+  function initMsgForm() {
+    var f = $('#msgForm'); if (!f) return;
+    function fill(t) { Object.keys(t).forEach(function (k) { f.elements[k].value = t[k]; }); }
+    fill(msgTemplates());
+    f.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var t = {}; Object.keys(MSG_DEFAULT).forEach(function (k) { t[k] = f.elements[k].value; });
+      try { localStorage.setItem(MSG_KEY, JSON.stringify(t)); $('#msgSaved').textContent = 'Salvati.'; }
+      catch (err) { $('#msgSaved').textContent = 'Non salvati: il browser non lo permette.'; }
+      render();
+    });
+    $('#msgReset').addEventListener('click', function () {
+      if (!confirm('Rimettere i messaggi iniziali? Quelli che hai scritto si perdono.')) return;
+      try { localStorage.removeItem(MSG_KEY); } catch (err) {}
+      fill(MSG_DEFAULT); $('#msgSaved').textContent = 'Messaggi iniziali rimessi.'; render();
+    });
+  }
+
   // il paese dall'indirizzo di Google («Via Roma, 1, 48121 Ravenna RA» o «…, Italia» → «Ravenna»)
   function town(p) {
     var parts = String(p.address || '').split(',').map(function (s) { return s.trim(); })
@@ -191,6 +270,7 @@
     $('#sQuery').value = saved.query || '';
     $('#sDeep').checked = saved.deep === true;
     buildTrades(saved.trades || []);
+    initMsgForm();
     showCalls();
     show('#viewApp');
     await load();
@@ -677,13 +757,17 @@
     // contatti e link
     var links = el('div', { class: 'adm-actions rc-links' });
     if (p.phone) links.appendChild(el('a', { class: 'pill pill--sm', href: 'tel:' + p.phone.replace(/\s/g, ''), text: '☎ ' + p.phone }));
-    var wa = mobile(p.phone);
-    if (wa) links.appendChild(el('a', { class: 'pill pill--sm', href: 'https://wa.me/' + wa, target: '_blank', rel: 'noopener', text: 'WhatsApp' }));
+    var wa = mobile(p.phone), fixed = wa ? null : landline(p.phone);
+    if (wa) links.appendChild(el('a', { class: 'pill pill--sm pill--solid', href: waHref(wa, p), target: '_blank', rel: 'noopener', text: 'WhatsApp con messaggio' }));
+    else if (fixed) links.appendChild(el('a', { class: 'pill pill--sm', href: waHref(fixed, p), target: '_blank', rel: 'noopener', text: 'Prova WhatsApp sul fisso',
+      title: 'Alcune attività usano WhatsApp Business sul numero fisso: se non c’è, WhatsApp te lo dice subito' }));
+    var chat = safeUrl(p.website) ? socialChat(p) : null;
+    if (chat) links.appendChild(socialPill('Scrivi su ' + chat.net, chat.href, p, 'pill pill--sm pill--solid'));
     if (safeUrl(p.website)) links.appendChild(el('a', { class: 'pill pill--sm', href: p.website, target: '_blank', rel: 'noopener noreferrer', text: g === 'sito_vecchio' ? 'Apri il sito' : 'Apri la pagina' }));
     if (safeUrl(p.maps_url)) links.appendChild(el('a', { class: 'pill pill--sm', href: p.maps_url, target: '_blank', rel: 'noopener noreferrer', text: 'Google Maps' }));
     var q = encodeURIComponent(p.name + ' ' + town(p));
-    links.appendChild(el('a', { class: 'pill pill--sm', href: 'https://www.google.com/search?q=' + q + '+instagram', target: '_blank', rel: 'noopener noreferrer', text: 'Cerca Instagram' }));
-    links.appendChild(el('a', { class: 'pill pill--sm', href: 'https://www.google.com/search?q=' + q + '+facebook', target: '_blank', rel: 'noopener noreferrer', text: 'Cerca Facebook' }));
+    if (!chat || chat.net !== 'Instagram') links.appendChild(socialPill('Cerca Instagram', 'https://www.google.com/search?q=' + q + '+instagram', p));
+    if (!chat || chat.net !== 'Facebook') links.appendChild(socialPill('Cerca Facebook', 'https://www.google.com/search?q=' + q + '+facebook', p));
     li.appendChild(links);
 
     // esito della telefonata con un tocco, ricontrollo del sito e passaggio a cliente
@@ -874,7 +958,9 @@
     var links = el('div', { class: 'rc-pop__links' });
     if (p.phone) links.appendChild(el('a', { href: 'tel:' + p.phone.replace(/\s/g, ''), text: '☎ ' + p.phone }));
     var wa = mobile(p.phone);
-    if (wa) links.appendChild(el('a', { href: 'https://wa.me/' + wa, target: '_blank', rel: 'noopener', text: 'WhatsApp' }));
+    if (wa) links.appendChild(el('a', { href: p._cust ? 'https://wa.me/' + wa : waHref(wa, p), target: '_blank', rel: 'noopener', text: 'WhatsApp' }));
+    var pc = !p._cust && safeUrl(p.website) ? socialChat(p) : null;
+    if (pc) links.appendChild(socialPill('Scrivi su ' + pc.net, pc.href, p, ''));
     if (safeUrl(p.maps_url)) links.appendChild(el('a', { href: p.maps_url, target: '_blank', rel: 'noopener noreferrer', text: 'Google Maps' }));
     links.appendChild(el('a', { href: 'https://www.google.com/maps/dir/?api=1&destination=' + p.lat + ',' + p.lng, target: '_blank', rel: 'noopener noreferrer', text: 'Indicazioni' }));
     box.appendChild(links);

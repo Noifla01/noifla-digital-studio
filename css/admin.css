@@ -203,6 +203,9 @@ select.adm-input { appearance: auto; }
 .rc-hist > summary { cursor: pointer; list-style: revert; }
 .rc-hist > summary .adm-hint { margin-left: 6px; }
 .rc-hist__list { margin-top: 12px; max-height: 420px; overflow: auto; }
+.rc-msg { display: grid; gap: 8px; margin-top: 12px; }
+.rc-msg__text { width: 100%; min-height: 110px; resize: vertical; font: inherit; line-height: 1.5; }
+.rc-msg .adm-actions { margin-top: 6px; align-items: center; }
 
 /* ricerca clienti: esito chiamata, vista mappa e statistiche per mestiere */
 .rc-outcome { margin-top: 8px; }
