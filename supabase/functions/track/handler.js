@@ -1,7 +1,7 @@
 // Noifla Digital Studio · contatore visite: regole pure (provenienza, dispositivo, pagina, robot).
 // Usato da index.ts; nessun accesso a rete o database qui dentro.
 
-export const KINDS = ['view', 'preventivo', 'richiesta', 'whatsapp'];
+export const KINDS = ['view', 'preventivo', 'richiesta', 'whatsapp', 'chiama'];
 
 const BOT = /bot|crawl|spider|slurp|preview|headless|lighthouse|pagespeed|facebookexternalhit|embedly|monitor|uptime|curl|wget|python|axios|node-fetch/i;
 export const isBot = (ua) => !ua || BOT.test(ua);

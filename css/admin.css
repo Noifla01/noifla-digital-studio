@@ -401,6 +401,13 @@ select.adm-input { appearance: auto; }
 .adm-today__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .adm-today__list li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 8px 12px; border: 1px solid var(--rule); border-radius: 12px; background: var(--bg); }
 .adm-today__list li.is-done { opacity: .6; }
+.adm-care__title { flex: 1 1 260px; min-width: 0; }
+.adm-care__title strong { display: block; }
+.adm-care__title span { color: var(--muted); font-size: 14px; }
+.adm-care__btns { display: flex; flex-wrap: wrap; gap: 6px; }
+.adm-cv td, .adm-cv th { text-align: right; font-variant-numeric: tabular-nums; }
+.adm-cv td:first-child, .adm-cv th:first-child { text-align: left; }
+#cvSnippet { flex: 1 1 320px; min-width: 0; font-family: ui-monospace, monospace; font-size: 13px; }
 .adm-today__time { min-width: 104px; color: #38bdf8; font-variant-numeric: tabular-nums; }
 .adm-tax__stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .adm-tax__stats--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }

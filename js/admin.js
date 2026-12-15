@@ -281,7 +281,7 @@
     try { await sb.rpc('admin_bank_tick'); } catch (e) { /* niente */ }
     try { await Promise.all([loadClients(), loadTickets(), loadPendingRewards(), loadUnlinked(), loadRevenue(), loadExtras()]); }
     catch (e) { toast('Impossibile caricare i dati: ' + errText(e), true); return; }
-    renderStats(); renderLate(); renderPendingRewards(); renderUnlinked(); renderDeadlines(); renderApptToday(); renderClients(); renderTicketFilters(); renderTickets(); renderWorkSummary();
+    renderStats(); renderLate(); renderPendingRewards(); renderUnlinked(); renderDeadlines(); renderApptToday(); renderCare(); renderClients(); renderTicketFilters(); renderTickets(); renderWorkSummary();
     if (state.view === 'revenue') renderRevenue();
     if (state.current) {
       var fresh = clientById(state.current.id);
@@ -847,6 +847,7 @@
   var OUTCOME = { firmato: 'Firmato', ci_pensa: 'Ci pensa', no: 'Non interessato' };
   var WORK_CAT = [{ key: 'modifica_inclusa', label: 'Modifiche incluse' }, { key: 'extra_preventivo', label: 'Lavori a pagamento' }, { key: 'bug_assistenza', label: 'Assistenza' }];
   state.cancel = {}; state.deadlines = []; state.apptsToday = []; state.work = []; state.workMonth = null;
+  state.careDone = {}; state.visitsPrev = {}; state.careReady = false;
 
   function capFirst(t) { return String(t).replace(/^./, function (c) { return c.toUpperCase(); }); }
   // stesso giorno del mese, n mesi dopo (31 gen + 1 mese = 28/29 feb)
@@ -869,14 +870,20 @@
       safeAll(function () { return sb.from('client_deadlines').select('*').order('due_on').order('id'); }),
       sb.from('appointments').select('id, starts_at, duration_min, title, place, phone, done, outcome')
         .gte('starts_at', addDays(today, -1) + 'T00:00:00Z').lt('starts_at', addDays(today, 2) + 'T00:00:00Z').order('starts_at'),
-      safeAll(function () { return sb.from('ticket_work').select('id, ticket_id, worked_on, minutes').order('id'); })
+      safeAll(function () { return sb.from('ticket_work').select('id, ticket_id, worked_on, minutes').order('id'); }),
+      safeAll(function () { return sb.from('client_reminders').select('client_id, key').order('client_id'); }),
+      sb.rpc('client_visit_totals', { p_from: prevMonthFirst(today), p_to: addDays(today.slice(0, 8) + '01', -1) })
     ]);
     state.extrasReady = res[0] !== null;
     state.cancel = {}; (res[0] || []).forEach(function (x) { state.cancel[x.client_id] = x; });
     state.deadlines = res[1] || [];
     state.apptsToday = ((res[2] && res[2].data) || []).filter(function (a) { return dayKey.format(new Date(a.starts_at)) === today; });
     state.work = res[3] || [];
+    state.careReady = res[4] !== null;
+    state.careDone = {}; (res[4] || []).forEach(function (x) { state.careDone[x.client_id + '|' + x.key] = true; });
+    state.visitsPrev = {}; ((res[5] && !res[5].error && res[5].data) || []).forEach(function (x) { state.visitsPrev[x.client_id] = x; });
   }
+  function prevMonthFirst(k) { return plusMonthsDay(k.slice(0, 8) + '01', -1); }
 
   /* file per Excel: separatore «;», virgola per i decimali, UTF-8 con BOM (Excel italiano lo apre senza domande) */
   function csvCell(v) {
@@ -1058,6 +1065,141 @@
     });
     box.appendChild(ul);
   }
+
+  /* ---------- promemoria per i clienti già consegnati ---------- */
+  // Pasqua (calcolo gregoriano), «AAAA-MM-GG»
+  function easter(y) {
+    var a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25),
+      g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4,
+      l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451),
+      mo = Math.floor((h + l - 7 * m + 114) / 31), da = ((h + l - 7 * m + 114) % 31) + 1;
+    return y + '-' + (mo < 10 ? '0' : '') + mo + '-' + (da < 10 ? '0' : '') + da;
+  }
+  // le feste dell'anno: da quando a quando ricordarle (circa 3–4 settimane prima)
+  function holidays(y) {
+    var e = easter(y);
+    return [
+      { key: 'natale-' + y, name: 'Natale', what: 'gli orari delle feste di Natale', from: y + '-12-01', to: y + '-12-20' },
+      { key: 'pasqua-' + y, name: 'Pasqua', what: 'gli orari di Pasqua e Pasquetta', from: addDays(e, -28), to: addDays(e, -7) },
+      { key: 'ferragosto-' + y, name: 'Ferragosto', what: 'gli orari di Ferragosto e le eventuali ferie', from: y + '-07-15', to: y + '-08-08' }
+    ];
+  }
+  function greetName(c) { return String(c.contact_name || '').trim().split(/\s+/)[0] || c.business_name; }
+  function careItems() {
+    var t = todayIso(), y = +t.slice(0, 4), out = [];
+    var ym = prevMonthFirst(t).slice(0, 7), mName = dfMonth.format(dayDate(ym + '-01')).replace(/\s*\d{4}$/, '');
+    var hol = holidays(y).filter(function (h) { return t >= h.from && t <= h.to; });
+    state.clients.forEach(function (c) {
+      if (c.subscription_status === 'scaduto' || !c.contract_start_date) return;
+      var start = c.contract_start_date, who = greetName(c), base = c.plan === 'piano_base';
+      var done = function (k) { return state.careDone[c.id + '|' + k]; };
+      var push = function (k, title, detail, msg) { if (!done(k)) out.push({ c: c, key: k, title: title, detail: detail, msg: msg }); };
+      // una settimana dopo la consegna
+      if (t >= addDays(start, 7) && t <= addDays(start, 30))
+        push('consegna', 'Chiedi come va', 'Online dal ' + fmtDate(start) + ' (' + daysBetween(start, t) + ' giorni fa)',
+          'Ciao ' + who + ', è passata una settimana da quando il sito è online: tutto bene? Qualcuno ti ha già detto che ti ha trovato su internet? Se c\u2019è qualcosa da cambiare scrivimi pure, ci penso io.');
+      // compleanno del sito: da 10 giorni prima a 7 giorni dopo
+      var years = Math.floor(daysBetween(start, addDays(t, 10)) / 365.25);
+      if (years >= 1) {
+        var ann = plusMonthsDay(start, 12 * years);
+        if (t >= addDays(ann, -10) && t <= addDays(ann, 7))
+          push('compleanno-' + ann.slice(0, 4), 'Compleanno del sito: ' + years + (years === 1 ? ' anno' : ' anni'), 'Il ' + fmtDate(ann),
+            'Ciao ' + who + ', ' + (t < ann ? 'il ' + fmtDate(ann) + ' ' : 'in questi giorni ') + 'il sito di ' + c.business_name + ' compie ' + (years === 1 ? 'un anno' : years + ' anni') + '! Grazie per la fiducia. Se c\u2019è qualcosa che vorresti rinfrescare, una foto nuova o un testo da aggiornare, dimmelo pure.');
+      }
+      // feste: a chi era già cliente prima che iniziasse il promemoria
+      hol.forEach(function (h) {
+        if (start > h.from) return;
+        push(h.key, h.name + ': orari delle feste', 'Da chiedere entro il ' + fmtDate(h.to),
+          'Ciao ' + who + ', si avvicina ' + h.name + ': vuoi che metta sul sito ' + h.what + '? Mandami giorni e orari e li aggiorno io.' +
+          (base ? ' Con il piano Base la modifica è a ore: prima ti mando la stima.' : ''));
+      });
+      // riepilogo del mese scorso, nei primi 10 giorni del mese
+      var v = state.visitsPrev[c.id];
+      if (+t.slice(8) <= 10 && v && v.visitors > 0)
+        push('riepilogo-' + ym, 'Riepilogo di ' + mName, v.visitors + ' visitatori, ' + v.chiama + ' chiamate, ' + v.whatsapp + ' WhatsApp',
+          'Ciao ' + who + ', ecco com\u2019è andato il tuo sito a ' + mName + ': ' + v.visitors + (v.visitors === 1 ? ' persona l\u2019ha visitato' : ' persone l\u2019hanno visitato') +
+          (v.chiama ? ', ' + v.chiama + (v.chiama === 1 ? ' ha premuto' : ' hanno premuto') + ' «Chiama»' : '') +
+          (v.whatsapp ? ', ' + v.whatsapp + (v.whatsapp === 1 ? ' ti ha scritto' : ' ti hanno scritto') + ' su WhatsApp dal sito' : '') +
+          '. Se vuoi aggiungere qualcosa per il prossimo mese, scrivimi pure.');
+    });
+    return out;
+  }
+  function copyText(text, okMsg) {
+    (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(
+      function () { toast(okMsg || 'Messaggio copiato'); },
+      function () { toast('Il browser non ha permesso di copiare il testo', true); });
+  }
+  async function careDone(it, btn) {
+    btn.disabled = true;
+    var r = await sb.from('client_reminders').upsert({ client_id: it.c.id, key: it.key }, { onConflict: 'client_id,key', ignoreDuplicates: true });
+    btn.disabled = false;
+    if (r.error) { toast(errText(r.error), true); return; }
+    state.careDone[it.c.id + '|' + it.key] = true;
+    toast('Fatto: ' + it.c.business_name);
+    renderCare();
+  }
+  function renderCare() {
+    var box = $('#careBox'); if (!box) return;
+    box.textContent = '';
+    var list = state.careReady ? careItems() : [];
+    box.hidden = !list.length;
+    if (!list.length) return;
+    box.appendChild(el('div', { class: 'adm-today__head' }, [
+      el('h2', { class: 'adm-h2', text: 'Da fare per i clienti' }),
+      el('span', { class: 'adm-hint', text: list.length === 1 ? '1 messaggio da mandare' : list.length + ' messaggi da mandare' })
+    ]));
+    var ul = el('ul', { class: 'adm-today__list' });
+    list.slice(0, 40).forEach(function (it) {
+      var btns = el('div', { class: 'adm-care__btns' });
+      var wa = waLink(it.c.phone, it.msg);
+      if (wa) btns.appendChild(el('a', { class: 'pill pill--sm pill--solid', href: wa, target: '_blank', rel: 'noopener', text: 'WhatsApp' }));
+      var cp = el('button', { class: 'pill pill--sm', type: 'button', text: 'Copia messaggio' });
+      cp.addEventListener('click', function () { copyText(it.msg); });
+      var op = el('button', { class: 'pill pill--sm', type: 'button', text: 'Apri il cliente' });
+      op.addEventListener('click', function () { openClient(it.c.id, it.key.indexOf('riepilogo') === 0 ? 'visits' : 'data'); });
+      var ok = el('button', { class: 'pill pill--sm', type: 'button', text: 'Fatto' });
+      ok.addEventListener('click', function () { careDone(it, ok); });
+      btns.appendChild(cp); btns.appendChild(op); btns.appendChild(ok);
+      ul.appendChild(el('li', null, [
+        el('div', { class: 'adm-care__title' }, [el('strong', { text: it.c.business_name + ' · ' + it.title }), el('span', { text: it.detail })]),
+        btns
+      ]));
+    });
+    if (list.length > 40) ul.appendChild(el('li', { class: 'adm-muted', text: 'e altri ' + (list.length - 40) + '…' }));
+    box.appendChild(ul);
+  }
+
+  /* ---------- visite al sito del cliente ---------- */
+  async function loadClientVisits() {
+    var c = state.current, body = $('#cvBody'), acts = $('#cvActions'), intro = $('#cvIntro');
+    body.textContent = ''; acts.textContent = '';
+    if (!c) return;
+    intro.textContent = c.site_url
+      ? 'Visite a ' + c.site_url.replace(/^https?:\/\//, '').replace(/\/$/, '') + ' negli ultimi 6 mesi. Si contano solo se il sito ha la riga del contatore (sotto).'
+      : 'Per contare le visite scrivi prima l\u2019indirizzo del sito nel campo «Sito» della scheda Dati.';
+    var r = await sb.rpc('client_visit_months', { p_client: c.id, p_months: 6 });
+    if (state.current !== c) return;
+    if (r.error) { body.appendChild(el('tr', null, [el('td', { colspan: '5', class: 'adm-error', text: /client_visit_months/.test(r.error.message) ? 'Manca la migrazione del database «promemoria_visite_clienti».' : errText(r.error) })])); return; }
+    var rows = (r.data || []).slice().reverse();
+    rows.forEach(function (m) {
+      body.appendChild(el('tr', null, [el('td', { text: capFirst(dfMonth.format(dayDate(m.month))) }), el('td', { text: String(m.visitors) }),
+        el('td', { text: String(m.views) }), el('td', { text: String(m.chiama) }), el('td', { text: String(m.whatsapp) })]));
+    });
+    var prev = rows[1];
+    if (prev && prev.visitors > 0) {
+      var mName = dfMonth.format(dayDate(prev.month)).replace(/\s*\d{4}$/, '');
+      var msg = 'Ciao ' + greetName(c) + ', ecco com\u2019è andato il tuo sito a ' + mName + ': ' + prev.visitors + (prev.visitors === 1 ? ' persona l\u2019ha visitato' : ' persone l\u2019hanno visitato') +
+        (prev.chiama ? ', ' + prev.chiama + (prev.chiama === 1 ? ' ha premuto' : ' hanno premuto') + ' «Chiama»' : '') +
+        (prev.whatsapp ? ', ' + prev.whatsapp + (prev.whatsapp === 1 ? ' ti ha scritto' : ' ti hanno scritto') + ' su WhatsApp dal sito' : '') +
+        '. Se vuoi aggiungere qualcosa per il prossimo mese, scrivimi pure.';
+      var wa = waLink(c.phone, msg);
+      if (wa) acts.appendChild(el('a', { class: 'pill pill--sm pill--solid', href: wa, target: '_blank', rel: 'noopener', text: 'Manda il riepilogo di ' + mName + ' su WhatsApp' }));
+      var cp = el('button', { class: 'pill pill--sm', type: 'button', text: 'Copia il riepilogo' });
+      cp.addEventListener('click', function () { copyText(msg); });
+      acts.appendChild(cp);
+    }
+  }
+  $('#cvCopy').addEventListener('click', function () { copyText($('#cvSnippet').value, 'Riga del contatore copiata'); });
 
   /* ---------- ticket: ore lavorate, tempi di risposta, lavori da incassare ---------- */
   function ticketMap() { var m = {}; state.tickets.forEach(function (t) { m[t.id] = t; }); return m; }
@@ -1430,6 +1572,7 @@
     b.addEventListener('click', function () {
       setSub(b.dataset.sub);
       if (b.dataset.sub === 'tickets' && state.current) loadClientTickets();   // stime approvate e ore sempre aggiornate
+      if (b.dataset.sub === 'visits' && state.current) loadClientVisits();
     });
   });
 
@@ -1635,6 +1778,7 @@
     $('#clientDrawer .offcanvas-body').scrollTop = 0;   // ogni scheda si apre dall'inizio, con le linguette in vista
     getDrawer().show();
     renderClientDeadlines();
+    if (sub === 'visits') loadClientVisits();
     if (state.current) { loadNotes(); loadClientTickets(); loadPayments(); loadReferral(); loadPackage(); }
   }
   $('#newClientBtn').addEventListener('click', function () { state.fromProspect = null; openClient(null); });
