@@ -1,0 +1,195 @@
+/* Noifla, «Ogni tessera al suo posto»: base, modi notte e calce, tipografia, griglia.
+   Colori, misure e curve arrivano dalle variabili generate da src/tokens/tokens.json. */
+
+@layer base, mondo, ui, pagina;
+
+@layer base {
+  *, *::before, *::after { box-sizing: border-box; }
+  html {
+    overflow-x: clip;
+    scrollbar-gutter: stable;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    background: var(--lapis-950);
+  }
+  /* niente parole sole sull'ultima riga dei paragrafi */
+  p, li, dd, figcaption { text-wrap: pretty; }
+  body {
+    margin: 0;
+    overflow-x: clip;
+    font-family: var(--font-text);
+    font-size: var(--t-body);
+    line-height: var(--t-body-lh);
+    font-kerning: normal;
+    font-optical-sizing: auto;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  img, svg, canvas, video { display: block; max-width: 100%; }
+  h1, h2, h3, h4, p, ul, ol, figure, dl, dd, blockquote, fieldset { margin: 0; }
+  ul, ol { padding: 0; list-style: none; }
+  fieldset { padding: 0; border: 0; min-width: 0; }
+  button, input, textarea, select { font: inherit; color: inherit; letter-spacing: inherit; }
+  button { cursor: pointer; background: none; border: 0; padding: 0; }
+  a { color: inherit; }
+  table { border-collapse: collapse; }
+  :focus-visible {
+    outline: var(--focus-w) solid var(--focus);
+    outline-offset: var(--focus-o);
+  }
+  ::selection { background: var(--sel-bg); color: var(--sel-fg); }
+  .vh {
+    position: absolute !important;
+    width: 1px; height: 1px;
+    margin: -1px; padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+  .salta {
+    position: fixed;
+    top: var(--sp-16);
+    left: var(--sp-16);
+    z-index: 200;
+    padding: var(--sp-12) var(--sp-16);
+    background: var(--oro);
+    color: var(--inchiostro);
+    font-weight: 500;
+    text-decoration: none;
+    transform: translateY(-200%);
+  }
+  .salta:focus-visible { transform: none; outline-color: var(--calce-50); }
+}
+
+@layer mondo {
+  /* i due modi: ogni sezione dichiara il suo, i componenti leggono solo i nomi qui sotto */
+  .notte {
+    --fondo: var(--lapis-950);
+    --superficie: var(--lapis-900);
+    --filetto: var(--lapis-700);
+    --testo: var(--calce-50);
+    --testo-2: var(--nebbia);
+    --accento-testo: var(--oro);
+    --focus: var(--oro);
+    --btn-bg: var(--oro);
+    --btn-fg: var(--inchiostro);
+    --btn-sopra: var(--calce-50);
+    --bordo-campo: var(--nebbia);
+    --sel-bg: var(--oro);
+    --sel-fg: var(--inchiostro);
+    --numero: var(--lapis-700);
+    --stato-si: var(--smeraldo);
+    /* su notte la porpora non si legge (2,66:1): «non incluso» usa la nebbia; lo smeraldo regge anche come testo */
+    --stato-no: var(--nebbia);
+    --stato-aperto: var(--smeraldo);
+    color-scheme: dark;
+  }
+  .calce {
+    --fondo: var(--calce-50);
+    --superficie: var(--calce-100);
+    --filetto: var(--calce-300);
+    --testo: var(--inchiostro);
+    --testo-2: var(--malta);
+    --accento-testo: var(--oro-testo);
+    --focus: var(--oro-testo);
+    --btn-bg: var(--inchiostro);
+    --btn-fg: var(--calce-50);
+    --btn-sopra: var(--lapis-700);
+    --bordo-campo: var(--malta);
+    --sel-bg: var(--inchiostro);
+    --sel-fg: var(--calce-50);
+    --numero: var(--calce-300);
+    --stato-si: var(--smeraldo);
+    /* su calce lo smeraldo non regge come testo (2,90:1): solo l'icona è verde, la parola resta inchiostro */
+    --stato-no: var(--porpora);
+    --stato-aperto: var(--inchiostro);
+    color-scheme: light;
+  }
+  /* su calce-100 la malta scende a 4,4:1: lì il testo secondario passa all'inchiostro */
+  .calce .superficie, .calce.superficie { --testo-2: var(--inchiostro); background: var(--superficie); }
+  .notte .superficie, .notte.superficie { background: var(--superficie); }
+  .notte, .calce {
+    background: var(--fondo);
+    color: var(--testo);
+    caret-color: var(--accento-testo);
+  }
+
+  /* grana: un velo di 4% su tutto il sito, come la carta di una rivista stampata */
+  body::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 150;
+    pointer-events: none;
+    opacity: var(--grana);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 1.6 -.3'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23g)'/%3E%3C/svg%3E");
+  }
+
+  /* tipografia */
+  .t-xl, .t-l, .t-h2 {
+    font-family: var(--font-display);
+    font-weight: 400;
+    text-wrap: balance;
+    overflow-wrap: break-word;
+    min-width: 0;
+    font-feature-settings: "kern", "liga";
+  }
+  .t-xl { font-size: var(--t-display-xl); line-height: var(--t-display-xl-lh); letter-spacing: var(--t-display-xl-tr); }
+  .t-l { font-size: var(--t-display-l); line-height: var(--t-display-l-lh); letter-spacing: var(--t-display-l-tr); }
+  .t-h2 { font-size: var(--t-h2); line-height: var(--t-h2-lh); letter-spacing: var(--t-h2-tr); }
+  .t-body-l { font-size: var(--t-body-l); line-height: var(--t-body-l-lh); text-wrap: pretty; }
+  .t-body { font-size: var(--t-body); line-height: var(--t-body-lh); text-wrap: pretty; }
+  .t-label { font-size: 1rem; font-weight: 500; line-height: 1.4; }
+  @media (min-width: 64rem) { .t-label { font-size: 0.875rem; } }
+  .t-2 { color: var(--testo-2); }
+  .cifre { font-variant-numeric: tabular-nums; }
+  .misura { max-width: 62ch; }
+
+  /* griglia: 4 colonne su telefono, 12 da tablet in su; a 1920 crescono i margini, non le colonne */
+  .wrap {
+    width: 100%;
+    max-width: var(--massimo);
+    margin-inline: auto;
+    padding-inline: var(--margine);
+  }
+  .griglia {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    column-gap: var(--gutter-mobile);
+  }
+  @media (min-width: 48rem) {
+    .griglia { grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--gutter); }
+  }
+
+  /* filetto: una fuga di malta da 1px che si posa allo scroll */
+  .filetto {
+    display: block;
+    height: 1px;
+    border: 0;
+    margin: 0;
+    background: var(--filetto);
+    transform-origin: 0 50%;
+  }
+  .js .filetto[data-posa] { transform: scaleX(0); transition: transform var(--dur-reveal) var(--ease-out-expo); }
+  .js .filetto[data-posa].is-posato { transform: scaleX(1); }
+
+  /* numero di sezione grande, a sbordo sul margine */
+  .numero-sezione {
+    display: block;
+    font-family: var(--font-display);
+    font-size: clamp(6rem, 19vw, 17rem);
+    line-height: 0.74;
+    letter-spacing: -0.04em;
+    color: var(--numero);
+    margin-left: calc(var(--margine) * -0.55);
+    user-select: none;
+    font-variant-numeric: lining-nums;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :root { --dur-micro: 0ms; --dur-ui: var(--dur-ridotto); --dur-reveal: var(--dur-ridotto); }
+    .js .filetto[data-posa] { transform: none; opacity: 0; transition: opacity var(--dur-ridotto) linear; }
+    .js .filetto[data-posa].is-posato { opacity: 1; }
+  }
+}

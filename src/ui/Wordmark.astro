@@ -1,0 +1,22 @@
+---
+// «noifla.»: le stesse lettere del marchio di oggi; il punto è una tessera d'oro.
+interface Props {
+  class?: string;
+  etichetta?: string;
+}
+const { class: cls, etichetta } = Astro.props;
+---
+<svg
+  class:list={['wm', cls]}
+  viewBox="0 0 214 64"
+  role={etichetta ? 'img' : undefined}
+  aria-label={etichetta}
+  aria-hidden={etichetta ? undefined : 'true'}
+  focusable="false"
+  xmlns="http://www.w3.org/2000/svg"
+><g fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="butt" stroke-linejoin="miter"><path d="M4 24V60M4 41A15 15 0 0 1 34 41V60" /><circle cx="63" cy="42" r="17.5" /><path d="M95 26V60M95 7V16" /><path d="M117 60V17A10 10 0 0 1 127 7H136M106 27H134" /><path d="M148 4V60" /><circle cx="178" cy="42" r="17.5" /><path d="M195.5 24V60" /></g><rect class="wm__punto" x="203.5" y="52.5" width="8" height="8" rx="0.6" /></svg>
+
+<style>
+  .wm { height: 1.75rem; width: auto; }
+  .wm__punto { fill: var(--oro); }
+</style>

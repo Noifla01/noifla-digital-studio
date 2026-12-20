@@ -1,0 +1,57 @@
+{
+  "studio": {
+    "nome": "Noifla Digital Studio",
+    "comune": "Ravenna",
+    "piva": null,
+    "nota": "piva: segnaposto finché non arriva la partita IVA vera (oggi il sito mostra 00000000000)"
+  },
+  "contatti": {
+    "whatsapp": {
+      "numero": "393522230127",
+      "messaggio": "Ciao Alfion! Vorrei informazioni per il sito della mia attività.\n\n• Il mio nome:\n• Attività e città:\n• Mi serve: sito nuovo / rifare quello che ho\n• Piano che mi interessa: Completo / Base / non so ancora\n• Ho già logo e foto: sì / no\n• Sito attuale o pagina social (se c'è):\n\nGrazie!"
+    },
+    "email": "noifla.digital.studio@gmail.com",
+    "orari": null,
+    "notaOrari": "orari in cui rispondo: segnaposto finché non me li dai"
+  },
+  "prezzi": {
+    "interruttore": { "mensile": "Mensile", "annuale": "Annuale", "risparmio": "fino a −15%" },
+    "piani": [
+      {
+        "id": "completo",
+        "nome": "Piano Completo",
+        "nota": "Con le modifiche incluse",
+        "mensile": 49,
+        "annuale": 499,
+        "pieno12": 588,
+        "risparmio": "15%",
+        "incluso": [
+          "Realizzazione del sito, fino a 5 pagine o sezioni",
+          "Dominio .it o .com a tuo nome, hosting cloud e SSL",
+          "SEO di base e collegamento a Google Business",
+          "Fino a 3 modifiche al mese",
+          "Aggiornamenti tecnici e di sicurezza"
+        ],
+        "nonIncluso": []
+      },
+      {
+        "id": "base",
+        "nome": "Piano Base",
+        "nota": "Per chi aggiorna raramente",
+        "mensile": 29,
+        "annuale": 299,
+        "pieno12": 348,
+        "risparmio": "14%",
+        "incluso": [
+          "Realizzazione del sito, fino a 5 pagine o sezioni",
+          "Dominio, hosting cloud e SSL"
+        ],
+        "nonIncluso": [
+          "SEO di base e Google Business",
+          "Manutenzione: modifiche a 20 €/ora"
+        ]
+      }
+    ],
+    "iva": "Prezzi senza IVA: operazioni in regime forfettario (art. 1, commi 54-89, L. 190/2014)."
+  }
+}

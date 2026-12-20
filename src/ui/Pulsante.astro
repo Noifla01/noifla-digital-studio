@@ -1,0 +1,176 @@
+---
+// Pulsante di Noifla. Un solo stile primario: oro su notte, inchiostro su calce (lo decide il modo della sezione).
+// «stato» serve solo alla pagina /design-system per mostrare gli stati fermi uno accanto all'altro.
+import Icona from './Icona.astro';
+import type { NomeIcona } from './icone';
+
+type Stato = 'hover' | 'focus' | 'attivo' | 'disabilitato' | 'caricamento' | 'errore';
+interface Props {
+  variante?: 'primario' | 'secondario';
+  href?: string;
+  esterno?: boolean;
+  icona?: NomeIcona;
+  stato?: Stato;
+  tipo?: 'button' | 'submit';
+  magnetico?: boolean;
+  class?: string;
+  [k: `data-${string}`]: string | undefined;
+}
+const {
+  variante = 'primario',
+  href,
+  esterno = false,
+  icona,
+  stato,
+  tipo = 'button',
+  magnetico = true,
+  class: cls,
+  ...resto
+} = Astro.props;
+const Tag = href ? 'a' : 'button';
+const disabilitato = stato === 'disabilitato';
+---
+<Tag
+  class:list={['btn', `btn--${variante}`, stato && `is-${stato}`, cls]}
+  href={href}
+  target={href && esterno ? '_blank' : undefined}
+  rel={href && esterno ? 'noopener' : undefined}
+  type={href ? undefined : tipo}
+  disabled={!href && disabilitato ? true : undefined}
+  aria-disabled={href && disabilitato ? 'true' : undefined}
+  aria-busy={stato === 'caricamento' ? 'true' : undefined}
+  data-magnetico={magnetico && !disabilitato ? '' : undefined}
+  {...resto}
+>
+  <span class="btn__testo"><slot /></span>
+  {stato === 'errore' ? <Icona nome="avviso" class="btn__ico" /> : icona && <Icona nome={icona} class="btn__ico" />}
+  {stato === 'caricamento' && <span class="btn__carica" aria-hidden="true"><i></i><i></i><i></i></span>}
+  {stato === 'caricamento' && <span class="vh">, in corso</span>}
+  {esterno && <span class="vh">(si apre in una nuova scheda)</span>}
+</Tag>
+
+<style>
+  .btn {
+    --b-bg: var(--btn-bg);
+    --b-fg: var(--btn-fg);
+    --b-bd: var(--btn-bg);
+    --b-sopra: var(--btn-sopra);
+    --mx: 0px;
+    --my: 0px;
+    --premi: 1;
+    position: relative;
+    isolation: isolate;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.625rem;
+    min-height: 3rem;
+    padding: 0 1.25rem;
+    border: 1px solid var(--b-bd);
+    border-radius: var(--raggio);
+    background: var(--b-bg);
+    color: var(--b-fg);
+    font: 500 1rem/1 var(--font-text);
+    text-decoration: none;
+    white-space: nowrap;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+    transform: translate(var(--mx), var(--my)) scale(var(--premi));
+    transition: transform var(--dur-ui) var(--ease-out-expo);
+  }
+  /* il cambio di tono al passaggio è un velo che compare (solo opacità) */
+  .btn::before {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    z-index: -1;
+    border-radius: inherit;
+    background: var(--b-sopra);
+    opacity: 0;
+    transition: opacity var(--dur-micro) linear;
+  }
+  .btn--primario { --b-sopra: color-mix(in oklch, var(--btn-bg) 82%, var(--btn-sopra)); }
+  .btn--secondario {
+    --b-bg: transparent;
+    --b-fg: var(--testo);
+    --b-bd: var(--testo);
+    --b-sopra: var(--superficie);
+  }
+  @media (hover: hover) {
+    .btn:hover::before { opacity: 1; }
+  }
+  .btn.is-hover::before { opacity: 1; }
+  .btn:active, .btn.is-attivo { --premi: 0.97; transition-duration: var(--dur-micro); }
+  .btn.is-attivo::before { opacity: 1; }
+  .btn.is-focus { outline: var(--focus-w) solid var(--focus); outline-offset: var(--focus-o); }
+
+  .btn:disabled, .btn.is-disabilitato, .btn[aria-disabled='true'] {
+    --b-bg: transparent;
+    --b-fg: var(--testo-2);
+    --b-bd: var(--filetto);
+    cursor: not-allowed;
+    transform: none;
+  }
+  .btn:disabled::before, .btn.is-disabilitato::before { opacity: 0; }
+
+  .btn.is-errore {
+    --b-bg: var(--porpora);
+    --b-fg: var(--calce-50);
+    --b-bd: var(--porpora);
+    --b-sopra: color-mix(in oklch, var(--porpora) 85%, var(--inchiostro));
+  }
+
+  :global(.btn__ico) { width: 1.25rem; height: 1.25rem; }
+
+  /* caricamento: tre tessere che si girano una dopo l'altra, il testo resta per tenere la misura */
+  .btn.is-caricamento { cursor: progress; }
+  .btn.is-caricamento .btn__testo, .btn.is-caricamento :global(.btn__ico) { opacity: 0; }
+  .btn__carica {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+  }
+  .btn__carica i {
+    width: 7px;
+    height: 7px;
+    background: currentColor;
+    border-radius: 1px;
+    animation: gira 900ms var(--ease-in-out) infinite;
+  }
+  .btn__carica i:nth-child(2) { animation-delay: 120ms; }
+  .btn__carica i:nth-child(3) { animation-delay: 240ms; }
+  @keyframes gira {
+    0%, 30% { transform: rotateY(0); }
+    60%, 100% { transform: rotateY(180deg); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .btn { transition: none; }
+    .btn__carica i { animation: respira 1.2s linear infinite; }
+    @keyframes respira { 50% { opacity: 0.3; } }
+  }
+</style>
+
+<script>
+  // magnetismo leggero: il pulsante va incontro al mouse di 8 px al massimo
+  const fine = matchMedia('(hover: hover) and (pointer: fine)').matches;
+  const fermo = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (fine && !fermo) {
+    const MAX = 8;
+    document.querySelectorAll<HTMLElement>('[data-magnetico]').forEach((b) => {
+      b.addEventListener('pointermove', (e) => {
+        const r = b.getBoundingClientRect();
+        const dx = (e.clientX - (r.left + r.width / 2)) / (r.width / 2);
+        const dy = (e.clientY - (r.top + r.height / 2)) / (r.height / 2);
+        b.style.setProperty('--mx', `${(Math.max(-1, Math.min(1, dx)) * MAX).toFixed(2)}px`);
+        b.style.setProperty('--my', `${(Math.max(-1, Math.min(1, dy)) * MAX * 0.6).toFixed(2)}px`);
+      });
+      b.addEventListener('pointerleave', () => {
+        b.style.setProperty('--mx', '0px');
+        b.style.setProperty('--my', '0px');
+      });
+    });
+  }
+</script>
