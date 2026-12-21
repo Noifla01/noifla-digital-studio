@@ -1,0 +1,68 @@
+---
+// Immagine che si scopre a tessere, in diagonale, quando arriva sullo schermo.
+// Lo script copre le immagini ancora sotto lo schermo e le scopre una volta: senza JavaScript non sono mai coperte.
+interface Props {
+  colonne?: number;
+  righe?: number;
+  class?: string;
+}
+const { colonne = 8, righe = 6, class: cls } = Astro.props;
+---
+<div class:list={['rivela', cls]} data-rivela style={`--col:${colonne};--rig:${righe}`}>
+  <slot />
+  <div class="rivela__tessere" aria-hidden="true">
+    {Array.from({ length: colonne * righe }, (_, i) => <i data-i={i}></i>)}
+  </div>
+</div>
+
+<style>
+  .rivela { position: relative; overflow: clip; }
+  .rivela :global(img) { display: block; width: 100%; height: auto; }
+  .rivela__tessere {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    grid-template-columns: repeat(var(--col), 1fr);
+    grid-template-rows: repeat(var(--rig), 1fr);
+    pointer-events: none;
+  }
+  .rivela__tessere i { background: var(--fondo); margin: -0.5px; opacity: 0; transform-origin: 50% 50%; }
+  .rivela:global(.is-coperta) .rivela__tessere i { opacity: 1; }
+</style>
+
+<script>
+  const fermo = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const curva = 'cubic-bezier(.16,1,.3,1)';
+  const scopri = (r: HTMLElement) => {
+    const col = Number(getComputedStyle(r).getPropertyValue('--col')) || 8;
+    r.querySelectorAll<HTMLElement>('.rivela__tessere i').forEach((t) => {
+      const i = Number(t.dataset.i);
+      const d = (i % col) + Math.floor(i / col);
+      const a = fermo
+        ? t.animate({ opacity: [1, 0] }, { duration: 200, fill: 'forwards' })
+        : t.animate(
+            { opacity: [1, 1, 0], transform: ['rotateY(0deg)', 'rotateY(80deg)', 'rotateY(90deg)'] },
+            { duration: 520, delay: d * 45 + ((i * 37) % 7) * 12, easing: curva, fill: 'both' },
+          );
+      a.finished.then(() => t.style.setProperty('visibility', 'hidden')).catch(() => {});
+    });
+    r.classList.remove('is-coperta');
+  };
+  const io = new IntersectionObserver((voci) => {
+    voci.forEach((v) => {
+      if (!v.isIntersecting) return;
+      io.unobserve(v.target);
+      // si scopre quando l'immagine è pronta: mai tessere che si girano su un riquadro vuoto
+      const img = v.target.querySelector('img');
+      const pronta = img ? img.decode().catch(() => {}) : Promise.resolve();
+      pronta.then(() => scopri(v.target as HTMLElement));
+    });
+  }, { threshold: 0.25 });
+  document.querySelectorAll<HTMLElement>('[data-rivela]').forEach((r) => {
+    // solo quelle ancora sotto lo schermo si coprono: quelle già in vista restano scoperte
+    if (r.getBoundingClientRect().top > innerHeight) {
+      r.classList.add('is-coperta');
+      io.observe(r);
+    }
+  });
+</script>

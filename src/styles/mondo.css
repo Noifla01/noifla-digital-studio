@@ -5,6 +5,8 @@
 
 @layer base {
   *, *::before, *::after { box-sizing: border-box; }
+  /* ciò che è nascosto resta nascosto, anche quando lo stile del componente gli dà un display */
+  [hidden] { display: none !important; }
   html {
     overflow-x: clip;
     scrollbar-gutter: stable;

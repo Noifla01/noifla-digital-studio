@@ -14,26 +14,34 @@ interface Props {
   errore?: string;
   stato?: 'hover' | 'focus' | 'disabilitato';
   autocomplete?: string;
+  /** campo obbligatorio: il controllo lo fa lo script del modulo, l'errore è già scritto e compare solo se serve */
+  richiesto?: boolean;
+  /** l'errore è pronto ma nascosto: lo mostra lo script aggiungendo .is-errore */
+  errorePronto?: boolean;
+  maxlength?: number;
+  maiuscolo?: boolean;
 }
-const { id, etichetta, tipo = 'text', area = false, valore, segnaposto, aiuto, errore, stato, autocomplete } = Astro.props;
-const descritto = [aiuto && `${id}-aiuto`, errore && `${id}-errore`].filter(Boolean).join(' ') || undefined;
+const { id, etichetta, tipo = 'text', area = false, valore, segnaposto, aiuto, errore, stato, autocomplete, richiesto, errorePronto, maxlength, maiuscolo } = Astro.props;
+const descritto = [aiuto && `${id}-aiuto`, errore && !errorePronto && `${id}-errore`].filter(Boolean).join(' ') || undefined;
 const comuni = {
   id,
   name: id,
   placeholder: segnaposto,
   disabled: stato === 'disabilitato' ? true : undefined,
-  'aria-invalid': errore ? 'true' : undefined,
+  'aria-invalid': errore && !errorePronto ? 'true' : undefined,
+  required: richiesto || undefined,
+  maxlength,
   'aria-describedby': descritto,
   autocomplete,
-  class: 'campo__input',
+  class: maiuscolo ? 'campo__input campo__input--maiuscolo' : 'campo__input',
 };
 ---
-<div class:list={['campo', errore && 'is-errore', stato && `is-${stato}`]}>
+<div class:list={['campo', errore && !errorePronto && 'is-errore', stato && `is-${stato}`]} data-campo>
   <label class="campo__etichetta" for={id}>{etichetta}</label>
   {aiuto && <p class="campo__aiuto" id={`${id}-aiuto`}>{aiuto}</p>}
   {area ? <textarea rows="4" {...comuni}>{valore}</textarea> : <input type={tipo} value={valore} {...comuni} />}
   {errore && (
-    <p class="campo__errore" id={`${id}-errore`}>
+    <p class:list={['campo__errore', errorePronto && 'campo__errore--pronto']} id={`${id}-errore`}>
       <Icona nome="avviso" class="campo__ico" />
       <span>{errore}</span>
     </p>
@@ -84,5 +92,8 @@ const comuni = {
     font-size: 0.9375rem;
     font-weight: 500;
   }
+  .campo:not(.is-errore) .campo__errore--pronto { display: none; }
+  .campo__input--maiuscolo { text-transform: uppercase; }
+  .campo__input--maiuscolo::placeholder { text-transform: none; }
   :global(.campo__ico) { width: 1.25rem; height: 1.25rem; margin-top: 0.05rem; }
 </style>

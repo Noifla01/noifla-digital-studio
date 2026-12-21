@@ -154,6 +154,8 @@ const {
       // una vibrazione appena percettibile, dove il telefono la permette
       if ('vibrate' in navigator) navigator.vibrate(8);
     });
+    // la scelta cambiata da uno script (non dal dito): la tessera scivola, niente vibrazione
+    seg.addEventListener('seg:metti', () => metti(true));
     new ResizeObserver(() => metti(false)).observe(binario);
     document.fonts?.ready.then(() => metti(false));
   });

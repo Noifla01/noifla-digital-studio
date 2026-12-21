@@ -50,6 +50,10 @@ const disabilitato = stato === 'disabilitato';
 </Tag>
 
 <style>
+  /* sul telefono un'etichetta lunga va a capo invece di uscire dallo schermo */
+  @media (max-width: 30rem) {
+    .btn.btn { white-space: normal; text-align: left; }
+  }
   .btn {
     --b-bg: var(--btn-bg);
     --b-fg: var(--btn-fg);
@@ -73,6 +77,7 @@ const disabilitato = stato === 'disabilitato';
     font: 500 1rem/1 var(--font-text);
     text-decoration: none;
     white-space: nowrap;
+    max-width: 100%;
     -webkit-tap-highlight-color: transparent;
     touch-action: manipulation;
     transform: translate(var(--mx), var(--my)) scale(var(--premi));
