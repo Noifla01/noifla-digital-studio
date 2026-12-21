@@ -579,3 +579,45 @@ button.offer__link { background: none; border: 0; padding: 0; cursor: pointer; }
 
 /* titoli di impatto: Clash Display */
 .hero__title, .sec__title, .hero__fact dt, .case__name, .sector__name, .plan__price { font-family: var(--display); font-weight: 600; letter-spacing: -0.01em; }
+
+/* ===== redesign fase 2 ===== */
+/* servizi: righe numerate, la linea verde si accende al passaggio */
+#servizi .services__text { counter-reset: srv; max-width: none; }
+#servizi .services__text p { counter-increment: srv; position: relative; display: grid; grid-template-columns: 3em minmax(0, 1fr); gap: 12px; padding: 20px 0; border-top: 1px solid var(--rule); color: var(--ink); }
+#servizi .services__text p + p { margin-top: 0; }
+#servizi .services__text p::before { content: counter(srv, decimal-leading-zero); font-family: var(--display); font-weight: 600; color: var(--accent); }
+#servizi .services__text p::after { content: ""; position: absolute; left: 0; right: 0; top: -1px; height: 1px; background: var(--accent); transform: scaleX(0); transform-origin: left; transition: transform .5s var(--ease); }
+#servizi .services__text p:hover::after { transform: scaleX(1); }
+
+/* lavori: due schede affiancate, una schermata sola */
+#portfolio .wrap { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(14px, 1.8vw, 24px); }
+#portfolio .sec__title { grid-column: 1 / -1; }
+#portfolio .case, #portfolio .case--flip { grid-template-columns: minmax(0, 1fr); gap: 18px; align-items: start; margin: 0; padding: clamp(14px, 1.6vw, 22px); border: 1px solid var(--rule); border-radius: 16px; background: var(--bg-2); transition: border-color .3s, transform .4s var(--ease); }
+#portfolio .case--flip .case__shot { order: 0; }
+#portfolio .case:hover { border-color: var(--accent); transform: translateY(-4px); }
+#portfolio .case__text > p:not(.case__meta) { margin-bottom: 16px; }
+@media (max-width: 860px) { #portfolio .wrap { grid-template-columns: minmax(0, 1fr); } }
+
+/* per chi: il nome si accende di verde */
+.sector__btn:hover .sector__name { color: var(--accent); }
+
+/* prezzi: il piano consigliato brilla */
+.plan--main { border-color: var(--accent); box-shadow: 0 0 0 1px rgba(46, 229, 157, .22), 0 30px 90px -30px rgba(46, 229, 157, .4); }
+
+/* contatti: fascia verde piena */
+.close__contact { padding: clamp(24px, 3vw, 44px); border: 0; border-radius: 20px; background: var(--accent); color: var(--accent-ink); }
+.close__title { font-family: var(--display); font-weight: 600; font-size: clamp(30px, 3vw, 48px); letter-spacing: -0.01em; }
+.close__lead, .close__mail { color: var(--accent-ink); }
+.close__contact .pill { border-color: var(--accent-ink); color: var(--accent-ink); background: transparent; }
+.close__contact .pill--solid { background: var(--accent-ink); color: var(--accent); }
+.close__contact .pill:hover { background: var(--bg); border-color: var(--bg); color: var(--ink); }
+.close__contact :focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 3px; }
+@media (max-width: 991.98px) { .close__contact { padding: 24px; border-top: 0; } }
+
+/* telefono: barra WhatsApp fissa in basso */
+.wabar { display: none; }
+@media (max-width: 700px) {
+  .wabar { display: flex; align-items: center; justify-content: center; position: fixed; left: 10px; right: 10px; bottom: 10px; z-index: 40; min-height: 50px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-weight: 500; text-decoration: none; box-shadow: 0 10px 30px -10px rgba(0, 0, 0, .6); }
+  .wabar:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+  body { padding-bottom: 70px; }
+}
