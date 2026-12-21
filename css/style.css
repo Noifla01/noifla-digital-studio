@@ -663,3 +663,28 @@ button.offer__link { background: none; border: 0; padding: 0; cursor: pointer; }
   .sector__shot { margin: 0; }
   .sector__shot .scene__stage { border: 0; padding: 0; background: none; }
 }
+
+/* ===== chi sono: firma in evidenza, «come funziona» come percorso a tappe verdi ===== */
+.about__sign { display: inline-flex; padding: 10px 18px 10px 10px; border: 1px solid var(--rule); border-radius: 99px; background: var(--bg-2); }
+.about__logo { width: 44px; height: 44px; border-radius: 50%; }
+.about__how { padding: clamp(20px, 2.4vw, 34px); border: 1px solid var(--rule); border-radius: 20px; background: var(--bg-2); }
+.about__how-title { font-family: var(--display); font-weight: 600; font-size: clamp(22px, 1.9vw, 28px); margin-bottom: 14px; }
+.timeline { counter-reset: tl; }
+.timeline__item { counter-increment: tl; position: relative; padding: 0 0 22px 52px; border: 0; }
+.timeline__item:last-child { padding-bottom: 0; }
+.timeline__item::before {
+  content: counter(tl); position: absolute; left: 0; top: -2px; width: 32px; height: 32px; display: grid; place-items: center;
+  border-radius: 50%; border: 1px solid var(--accent); color: var(--accent); font-family: var(--display); font-weight: 600; font-size: 15px; background: var(--bg-2);
+}
+.timeline__item::after { content: ""; position: absolute; left: 16px; top: 32px; bottom: 0; width: 1px; background: linear-gradient(var(--accent), var(--rule)); opacity: .5; }
+.timeline__item:last-child::after { display: none; }
+.timeline__item:last-child::before { background: var(--accent); color: var(--accent-ink); }
+
+/* ===== gestionali su misura: un riquadro con luce verde, etichetta «su preventivo» ===== */
+#su-misura .services__grid {
+  padding: clamp(22px, 3vw, 48px); border: 1px solid var(--rule); border-radius: 24px;
+  background: radial-gradient(60% 80% at 0% 0%, rgba(46, 229, 157, .12), transparent 70%), var(--bg-2);
+}
+#su-misura .sec__sub { display: inline-block; margin-top: 14px; padding: 5px 12px; border-radius: 99px; background: rgba(46, 229, 157, .12); color: var(--accent); font-size: 14px; }
+.custom__list li { transition: border-color .25s, color .25s; }
+.custom__list li:hover { border-color: var(--accent); color: var(--accent); }
