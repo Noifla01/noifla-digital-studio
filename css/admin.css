@@ -518,10 +518,9 @@ select.adm-input { appearance: auto; }
   .adm-brand__app span { font-size: 13px; }
   .adm-user { margin-left: auto; }
   .adm-user #userEmail { display: none; }
-  /* sezioni su una riga che scorre di lato, sotto il logo */
-  .adm-tabs { order: 3; flex: 1 0 100%; overflow-x: auto; scrollbar-width: none; margin: 0 calc(-1 * var(--gutter)); padding: 2px var(--gutter); }
-  .adm-tabs::-webkit-scrollbar { display: none; }
-  .adm-tabs .pill { flex: 0 0 auto; padding: 7px 14px; font-size: 13px; }
+  /* sezioni sotto il logo, vanno a capo invece di scorrere di lato */
+  .adm-tabs { order: 3; flex: 1 0 100%; flex-wrap: wrap; gap: 6px; }
+  .adm-tabs .pill { flex: 1 1 auto; justify-content: center; text-align: center; padding: 8px 12px; font-size: 13px; }
   .adm-user .pill { padding: 6px 12px; font-size: 13px; }
   .adm-main { padding: 16px var(--gutter) 48px; gap: 16px; }
   .adm-card { padding: 18px 16px; border-radius: 18px; gap: 12px; }
