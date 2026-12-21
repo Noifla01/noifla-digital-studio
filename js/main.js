@@ -233,7 +233,8 @@
         scrollTrigger: { trigger: trigger || els[0], start: 'top 85%', once: true } }, from));
     }
     stagger('.sector', { y: 30 }, '.sectors');
-    stagger('.plan', { y: 50 }, '.plans__grid');
+    // sul telefono le card dei prezzi scorrono di lato: niente ingresso animato, se no il primo swipe va a vuoto
+    if (!matchMedia('(max-width: 767.98px)').matches) stagger('.plan', { y: 50 }, '.plans__grid');
     stagger('.case__shot', { y: 60, scale: .97 });
     stagger('.case__text > *', { y: 24 });
     stagger('.about__text p, .about__sign', { y: 20 });
