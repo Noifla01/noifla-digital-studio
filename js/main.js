@@ -197,7 +197,8 @@
     }
     items.forEach(function (li) {
       $('.sector__btn', li).addEventListener('click', function () {
-        var open = !li.classList.contains('is-open');
+        // sul computer una riga resta sempre aperta: il riquadro a destra non resta mai vuoto
+        var open = matchMedia('(min-width: 861px)').matches || !li.classList.contains('is-open');
         items.forEach(function (o) { set(o, false); });
         set(li, open);
       });
@@ -232,7 +233,6 @@
       g.from(els, Object.assign({ autoAlpha: 0, duration: 1, ease: ease, stagger: 0.09,
         scrollTrigger: { trigger: trigger || els[0], start: 'top 85%', once: true } }, from));
     }
-    stagger('.sector', { y: 30 }, '.sectors');
     // sul telefono le card dei prezzi scorrono di lato: niente ingresso animato, se no il primo swipe va a vuoto
     if (!matchMedia('(max-width: 767.98px)').matches) stagger('.plan', { y: 50 }, '.plans__grid');
     stagger('.case__shot', { y: 60, scale: .97 });
