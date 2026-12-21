@@ -586,7 +586,7 @@ select.adm-input { appearance: auto; }
 
 /* telefono: tutto a vista, niente righe che scorrono di lato */
 @media (max-width: 760px) {
-  .ncal-trigger { font-size: 17px; }
+  .ncal-trigger, .adm-work-sum #workMonth, #revMonth { font-size: 17px; }
   .adm-vis__periods { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); width: 100%; }
   .adm-vis__periods .pill { justify-content: center; padding: 7px 2px; white-space: nowrap; }
   .adm-drawer .adm-subtabs { position: static; flex-wrap: wrap; gap: 6px; overflow: visible; padding-bottom: 12px; }
