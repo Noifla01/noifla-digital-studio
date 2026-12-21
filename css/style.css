@@ -130,8 +130,8 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .nav > * { pointer-events: auto; }
 .nav::before {
   content: ""; position: absolute; inset: 0 0 -28px; z-index: -1; pointer-events: none;
-  background: linear-gradient(var(--bg) 0%, var(--veil) 55%, transparent);
-  opacity: 0; transition: opacity .35s;
+  inset: 0; background: var(--bg); border-bottom: 1px solid var(--pill-line);
+  opacity: 0; transition: opacity .25s;
 }
 .nav.is-veiled::before { opacity: 1; }
 .nav.is-hidden { transform: translateY(-110%); }
@@ -140,7 +140,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .nav__links { display: flex; gap: clamp(16px, 2vw, 28px); }
 .nav__link { font-size: 15px; color: var(--ink); padding-block: 6px; }
 .nav__link:hover { color: var(--accent); }
-@media (max-width: 420px) { .nav__links { gap: 14px; } .nav__link { font-size: 14px; } .nav__brand { width: 84px; } }
+@media (max-width: 420px) { .nav__links { gap: 12px; } .nav__link { font-size: 14px; } .nav__brand { width: 76px; } }
 
 /* wordmark: il quadrato finale è il dettaglio verde del logo */
 .wm { overflow: visible; }
@@ -181,6 +181,13 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
   font-size: 14px;
 }
 .cookie.is-in { transform: none; }
+/* telefono: banner basso e compatto, Accetta e Rifiuta della stessa misura */
+@media (max-width: 700px) {
+  .cookie { left: 10px; right: 10px; bottom: 10px; padding: 14px; font-size: 13px; line-height: 1.4; }
+  .cookie__title { display: none; }
+  .cookie__actions { margin-top: 10px; gap: 6px; }
+  .cookie__actions .pill { flex: 1 1 0; padding-inline: 10px; justify-content: center; }
+}
 .cookie__title { font-weight: 500; margin-bottom: 4px; }
 .cookie p { color: var(--muted); }
 .cookie p a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }

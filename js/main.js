@@ -110,7 +110,7 @@
       if (y < half) el.classList.remove('is-hidden');
       else if (y > last + 2) el.classList.add('is-hidden');
       else if (y < last - 2) el.classList.remove('is-hidden');
-      el.classList.toggle('is-veiled', y > half && !el.classList.contains('is-hidden'));
+      el.classList.toggle('is-veiled', y > 8 && !el.classList.contains('is-hidden'));
       last = y;
     });
     el.addEventListener('focusin', function () { el.classList.remove('is-hidden'); });
