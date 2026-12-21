@@ -272,6 +272,57 @@
     cards.forEach(function (c) { io.observe(c); });
   })();
 
+  /* ---------- hero: campo di punti verdi in prospettiva, onde lente che si alzano dove passa il cursore o il dito ---------- */
+  (function field() {
+    var cv = $('.hero__field');
+    if (!cv || !cv.getContext) return;
+    var ctx = cv.getContext('2d');
+    var W = 0, H = 0, cols = 0, rows = 0, px = -1e4, py = -1e4, lift = 0, raf = 0, visible = true, t0 = performance.now();
+    function size() {
+      var r = cv.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      W = r.width; H = r.height;
+      cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      cols = W < 700 ? 30 : 60; rows = W < 700 ? 18 : 24;
+      if (!raf) draw(performance.now());
+    }
+    function draw(now) {
+      raf = 0;
+      var t = (now - t0) / 1000, f = H * 0.8, hz = H * 0.2, cx = W / 2, sig = Math.max(W, H) * 0.12;
+      lift += ((px > -1e4 ? 1 : 0) - lift) * 0.06; // la risposta al cursore entra ed esce morbida
+      ctx.clearRect(0, 0, W, H);
+      ctx.fillStyle = '#2ee59d';
+      for (var j = 0; j < rows; j++) {
+        var z = 1.3 + (rows - 1 - j) * 0.36; // dal fondo verso chi guarda
+        var half = W * 0.62 * z / f;
+        for (var i = 0; i < cols; i++) {
+          var x = (i / (cols - 1) * 2 - 1) * half;
+          var y = 0.26 * (Math.sin(x * 1.2 + t * 0.8) + Math.sin(z * 1.4 - t * 1.05));
+          var sx = cx + x * f / z, sy = hz + (1 - y) * f / z;
+          var dx = sx - px, dy = sy - py;
+          y += 0.9 * lift * Math.exp(-(dx * dx + dy * dy) / (2 * sig * sig));
+          sy = hz + (1 - y) * f / z;
+          if (sx < -4 || sx > W + 4 || sy > H + 4) continue;
+          var d = Math.max(1.4, 6 / z);
+          ctx.globalAlpha = clamp((0.3 + (y + 0.5) * 0.8) * (1.25 - z / 12), 0.08, 1);
+          ctx.fillRect(sx - d / 2, sy - d / 2, d, d);
+        }
+      }
+      ctx.globalAlpha = 1;
+      if (!reduced && visible && !document.hidden) raf = requestAnimationFrame(draw);
+    }
+    function wake() { if (!raf && !reduced && visible && !document.hidden) raf = requestAnimationFrame(draw); }
+    addEventListener('pointermove', function (e) {
+      var r = cv.getBoundingClientRect(); px = e.clientX - r.left; py = e.clientY - r.top;
+    }, { passive: true });
+    document.addEventListener('pointerleave', function () { px = py = -1e4; });
+    addEventListener('pointerup', function (e) { if (e.pointerType !== 'mouse') px = py = -1e4; }, { passive: true });
+    new IntersectionObserver(function (en) { visible = en[0].isIntersecting; wake(); }).observe(cv);
+    document.addEventListener('visibilitychange', wake);
+    if (window.ResizeObserver) new ResizeObserver(size).observe(cv); else addEventListener('resize', size);
+    size();
+  })();
+
   /* ---------- contatto: modale Bootstrap che apre WhatsApp con il messaggio pronto ---------- */
   /* ---------- prezzi: interruttore mensile / annuale ---------- */
   (function billing() {
