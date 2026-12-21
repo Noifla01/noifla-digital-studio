@@ -1,11 +1,11 @@
 ---
-// Cursore di Noifla: una tessera d'oro con un anello quadrato sottile, solo con il mouse.
-// Anello, tessera ed etichetta stanno nello stesso elemento e si muovono insieme,
+// Cursore di Noifla: un punto verde acqua con un anello sottile, solo con il mouse.
+// Anello, punto ed etichetta stanno nello stesso elemento e si muovono insieme,
 // nello stesso evento del mouse: niente lerp, niente ritardo. Invisibile finché il mouse non si muove.
 ---
 <div class="cursore" aria-hidden="true">
   <span class="cursore__anello"></span>
-  <span class="cursore__tessera"></span>
+  <span class="cursore__punto"></span>
   <span class="cursore__etichetta"></span>
 </div>
 
@@ -25,45 +25,43 @@
   :global(html.cursore-attivo :is(input:not([type='radio'], [type='checkbox']), textarea, select)) { cursor: text; }
   .cursore.is-testo { opacity: 0; }
 
-  .cursore__tessera,
+  .cursore__punto,
   .cursore__anello {
     position: absolute;
     left: 0;
     top: 0;
   }
-  .cursore__tessera {
+  .cursore__punto {
     width: 8px;
     height: 8px;
     margin: -4px 0 0 -4px;
-    background: var(--oro);
-    border-radius: 1px;
+    background: var(--acqua);
+    border-radius: 50%;
   }
   .cursore__anello {
     width: 28px;
     height: 28px;
     margin: -14px 0 0 -14px;
-    border: 1px solid var(--oro);
-    border-radius: 2px;
+    border: 1px solid var(--acqua);
+    border-radius: 50%;
     opacity: 0.75;
     transition: transform var(--dur-micro) var(--ease-out-expo), opacity var(--dur-micro) linear;
   }
-  .cursore.is-sopra .cursore__anello { transform: scale(1.75) rotate(45deg); opacity: 1; }
+  .cursore.is-sopra .cursore__anello { transform: scale(1.75); opacity: 1; }
   .cursore__etichetta {
     position: absolute;
     left: 26px;
     top: 10px;
     padding: 4px 8px;
-    background: var(--oro);
-    color: var(--inchiostro);
+    border-radius: var(--raggio-tondo);
+    background: var(--acqua);
+    color: var(--acqua-buio);
     font: 500 0.8125rem/1.2 var(--font-text);
     white-space: nowrap;
     opacity: 0;
     transition: opacity var(--dur-micro) linear;
   }
   .cursore.has-etichetta .cursore__etichetta { opacity: 1; }
-  @media (prefers-reduced-motion: reduce) {
-    .cursore.is-sopra .cursore__anello { transform: scale(1.75); }
-  }
 </style>
 
 <script>

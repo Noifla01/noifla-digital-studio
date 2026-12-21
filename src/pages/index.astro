@@ -1,10 +1,8 @@
 ---
-// La home: «Ogni tessera al suo posto». Una sola tela 3D fissa dietro le sezioni notte (le calce la coprono),
-// e le sezioni una dopo l'altra. Testi e prezzi arrivano tutti da src/content/site.json.
+// La home: una sola tela fissa con lo sfondo liquido dietro tutte le sezioni, e le sezioni una dopo l'altra.
+// Testi e prezzi arrivano tutti da src/content/site.json.
 import Base from '../layouts/Base.astro';
 import site from '../content/site.json';
-import MosaicoSito from '../three/MosaicoSito';
-import Onda from '../ui/Onda.astro';
 import Nav from '../sections/Nav.astro';
 import Eroe from '../sections/Eroe.astro';
 import Messaggio from '../sections/Messaggio.astro';
@@ -19,19 +17,11 @@ import Piede from '../sections/Piede.astro';
 import Richiesta from '../sections/Richiesta.astro';
 import BannerCookie from '../sections/BannerCookie.astro';
 import Movimento from '../sections/Movimento.astro';
-import { getImage } from 'astro:assets';
-import scenaGrande from '../../images/scena-mosaico.webp';
-import scenaPiccola from '../../images/scena-mosaico-mobile.webp';
 
 const m = site.meta;
 const sito = (Astro.site ?? new URL('https://noifla-digital-studio.pages.dev')).href.replace(/\/$/, '');
 const s = site.studio;
 const og = `${sito}/images/og-image.png`;
-
-// la scena ferma (fotografata dalla scena vera con scripts/cattura-scena.mjs): si scarica solo senza 3D
-const fermaGrande = await getImage({ src: scenaGrande, width: 1440, format: 'webp', quality: 70 });
-const fermaPiccola = await getImage({ src: scenaPiccola, width: 780, format: 'webp', quality: 70 });
-const stileTela = `--ferma-grande: url(${fermaGrande.src}); --ferma-piccola: url(${fermaPiccola.src});`;
 
 // dati strutturati: lo studio con i due piani, e le domande frequenti (stessi testi della pagina)
 const dati = {
@@ -69,16 +59,13 @@ const dati = {
 ---
 <Base titolo={m.titolo} descrizione={m.descrizione}>
   <Fragment slot="head">
-    <!-- prima del primo disegno: griglia d'ingresso solo alla prima visita della sessione; titoli nascosti finché non entrano -->
+    <!-- prima del primo disegno: i titoli restano nascosti finché non entrano (al massimo 2,5 s) -->
     <script is:inline>
       (function () {
         var r = document.documentElement;
-        // ?cattura: solo la scena, per fotografarla (scripts/cattura-scena.mjs)
-        if (location.search.indexOf('cattura') > -1) { r.classList.add('cattura'); return; }
         if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
         r.classList.add('anim');
         setTimeout(function () { r.classList.remove('anim'); }, 2500);
-        try { if (!sessionStorage.getItem('noifla_ingresso')) r.classList.add('con-ingresso'); } catch (e) { /* senza storage niente griglia */ }
       })();
     </script>
     <meta property="og:type" content="website" />
@@ -99,25 +86,21 @@ const dati = {
     <script is:inline type="application/ld+json" set:html={JSON.stringify(dati)} />
   </Fragment>
 
-  <div class="tela" aria-hidden="true" style={stileTela}>
-    <MosaicoSito client:idle />
+  <div class="tela" aria-hidden="true">
+    <canvas class="tela__liquido" data-liquido></canvas>
   </div>
 
   <Nav />
   <main id="contenuto">
     <Eroe />
     <Messaggio />
-    <Onda da="notte" a="calce" />
     <span id="portfolio" class="ancora" aria-hidden="true"></span>
     <Lavori />
-    <Onda da="calce" a="notte" />
     <ComeFunziona />
-    <Onda da="notte" a="calce" />
     <Prezzi />
     <Gestionali />
     <ChiSono />
     <Domande />
-    <Onda da="calce" a="notte" />
     <Contatti />
   </main>
   <Piede />
@@ -126,27 +109,51 @@ const dati = {
   <Movimento />
 </Base>
 
+<script>
+  // lo sfondo liquido parte quando il browser è libero: non pesa sul primo disegno
+  import { stato } from '../three/stato';
+  const tela = document.querySelector<HTMLCanvasElement>('[data-liquido]');
+  const radice = document.documentElement;
+  const avvia = async () => {
+    if (!tela) return;
+    const { avviaLiquido } = await import('../three/liquido');
+    const fermo = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const mobile = matchMedia('(pointer: coarse)').matches || innerWidth < 768;
+    const liquido = avviaLiquido(tela, { fermo, mobile });
+    if (!liquido) { radice.classList.add('scena-ferma'); return; }
+    // il primo fotogramma è disegnato: la tela compare sopra lo sfondo in CSS
+    requestAnimationFrame(() => requestAnimationFrame(() => radice.classList.add('scena-pronta')));
+    stato.ridisegna();
+  };
+  if ('requestIdleCallback' in window) requestIdleCallback(() => avvia(), { timeout: 1500 });
+  else setTimeout(avvia, 300);
+</script>
+
 <style>
-  /* la tela del mosaico: fissa dietro tutto, alta come lo schermo più grande (niente salti quando la barra del telefono sparisce) */
+  /* la tela del liquido: fissa dietro tutto, alta come lo schermo più grande (niente salti quando la barra del telefono sparisce).
+     Sotto la tela c'è lo stesso liquido disegnato in CSS: si vede senza JavaScript, senza WebGL e finché il disegno non parte. */
   .tela {
     position: fixed;
     inset: 0 0 auto 0;
     height: 100lvh;
     z-index: 0;
     pointer-events: none;
-    background: var(--lapis-950);
+    background:
+      radial-gradient(48% 58% at 82% 26%, color-mix(in oklab, var(--liquido-3) 16%, transparent), transparent 70%),
+      radial-gradient(60% 70% at 74% 34%, color-mix(in oklab, var(--liquido-2) 30%, transparent), transparent 72%),
+      radial-gradient(70% 60% at 10% 100%, color-mix(in oklab, var(--liquido-1) 55%, transparent), transparent 70%),
+      var(--fondo-950);
   }
-  :global(html.scena-spenta) .tela { visibility: hidden; }
-  /* senza JavaScript, con movimento ridotto o senza WebGL: la stessa scena, ferma */
-  :global(html:not(.js)) .tela,
-  :global(html.scena-ferma) .tela {
-    background: var(--lapis-950) var(--ferma-grande) center / cover no-repeat;
+  .tela__liquido {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    transition: opacity 1.2s var(--ease-out-expo);
   }
-  @media (max-width: 48rem) {
-    :global(html:not(.js)) .tela,
-    :global(html.scena-ferma) .tela { background-image: var(--ferma-piccola); }
-  }
-  :global(html.cattura body > :not(.tela)) { opacity: 0 !important; }
+  :global(html.scena-pronta) .tela__liquido { opacity: 1; }
+  :global(html.scena-ferma) .tela__liquido { display: none; }
   :global(main) { position: relative; z-index: 1; }
   .ancora { display: block; height: 0; }
   :global(.anim [data-righe='subito']) { visibility: hidden; }

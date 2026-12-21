@@ -1,19 +1,14 @@
 ---
-// Barra fissa: il logo con il punto d'oro, le sezioni, «Scrivimi», e una fila di tessere che si riempie scorrendo.
-// Sul telefono: «Menu» apre le voci a tutto schermo (aperte da un'onda di tessere) e in basso resta la barra con WhatsApp e Prezzi.
+// Barra fissa: il logo con il quadrato verde, le sezioni, «Scrivimi», e una riga sottile che si riempie scorrendo.
+// Sul telefono: «Menu» apre le voci a tutto schermo (con una dissolvenza) e in basso resta la barra con WhatsApp e Prezzi.
 import site from '../content/site.json';
 import Wordmark from '../ui/Wordmark.astro';
 import Icona from '../ui/Icona.astro';
 import { linkWhatsApp } from './whatsapp';
 
 const wa = linkWhatsApp(site.contatti.whatsapp.numero, site.contatti.whatsapp.messaggio);
-const FILA = 28;
-// tessere della tenda del menu: sempre nello stesso ordine sparso
-let seme = 11;
-const caso = () => ((seme = (seme * 16807) % 2147483647) - 1) / 2147483646;
-const tenda = Array.from({ length: 48 }, (_, i) => ({ i, d: Math.round(((i % 6) + Math.floor(i / 6)) * 28 + caso() * 60) }));
 ---
-<header class="nav notte" data-nav>
+<header class="nav" data-nav>
   <div class="nav__barra wrap">
     <a class="nav__logo" href="#top" aria-label="Noifla Digital Studio, torna all'inizio"><Wordmark /></a>
     <nav class="nav__voci" aria-label="Sezioni">
@@ -27,15 +22,11 @@ const tenda = Array.from({ length: 48 }, (_, i) => ({ i, d: Math.round(((i % 6) 
       <span>Menu</span>
     </button>
   </div>
-  <div class="nav__fila" data-avanzamento aria-hidden="true">
-    {Array.from({ length: FILA }, () => <i></i>)}
-  </div>
+  <div class="nav__fila" aria-hidden="true"><i data-avanzamento></i></div>
 </header>
 
-<dialog class="menu notte" id="menu" aria-label="Menu" data-menu>
-  <div class="menu__tenda" aria-hidden="true">
-    {tenda.map((t) => <i style={`--d:${t.d}ms`}></i>)}
-  </div>
+<dialog class="menu" id="menu" aria-label="Menu" data-menu>
+  <div class="menu__tenda" aria-hidden="true"></div>
   <div class="menu__dentro wrap">
     <div class="menu__testa">
       <Wordmark />
@@ -57,7 +48,7 @@ const tenda = Array.from({ length: 48 }, (_, i) => ({ i, d: Math.round(((i % 6) 
   </div>
 </dialog>
 
-<div class="barra notte" data-barra>
+<div class="barra" data-barra>
   <a class="barra__wa" href={wa} target="_blank" rel="noopener">
     <Icona nome="chat" class="nav__ico" />
     <span>Scrivimi su WhatsApp</span>
@@ -71,7 +62,9 @@ const tenda = Array.from({ length: 48 }, (_, i) => ({ i, d: Math.round(((i % 6) 
     position: fixed;
     inset: 0 0 auto;
     z-index: 100;
-    background: var(--lapis-950);
+    background: color-mix(in oklab, var(--fondo-950) 82%, transparent);
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
   }
   .nav__barra {
     display: flex;
@@ -103,23 +96,23 @@ const tenda = Array.from({ length: 48 }, (_, i) => ({ i, d: Math.round(((i % 6) 
     transform-origin: 0 50%;
     transition: transform var(--dur-ui) var(--ease-out-expo);
   }
-  .nav__voce:hover, .nav__voce[aria-current='true'] { color: var(--calce-50); }
+  .nav__voce:hover, .nav__voce[aria-current='true'] { color: var(--chiaro); }
   .nav__voce:hover::after, .nav__voce[aria-current='true']::after { transform: scaleX(1); }
   .nav__scrivi {
     display: none;
     align-items: center;
     min-height: 2.75rem;
     padding: 0 var(--sp-16);
-    border-radius: 2px;
-    background: var(--oro);
-    color: var(--inchiostro);
+    border-radius: var(--raggio-tondo);
+    background: var(--acqua);
+    color: var(--acqua-buio);
     font-weight: 500;
     font-size: 0.9375rem;
     text-decoration: none;
     transform: translate(var(--mx, 0px), var(--my, 0px));
     transition: transform var(--dur-ui) var(--ease-out-expo), background-color var(--dur-micro) linear;
   }
-  .nav__scrivi:hover { background: var(--calce-50); }
+  .nav__scrivi:hover { background: var(--chiaro); }
   .nav__menu, .menu__chiudi {
     display: inline-flex;
     align-items: center;
@@ -128,7 +121,7 @@ const tenda = Array.from({ length: 48 }, (_, i) => ({ i, d: Math.round(((i % 6) 
     padding: 0 var(--sp-12);
     margin-right: calc(var(--sp-12) * -1);
     font-weight: 500;
-    color: var(--calce-50);
+    color: var(--chiaro);
   }
   .nav :global(.nav__ico), .menu :global(.nav__ico), .barra :global(.nav__ico) { width: 1.25rem; height: 1.25rem; }
   @media (min-width: 64rem) {
@@ -137,17 +130,15 @@ const tenda = Array.from({ length: 48 }, (_, i) => ({ i, d: Math.round(((i % 6) 
     .nav__menu { display: none; }
   }
 
-  /* avanzamento: una tessera ogni 1/28 di pagina */
-  .nav__fila {
-    display: grid;
-    grid-template-columns: repeat(28, 1fr);
-    gap: 2px;
-    height: 3px;
-    background: var(--lapis-950);
+  /* avanzamento: una riga verde che si allunga con la pagina (solo transform) */
+  .nav__fila { height: 2px; background: var(--riga); overflow: clip; }
+  .nav__fila i {
+    display: block;
+    height: 100%;
+    background: linear-gradient(90deg, var(--liquido-2), var(--acqua));
+    transform: scaleX(var(--avanza, 0));
+    transform-origin: 0 50%;
   }
-  .nav__fila i { background: var(--lapis-700); transition: background-color var(--dur-micro) linear; }
-  .nav__fila i:global(.is-piena) { background: var(--smalto-3); }
-  .nav__fila i:global(.is-ultima) { background: var(--oro); }
 
   /* menu a tutto schermo */
   .menu {
@@ -161,27 +152,20 @@ const tenda = Array.from({ length: 48 }, (_, i) => ({ i, d: Math.round(((i % 6) 
     padding: 0;
     border: 0;
     background: transparent;
-    color: var(--calce-50);
+    color: var(--chiaro);
     overflow: hidden;
   }
   .menu::backdrop { background: transparent; }
+  /* il fondo del menu: scuro, con la luce del liquido che sale dal basso */
   .menu__tenda {
     position: absolute;
     inset: 0;
-    display: grid;
-    grid-template-columns: repeat(6, 1fr);
-    grid-template-rows: repeat(8, 1fr);
+    background:
+      radial-gradient(80% 50% at 80% 100%, color-mix(in oklab, var(--liquido-2) 35%, transparent), transparent 70%),
+      var(--fondo-950);
   }
-  .menu__tenda i {
-    background: var(--lapis-950);
-    margin: -0.5px;
-    transform-origin: 50% 0;
-  }
-  .menu[open] .menu__tenda i { animation: posa-tenda 520ms var(--ease-out-expo) both; animation-delay: var(--d); }
-  @keyframes posa-tenda {
-    from { transform: perspective(500px) rotateX(-90deg); }
-    to { transform: none; }
-  }
+  .menu[open] .menu__tenda { animation: dissolvi 360ms var(--ease-out-expo) both; }
+  @keyframes dissolvi { from { opacity: 0; } to { opacity: 1; } }
   .menu__dentro { position: relative; display: grid; grid-template-rows: auto 1fr; height: 100%; padding-bottom: var(--sp-32); }
   .menu__testa { display: flex; align-items: center; justify-content: space-between; height: 4rem; }
   .menu__testa :global(.wm) { height: 1.5rem; }
@@ -215,8 +199,10 @@ const tenda = Array.from({ length: 48 }, (_, i) => ({ i, d: Math.round(((i % 6) 
     grid-template-columns: 1fr auto;
     gap: var(--sp-8);
     padding: var(--sp-8) var(--margine) calc(var(--sp-8) + env(safe-area-inset-bottom));
-    background: var(--lapis-950);
-    border-top: 1px solid var(--lapis-700);
+    background: color-mix(in oklab, var(--fondo-950) 88%, transparent);
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+    border-top: 1px solid var(--riga);
   }
   .barra a {
     display: inline-flex;
@@ -225,17 +211,16 @@ const tenda = Array.from({ length: 48 }, (_, i) => ({ i, d: Math.round(((i % 6) 
     gap: var(--sp-8);
     min-height: 3rem;
     padding: 0 var(--sp-16);
-    border-radius: 2px;
+    border-radius: var(--raggio-tondo);
     font-weight: 500;
     text-decoration: none;
   }
-  .barra__wa { background: var(--oro); color: var(--inchiostro); }
-  .barra__prezzi { color: var(--calce-50); box-shadow: inset 0 0 0 1px var(--lapis-700); }
+  .barra__wa { background: var(--acqua); color: var(--acqua-buio); }
+  .barra__prezzi { color: var(--chiaro); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--chiaro) 40%, transparent); }
   @media (min-width: 64rem) { .barra { display: none; } }
 
   @media (prefers-reduced-motion: reduce) {
-    .menu[open] .menu__tenda i, .menu[open] .menu__voci li { animation: dissolvi 200ms linear both; animation-delay: 0ms; }
-    @keyframes dissolvi { from { opacity: 0; } to { opacity: 1; } }
+    .menu[open] .menu__tenda, .menu[open] .menu__voci li { animation: dissolvi 200ms linear both; animation-delay: 0ms; }
   }
 </style>
 
@@ -273,24 +258,18 @@ const tenda = Array.from({ length: 48 }, (_, i) => ({ i, d: Math.round(((i % 6) 
     },
     { rootMargin: '-45% 0px -50% 0px' },
   );
-  voci.forEach((_, id) => {
-    const s = document.getElementById(id);
-    if (s) vista.observe(s);
+  // si guardano tutte le sezioni: in quelle senza voce (la prima schermata, 01, le domande) non resta segnato niente
+  document.querySelectorAll('main [id]').forEach((s) => {
+    if (s.matches('section, header, [data-sezione]') || voci.has(s.id)) vista.observe(s);
   });
-  const cima = document.getElementById('top');
-  if (cima) new IntersectionObserver(([v]) => v.isIntersecting && voci.forEach((a) => a.removeAttribute('aria-current')), { rootMargin: '-45% 0px -50% 0px' }).observe(cima);
 
-  // fila di avanzamento
-  const fila = [...document.querySelectorAll<HTMLElement>('[data-avanzamento] i')];
+  // riga di avanzamento
+  const riga = document.querySelector<HTMLElement>('[data-avanzamento]');
   let attesa = false;
   const avanza = () => {
     attesa = false;
     const max = document.documentElement.scrollHeight - innerHeight;
-    const n = Math.round((scrollY / Math.max(1, max)) * fila.length);
-    fila.forEach((t, i) => {
-      t.classList.toggle('is-piena', i < n - 1);
-      t.classList.toggle('is-ultima', i === n - 1);
-    });
+    riga?.style.setProperty('--avanza', String(Math.min(1, scrollY / Math.max(1, max)).toFixed(4)));
   };
   addEventListener('scroll', () => { if (!attesa) { attesa = true; requestAnimationFrame(avanza); } }, { passive: true });
   avanza();

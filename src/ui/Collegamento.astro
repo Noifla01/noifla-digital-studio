@@ -1,6 +1,6 @@
 ---
 // Collegamento di testo: una fuga sottile sotto, che al passaggio si ridisegna piena da sinistra.
-// Con «freccia» l'icona sta in una tessera separata dal testo e ruota al passaggio.
+// Con «freccia» l'icona sta in un cerchio separato dal testo e ruota al passaggio.
 import Icona from './Icona.astro';
 
 interface Props {
@@ -19,7 +19,7 @@ const { href, freccia = false, esterno = false, stato, class: cls } = Astro.prop
   rel={esterno ? 'noopener' : undefined}
 >
   <span class="lnk__testo"><slot /></span>
-  {freccia && <span class="lnk__tessera" aria-hidden="true"><Icona nome="freccia" class="lnk__ico" /></span>}
+  {freccia && <span class="lnk__tondo" aria-hidden="true"><Icona nome="freccia" class="lnk__ico" /></span>}
   {esterno && <span class="vh">(si apre in una nuova scheda)</span>}
 </a>
 
@@ -50,13 +50,13 @@ const { href, freccia = false, esterno = false, stato, class: cls } = Astro.prop
     transform: scaleX(0);
     transition: transform var(--dur-ui) var(--ease-out-expo);
   }
-  .lnk__tessera {
+  .lnk__tondo {
     display: inline-grid;
     place-items: center;
     width: 2.75rem;
     height: 2.75rem;
     border: 1px solid var(--filetto);
-    border-radius: var(--raggio);
+    border-radius: 50%;
   }
   :global(.lnk__ico) {
     width: 1.25rem;

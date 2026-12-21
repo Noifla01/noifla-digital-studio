@@ -1,6 +1,6 @@
 ---
 // Campo di testo con etichetta sempre visibile, aiuto ed errore che dice cosa fare.
-// I campi stanno su calce: la porpora degli errori su notte non avrebbe abbastanza contrasto.
+// Gli errori sono in corallo: sul fondo scuro si leggono (più di 7:1), e c'è sempre anche l'icona e il testo.
 import Icona from './Icona.astro';
 
 interface Props {
@@ -83,12 +83,12 @@ const comuni = {
     cursor: not-allowed;
   }
   .campo.is-disabilitato .campo__etichetta { color: var(--testo-2); }
-  .campo.is-errore .campo__input { border-color: var(--porpora); box-shadow: inset 0 0 0 1px var(--porpora); }
+  .campo.is-errore .campo__input { border-color: var(--corallo); box-shadow: inset 0 0 0 1px var(--corallo); }
   .campo__errore {
     display: flex;
     align-items: flex-start;
     gap: 0.5rem;
-    color: var(--porpora);
+    color: var(--corallo);
     font-size: 0.9375rem;
     font-weight: 500;
   }

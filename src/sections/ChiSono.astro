@@ -6,7 +6,7 @@ import Wordmark from '../ui/Wordmark.astro';
 const S = site.chiSono;
 const [uno, due, ia] = S.testo;
 ---
-<section class="chi calce" id="chi-sono" aria-labelledby="chi-titolo">
+<section class="chi sezione" id="chi-sono" aria-labelledby="chi-titolo">
   <div class="chi__griglia wrap">
     <header class="chi__testa">
       <span class="numero-sezione" aria-hidden="true">06</span>
@@ -25,13 +25,12 @@ const [uno, due, ia] = S.testo;
 </section>
 
 <style>
-  .chi { position: relative; z-index: 1; padding-block: var(--sp-96) var(--sp-160); border-top: 1px solid var(--calce-300); }
-  .chi__griglia { display: grid; gap: var(--sp-48); }
+  .chi__griglia { display: grid; gap: var(--sp-32); }
   .chi__testa { display: grid; gap: var(--sp-16); align-content: start; }
   .chi__testo { display: grid; gap: var(--sp-24); max-width: 44rem; }
-  .chi__ia { padding-top: var(--sp-24); border-top: 1px solid var(--inchiostro); font-size: clamp(1.625rem, 2.6vw, 2.25rem); }
+  .chi__ia { padding-top: var(--sp-24); border-top: 1px solid var(--acqua); font-size: clamp(1.625rem, 2.6vw, 2.25rem); }
   .chi__firma { display: flex; align-items: center; gap: var(--sp-24); margin-top: var(--sp-16); }
-  .chi__firma :global(.wm) { height: 1.5rem; color: var(--inchiostro); }
+  .chi__firma :global(.wm) { height: 1.5rem; color: var(--chiaro); }
   .chi__firma b { font-weight: 500; }
   @media (min-width: 64rem) {
     .chi__griglia { grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--gutter); }

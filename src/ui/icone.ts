@@ -1,4 +1,4 @@
-// Icone disegnate per Noifla: griglia 24, tratto 1,5 px, estremi tronchi e angoli vivi come le tessere.
+// Icone disegnate per Noifla: griglia 24, tratto 1,5 px, estremi tronchi.
 // Niente emoji, niente loghi di terzi. Le usa Icona.astro; la pagina /design-system le mostra tutte.
 export const ICONE = {
   freccia: 'M7 17 17 7M9.5 7H17v7.5',

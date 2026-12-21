@@ -18,7 +18,7 @@ const testi = {
 } as const;
 ---
 <span class:list={['segno', `segno--${tipo}`, cls]}>
-  {(tipo === 'nuovo' || tipo === 'aggiornato') && <i class="segno__tessera" aria-hidden="true"></i>}
+  {(tipo === 'nuovo' || tipo === 'aggiornato') && <i class="segno__punto" aria-hidden="true"></i>}
   {(tipo === 'incluso' || tipo === 'inviato' || tipo === 'aperto') && <Icona nome="check" class="segno__ico" />}
   {tipo === 'non-incluso' && <Icona nome="croce" class="segno__ico" />}
   <span class="segno__testo"><slot>{testi[tipo]}</slot></span>
@@ -34,17 +34,17 @@ const testi = {
     line-height: 1.3;
     color: var(--testo);
   }
-  .segno__tessera {
+  .segno__punto {
     width: 8px;
     height: 8px;
-    border-radius: 1px;
-    background: var(--oro);
+    border-radius: 50%;
+    background: var(--acqua);
     flex: none;
   }
-  .segno--aggiornato .segno__tessera { background: none; box-shadow: inset 0 0 0 1.5px var(--accento-testo); }
+  .segno--aggiornato .segno__punto { background: none; box-shadow: inset 0 0 0 1.5px var(--accento-testo); }
   :global(.segno__ico) { width: 1.125rem; height: 1.125rem; }
-  .segno--incluso :global(.segno__ico), .segno--inviato :global(.segno__ico), .segno--aperto :global(.segno__ico) { color: var(--smeraldo); }
-  /* i colori cambiano con la sezione più vicina (notte o calce): vedi --stato-no e --stato-aperto in mondo.css */
+  .segno--incluso :global(.segno__ico), .segno--inviato :global(.segno__ico), .segno--aperto :global(.segno__ico) { color: var(--acqua); }
+  /* colori degli stati: --stato-no e --stato-aperto in mondo.css */
   .segno--non-incluso :global(.segno__ico) { color: var(--stato-no); }
   .segno--aperto { color: var(--stato-aperto); }
 </style>

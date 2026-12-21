@@ -1,12 +1,10 @@
-// Noifla Digital Studio: sito pubblico in Astro (pagine statiche, isole React solo dove serve).
+// Noifla Digital Studio: sito pubblico in Astro (pagine statiche, JavaScript solo dove serve).
 // I font arrivano da Fontshare durante la build e vengono serviti dal sito stesso:
 // il visitatore non si collega mai a Fontshare (nessuna richiesta a terzi).
 import { defineConfig, fontProviders } from 'astro/config';
-import react from '@astrojs/react';
 
 export default defineConfig({
   site: 'https://noifla-digital-studio.pages.dev',
-  integrations: [react()],
   // /design-system → dist/design-system.html: Cloudflare toglie ".html", gli indirizzi restano quelli di oggi
   build: { format: 'file' },
   trailingSlash: 'ignore',

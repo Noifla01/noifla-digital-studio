@@ -7,7 +7,7 @@ import Collegamento from '../ui/Collegamento.astro';
 const D = site.domande;
 const href = (h: string) => (h.startsWith('#') ? h : `/${h}`);
 ---
-<section class="dom-sez calce" id="domande" aria-labelledby="domande-titolo">
+<section class="dom-sez sezione" id="domande" aria-labelledby="domande-titolo">
   <div class="dom-sez__griglia wrap">
     <header class="dom-sez__testa">
       <span class="numero-sezione" aria-hidden="true">07</span>
@@ -25,10 +25,9 @@ const href = (h: string) => (h.startsWith('#') ? h : `/${h}`);
 </section>
 
 <style>
-  .dom-sez { position: relative; z-index: 1; padding-block: var(--sp-96) var(--sp-160); border-top: 1px solid var(--calce-300); }
-  .dom-sez__griglia { display: grid; gap: var(--sp-48); }
+  .dom-sez__griglia { display: grid; gap: var(--sp-32); }
   .dom-sez__testa { display: grid; gap: var(--sp-16); align-content: start; }
-  .dom-sez__elenco { border-top: 1px solid var(--inchiostro); }
+  .dom-sez__elenco { border-top: 1px solid color-mix(in oklab, var(--chiaro) 40%, transparent); }
   .dom-sez__elenco :global(.dom__dentro) { display: grid; gap: var(--sp-12); }
   @media (min-width: 64rem) {
     .dom-sez__griglia { grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--gutter); }

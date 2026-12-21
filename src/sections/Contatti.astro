@@ -1,5 +1,5 @@
 ---
-// 08 · Contatti. Le tessere della scena si raccolgono in un'unica tessera d'oro: si posa su [data-punto], il punto del titolo.
+// 08 · Contatti. Qui la luce del liquido torna forte, raccolta a destra del titolo.
 // Accanto, un dato vero: l'ora di Ravenna. Lo stato «al lavoro / ti rispondo domattina» compare solo quando ci sono gli orari veri.
 import site from '../content/site.json';
 import Icona from '../ui/Icona.astro';
@@ -10,11 +10,11 @@ const c = site.contatti;
 const wa = linkWhatsApp(c.whatsapp.numero, c.whatsapp.messaggio);
 const mail = linkEmail(c.email, c.emailOggetto, c.emailCorpo);
 ---
-<section class="cont notte trasparente" id="contatti" aria-labelledby="cont-titolo" data-notte>
+<section class="cont sezione" id="contatti" aria-labelledby="cont-titolo">
   <div class="cont__griglia wrap">
     <header class="cont__testa">
       <span class="numero-sezione" aria-hidden="true">08</span>
-      <h2 class="cont__titolo t-xl" id="cont-titolo" data-righe>{K.titolo}<span class="cont__punto" data-punto aria-hidden="true"></span></h2>
+      <h2 class="cont__titolo t-xl" id="cont-titolo" data-righe>{K.titolo}</h2>
       <p class="t-body-l t-2 cont__frase">{K.frase}</p>
     </header>
     <ul class="cont__righe">
@@ -46,24 +46,12 @@ const mail = linkEmail(c.email, c.emailOggetto, c.emailCorpo);
 </section>
 
 <style>
-  .trasparente { background: transparent; }
-  .cont { position: relative; z-index: 1; padding-block: var(--sp-96) var(--sp-160); }
-  .cont__griglia { display: grid; gap: var(--sp-48); }
-  .cont__testa { display: grid; gap: var(--sp-24); }
-  .cont__titolo { max-width: 12ch; font-size: min(var(--t-display-xl), 15svh); }
-  /* la tessera d'oro del titolo: senza la scena 3D è disegnata qui; con la scena ci si posa sopra quella vera */
-  .cont__punto {
-    display: inline-block;
-    width: 0.16em;
-    height: 0.16em;
-    margin-left: 0.06em;
-    background: var(--oro);
-    border-radius: 1px;
-    vertical-align: baseline;
-  }
-  :global(.scena-pronta) .cont__punto { background: transparent; }
+  .cont { padding-bottom: calc(var(--sez-y) * 1.5); }
+  .cont__griglia { display: grid; gap: var(--sp-32); }
+  .cont__testa { display: grid; gap: var(--sp-16); }
+  .cont__titolo { max-width: 12ch; font-size: min(var(--t-display-l), 12svh); }
   .cont__frase { max-width: 46ch; }
-  .cont__righe { border-top: 1px solid var(--lapis-700); }
+  .cont__righe { border-top: 1px solid var(--riga); }
   .cont__riga {
     display: grid;
     grid-template-columns: auto 1fr auto;
@@ -71,12 +59,12 @@ const mail = linkEmail(c.email, c.emailOggetto, c.emailCorpo);
     align-items: center;
     column-gap: var(--sp-16);
     row-gap: var(--sp-4);
-    padding-block: var(--sp-24);
-    border-bottom: 1px solid var(--lapis-700);
+    padding-block: var(--sp-16);
+    border-bottom: 1px solid var(--riga);
     text-decoration: none;
-    color: var(--calce-50);
+    color: var(--chiaro);
   }
-  .cont__riga :global(.cont__ico) { grid-area: ico; width: 1.5rem; height: 1.5rem; color: var(--oro); }
+  .cont__riga :global(.cont__ico) { grid-area: ico; width: 1.5rem; height: 1.5rem; color: var(--acqua); }
   .cont__voce { grid-area: voce; overflow-wrap: break-word; min-width: 0; }
   .cont__voce--email { font-size: clamp(1.25rem, 2.4vw, 2rem); }
   .cont__nota { grid-area: nota; color: var(--nebbia); }
@@ -88,12 +76,12 @@ const mail = linkEmail(c.email, c.emailOggetto, c.emailCorpo);
     transition: transform var(--dur-ui) var(--ease-out-expo);
   }
   .cont__riga:hover :global(.cont__freccia) { transform: rotate(0deg); }
-  .cont__riga:hover .cont__voce { color: var(--oro); }
+  .cont__riga:hover .cont__voce { color: var(--acqua); }
   .cont__ora { display: grid; gap: var(--sp-12); align-content: start; color: var(--nebbia); }
   .cont__ora-riga { display: flex; align-items: center; gap: var(--sp-12); }
   .cont__ora :global(.cont__ico) { width: 1.25rem; height: 1.25rem; color: var(--nebbia); }
-  .cont__ora time { color: var(--calce-50); font-weight: 500; }
-  .cont__stato { color: var(--calce-50); max-width: 30ch; }
+  .cont__ora time { color: var(--chiaro); font-weight: 500; }
+  .cont__stato { color: var(--chiaro); max-width: 30ch; }
   .cont__copiato {
     position: fixed;
     left: 50%;
@@ -101,8 +89,10 @@ const mail = linkEmail(c.email, c.emailOggetto, c.emailCorpo);
     z-index: 120;
     max-width: min(90%, 32rem);
     padding: var(--sp-12) var(--sp-16);
-    background: var(--calce-50);
-    color: var(--inchiostro);
+    border-radius: var(--raggio);
+    background: var(--fondo-800);
+    color: var(--chiaro);
+    box-shadow: 0 0 0 1px var(--riga);
     transform: translate(-50%, 1rem);
     opacity: 0;
     pointer-events: none;

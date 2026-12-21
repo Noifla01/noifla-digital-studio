@@ -1,6 +1,6 @@
 ---
 // Interruttore a segmenti (Mensile / Annuale, tipo di attività). Sono veri pulsanti di opzione:
-// frecce da tastiera e lettori di schermo funzionano da soli. Con JavaScript la scelta è una tessera che scivola.
+// frecce da tastiera e lettori di schermo funzionano da soli. Con JavaScript la scelta è un'evidenza che scivola.
 interface Opzione {
   valore: string;
   etichetta: string;
@@ -35,7 +35,7 @@ const {
 >
   <legend class={legendaVisibile ? 'seg__legenda t-label t-2' : 'vh'}>{legenda}</legend>
   <div class="seg__binario">
-    <span class="seg__tessera" aria-hidden="true"></span>
+    <span class="seg__evidenza" aria-hidden="true"></span>
     {opzioni.map((o) => (
       <label class="seg__opz">
         <input type="radio" name={nome} value={o.valore} checked={o.valore === scelta} disabled={o.disabilitata} />
@@ -99,11 +99,11 @@ const {
     outline: var(--focus-w) solid var(--focus);
     outline-offset: 2px;
   }
-  /* senza JavaScript la scelta ha il suo fondo; con JavaScript il fondo è la tessera che scivola */
+  /* senza JavaScript la scelta ha il suo fondo; con JavaScript il fondo è l'evidenza che scivola */
   .seg__opz input:checked + .seg__etichetta { background: var(--btn-bg); color: var(--btn-fg); }
   .seg__opz input:checked + .seg__etichetta .seg__nota { color: inherit; }
   .seg.is-pronto .seg__opz input:checked + .seg__etichetta { background: none; }
-  .seg__tessera {
+  .seg__evidenza {
     position: absolute;
     left: 0;
     top: 0;
@@ -116,35 +116,35 @@ const {
     opacity: 0;
     transition: transform var(--dur-ui) var(--ease-out-expo);
   }
-  .seg.is-pronto .seg__tessera { opacity: 1; }
+  .seg.is-pronto .seg__evidenza { opacity: 1; }
   .seg:disabled .seg__etichetta { color: var(--testo-2); cursor: not-allowed; }
   .seg:disabled .seg__opz input { cursor: not-allowed; }
   .seg:disabled .seg__opz input:checked + .seg__etichetta { color: var(--testo-2); }
-  .seg:disabled .seg__tessera { background: var(--superficie); }
+  .seg:disabled .seg__evidenza { background: var(--superficie); }
   .seg:disabled .seg__binario { border-style: dashed; }
   @media (prefers-reduced-motion: reduce) {
-    .seg__tessera { transition: none; }
+    .seg__evidenza { transition: none; }
   }
 </style>
 
 <script>
   document.querySelectorAll<HTMLFieldSetElement>('[data-seg]').forEach((seg) => {
     const binario = seg.querySelector<HTMLElement>('.seg__binario')!;
-    const tessera = seg.querySelector<HTMLElement>('.seg__tessera')!;
+    const evidenza = seg.querySelector<HTMLElement>('.seg__evidenza')!;
     const metti = (scorri: boolean) => {
       const scelto = seg.querySelector<HTMLInputElement>('input:checked');
       const et = scelto?.nextElementSibling as HTMLElement | null;
       if (!et) return;
       const b = binario.getBoundingClientRect();
       const r = et.getBoundingClientRect();
-      if (!scorri) tessera.style.transition = 'none';
-      tessera.style.setProperty('--x', `${r.left - b.left - binario.clientLeft}px`);
-      tessera.style.setProperty('--y', `${r.top - b.top - binario.clientTop}px`);
-      tessera.style.setProperty('--sx', String(r.width / 100));
-      tessera.style.setProperty('--sy', String(r.height / 100));
+      if (!scorri) evidenza.style.transition = 'none';
+      evidenza.style.setProperty('--x', `${r.left - b.left - binario.clientLeft}px`);
+      evidenza.style.setProperty('--y', `${r.top - b.top - binario.clientTop}px`);
+      evidenza.style.setProperty('--sx', String(r.width / 100));
+      evidenza.style.setProperty('--sy', String(r.height / 100));
       if (!scorri) {
-        tessera.getBoundingClientRect();
-        tessera.style.transition = '';
+        evidenza.getBoundingClientRect();
+        evidenza.style.transition = '';
       }
     };
     seg.classList.add('is-pronto');
@@ -154,7 +154,7 @@ const {
       // una vibrazione appena percettibile, dove il telefono la permette
       if ('vibrate' in navigator) navigator.vibrate(8);
     });
-    // la scelta cambiata da uno script (non dal dito): la tessera scivola, niente vibrazione
+    // la scelta cambiata da uno script (non dal dito): l'evidenza scivola, niente vibrazione
     seg.addEventListener('seg:metti', () => metti(true));
     new ResizeObserver(() => metti(false)).observe(binario);
     document.fonts?.ready.then(() => metti(false));

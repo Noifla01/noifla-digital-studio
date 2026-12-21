@@ -14,9 +14,9 @@ const P = site.prezzi;
 const wa = linkWhatsApp(site.contatti.whatsapp.numero, site.contatti.whatsapp.messaggio);
 const piani = P.piani;
 ---
-<section class="prezzi calce" id="prezzi" aria-labelledby="prezzi-titolo" data-prezzi>
+<section class="prezzi sezione" id="prezzi" aria-labelledby="prezzi-titolo" data-prezzi>
   <div class="wrap">
-    <header class="prezzi__testa">
+    <header class="sezione__testa">
       <span class="numero-sezione" aria-hidden="true">04</span>
       <h2 class="t-l" id="prezzi-titolo" data-righe>{P.titolo}</h2>
       <p class="t-body-l t-2 prezzi__frase">{P.frase}</p>
@@ -94,38 +94,36 @@ const piani = P.piani;
 </section>
 
 <style>
-  .prezzi { position: relative; z-index: 1; padding-block: var(--sp-96) var(--sp-160); }
-  .prezzi__testa { display: grid; gap: var(--sp-16); margin-bottom: var(--sp-48); }
   .prezzi__frase { max-width: 44ch; }
-  .prezzi :global(.prezzi__periodo) { margin-bottom: var(--sp-48); }
+  .prezzi :global(.prezzi__periodo) { margin-bottom: var(--sp-32); }
 
   /* listino: su telefono la voce sta sopra, le due colonne sotto, sempre allineate */
-  .listino { display: grid; border-top: 1px solid var(--inchiostro); }
+  .listino { display: grid; border-top: 1px solid color-mix(in oklab, var(--chiaro) 40%, transparent); }
   .listino__riga {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     column-gap: var(--gutter-mobile);
     row-gap: var(--sp-8);
-    padding-block: var(--sp-16);
-    border-bottom: 1px solid var(--calce-300);
+    padding-block: var(--sp-12);
+    border-bottom: 1px solid var(--riga);
   }
   .listino__voce { grid-column: 1 / -1; font-weight: 500; }
   .listino__piani .listino__voce { display: none; }
   .listino__cella { display: grid; gap: var(--sp-4); align-content: start; }
-  .listino__dettaglio { color: var(--malta); }
+  .listino__dettaglio { color: var(--nebbia); }
   @media (min-width: 48rem) {
     .listino__riga { grid-template-columns: minmax(0, 4fr) repeat(2, minmax(0, 4fr)); column-gap: var(--gutter); }
     .listino__voce { grid-column: auto; }
     .listino__piani .listino__voce { display: block; }
   }
-  .listino__piani { padding-block: var(--sp-32); align-items: start; }
+  .listino__piani { padding-block: var(--sp-24); align-items: start; }
   .piano { display: grid; gap: var(--sp-12); align-content: start; }
-  .piano__nota { font-size: 1rem; font-weight: 500; color: var(--malta); }
+  .piano__nota { font-size: 1rem; font-weight: 500; color: var(--acqua); }
   @media (min-width: 64rem) { .piano__nota { font-size: 0.875rem; } }
   .piano__prezzo { margin-block: var(--sp-8); }
   .piano__risparmio {
     font-size: 1rem;
-    color: var(--malta);
+    color: var(--nebbia);
     opacity: 0;
     visibility: hidden;
     transform: translateY(-4px);
@@ -136,8 +134,8 @@ const piani = P.piani;
 
   .prezzi__sotto {
     display: grid;
-    gap: var(--sp-48);
-    margin-top: var(--sp-64);
+    gap: var(--sp-32);
+    margin-top: var(--sp-48);
   }
   @media (min-width: 64rem) {
     .prezzi__sotto { grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--gutter); }
@@ -149,11 +147,11 @@ const piani = P.piani;
   .prezzi__comuni li { display: grid; grid-template-columns: auto 1fr; gap: var(--sp-12); align-items: start; }
   .prezzi__h3 { font-family: var(--font-display); font-weight: 400; font-size: 1.5rem; line-height: 1.15; margin-bottom: var(--sp-16); }
   .prezzi__extra dl { display: grid; gap: var(--sp-12); }
-  .prezzi__extra dl div { display: flex; justify-content: space-between; gap: var(--sp-16); padding-bottom: var(--sp-12); border-bottom: 1px solid var(--calce-300); }
+  .prezzi__extra dl div { display: flex; justify-content: space-between; gap: var(--sp-16); padding-bottom: var(--sp-12); border-bottom: 1px solid var(--riga); }
   .prezzi__extra dd { margin: 0; font-weight: 500; white-space: nowrap; }
   .prezzi__amico { display: grid; gap: var(--sp-12); align-content: start; }
   .prezzi__amico .prezzi__h3 { margin-bottom: 0; }
-  .prezzi__iva { margin-top: var(--sp-48); font-size: 1rem; max-width: 62ch; }
+  .prezzi__iva { margin-top: var(--sp-32); font-size: 1rem; max-width: 62ch; }
 </style>
 
 <script>

@@ -10,9 +10,8 @@ interface Props {
   titolo: string;
   descrizione: string;
   noindex?: boolean;
-  modo?: 'notte' | 'calce';
 }
-const { titolo, descrizione, noindex = false, modo = 'notte' } = Astro.props;
+const { titolo, descrizione, noindex = false } = Astro.props;
 const canonico = new URL(Astro.url.pathname.replace(/\.html$/, ''), Astro.site);
 ---
 <!doctype html>
@@ -23,7 +22,7 @@ const canonico = new URL(Astro.url.pathname.replace(/\.html$/, ''), Astro.site);
     <title>{titolo}</title>
     <meta name="description" content={descrizione} />
     {noindex ? <meta name="robots" content="noindex, nofollow" /> : <link rel="canonical" href={canonico} />}
-    <meta name="theme-color" content="#0A0F1F" />
+    <meta name="theme-color" content="#080B0A" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <!-- prima del primo disegno: segna che JavaScript c'è (i contenuti restano visibili anche senza) -->
     <script is:inline>document.documentElement.classList.add('js');</script>
@@ -32,7 +31,7 @@ const canonico = new URL(Astro.url.pathname.replace(/\.html$/, ''), Astro.site);
     <style is:inline set:html={variabiliCss()}></style>
     <slot name="head" />
   </head>
-  <body class={modo}>
+  <body>
     <a class="salta" href="#contenuto">Vai al contenuto</a>
     <slot />
     <Cursore />

@@ -1,7 +1,7 @@
 ---
 // Movimento della pagina: scorrimento morbido (Lenis) legato a GSAP, titoli che entrano a righe,
-// e il viaggio della scena 3D (stato.obiettivo) a seconda della sezione notte che stai guardando.
-// Con movimento ridotto: scorrimento normale, nessuna entrata, la scena è già un'immagine ferma.
+// e la luce dello sfondo liquido che cambia con la sezione che stai guardando.
+// Con movimento ridotto: scorrimento normale, nessuna entrata, il liquido è un fotogramma fermo.
 ---
 <script>
   import Lenis from 'lenis';
@@ -54,7 +54,6 @@
     scopri();
   } else {
     document.fonts.ready.then(() => {
-      const ingresso = radice.classList.contains('con-ingresso');
       titoli.forEach((el) => {
         const subito = el.dataset.righe === 'subito';
         SplitText.create(el, {
@@ -69,7 +68,7 @@
               duration: 0.9,
               ease: 'expo.out',
               stagger: 0.08,
-              delay: subito ? (ingresso ? 1.25 : 0.1) : 0,
+              delay: subito ? 0.1 : 0,
               scrollTrigger: subito ? undefined : { trigger: el, start: 'top 88%', once: true },
             });
           },
@@ -80,10 +79,21 @@
     });
   }
 
-  // ---- il viaggio della scena ----
-  const tappe: [string, number][] = [['#top', 0], ['#messaggio', 1], ['#come-funziona', 2], ['#contatti', 3]];
-  tappe.forEach(([sel, n]) => {
-    const el = document.querySelector(sel);
+  // ---- la luce del liquido, sezione per sezione ----
+  // [forza, x, y]: quanto è accesa e dove si raccoglie (x da sinistra, y dal basso). Sotto i testi lunghi si abbassa.
+  const luci: Record<string, [number, number, number]> = {
+    top: [1, 0.8, 0.72],
+    messaggio: [0.55, 0.12, 0.3],
+    lavori: [0.4, 0.88, 0.55],
+    'come-funziona': [0.6, 0.2, 0.75],
+    prezzi: [0.3, 0.5, 0.95],
+    'su-misura': [0.4, 0.9, 0.3],
+    'chi-sono': [0.5, 0.12, 0.5],
+    domande: [0.3, 0.85, 0.8],
+    contatti: [0.95, 0.78, 0.35],
+  };
+  Object.entries(luci).forEach(([id, [forza, x, y]]) => {
+    const el = document.getElementById(id);
     if (!el) return;
     ScrollTrigger.create({
       trigger: el,
@@ -91,22 +101,10 @@
       end: 'bottom 45%',
       onToggle: (st) => {
         if (!st.isActive) return;
-        stato.obiettivo = n;
+        stato.forza = forza;
+        stato.fuoco = [x, y];
         stato.ridisegna();
       },
     });
   });
-  // la tela lavora solo quando una sezione notte è sullo schermo
-  const notti = new Set<Element>();
-  const occhio = new IntersectionObserver((voci) => {
-    voci.forEach((v) => (v.isIntersecting ? notti.add(v.target) : notti.delete(v.target)));
-    const prima = stato.visibile;
-    stato.visibile = notti.size > 0;
-    radice.classList.toggle('scena-spenta', !stato.visibile);
-    if (stato.visibile && !prima) stato.ridisegna();
-  });
-  document.querySelectorAll('[data-notte]').forEach((s) => occhio.observe(s));
-  // se la pagina cambia altezza senza scorrere (immagini, font, sezione ferma), la scena si rimette al posto giusto
-  new ResizeObserver(() => stato.ridisegna()).observe(document.body);
-  ScrollTrigger.addEventListener('refresh', () => stato.ridisegna());
 </script>

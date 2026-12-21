@@ -1,12 +1,11 @@
-// Stato condiviso tra la pagina (lo scroll) e la scena 3D, che arriva dopo in un pezzo a parte.
-// obiettivo: a che punto del viaggio dovrebbero essere le tessere
-//   0 = muro al buio (prima schermata) · 1 = pagina della trattoria · 2 = griglia dei passaggi · 3 = un solo punto d'oro
-// visibile: almeno una sezione «notte» è sullo schermo (sotto la calce la scena non si disegna)
+// Stato condiviso tra la pagina (lo scroll) e lo sfondo liquido, che parte quando il browser è libero.
+// forza: quanto è accesa la luce del liquido (1 nella prima schermata, più bassa sotto i testi lunghi)
+// fuoco: dove si raccoglie la luce, in frazioni dello schermo (x da sinistra, y dal basso)
+// visibile: falso quando lo sfondo non serve (scheda nascosta): allora non si disegna
 export const stato = {
-  obiettivo: 0,
+  forza: 1,
+  fuoco: [0.8, 0.72] as [number, number],
   visibile: true,
-  /** passaggio della sezione 03 che si sta leggendo (0-3), -1 fuori dalla sezione */
-  passo: -1,
-  /** la scena, quando è pronta, mette qui la funzione che le chiede un nuovo fotogramma */
+  /** lo sfondo, quando è pronto, mette qui la funzione che gli chiede un nuovo fotogramma */
   ridisegna: () => {},
 };

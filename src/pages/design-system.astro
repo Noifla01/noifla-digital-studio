@@ -11,9 +11,6 @@ import Campo from '../ui/Campo.astro';
 import Domanda from '../ui/Domanda.astro';
 import Segno from '../ui/Segno.astro';
 import Tabellone from '../ui/Tabellone.astro';
-import Onda from '../ui/Onda.astro';
-import Caricamento from '../ui/Caricamento.astro';
-import MosaicoLuce from '../three/MosaicoLuce';
 import { tokens, oklch, contrasto, giudizio, hex, type NomeColore } from '../tokens/variabili';
 import { ICONE, type NomeIcona } from '../ui/icone';
 import site from '../content/site.json';
@@ -22,9 +19,9 @@ import lum from '../../images/portfolio/lumcostruzioni-desktop.webp';
 const virgola = (n: number) => n.toFixed(2).replace('.', ',');
 const colori = (Object.keys(tokens.colore) as NomeColore[]).map((nome) => {
   const c = tokens.colore[nome];
-  const suCalce = contrasto(c.hex, hex('calce-50'));
-  const suNotte = contrasto(c.hex, hex('lapis-950'));
-  return { nome, ...c, oklch: oklch(c.hex), suCalce, suNotte };
+  const suFondo = contrasto(c.hex, hex('fondo-950'));
+  const suSuperficie = contrasto(c.hex, hex('fondo-800'));
+  return { nome, ...c, oklch: oklch(c.hex), suFondo, suSuperficie };
 });
 
 const coppia = (testo: NomeColore, fondo: NomeColore, uso: string, regola: string) => {
@@ -32,20 +29,16 @@ const coppia = (testo: NomeColore, fondo: NomeColore, uso: string, regola: strin
   return { testo, fondo, uso, regola, r, esito: giudizio(r) };
 };
 const coppie = [
-  coppia('inchiostro', 'calce-50', 'Testo su calce', 'Testo principale delle pagine chiare.'),
-  coppia('malta', 'calce-50', 'Testo secondario su calce', 'Note, didascalie, aiuti nei campi.'),
-  coppia('malta', 'calce-100', 'Testo secondario su superficie calce', 'Qui la malta non basta: sulle superfici calce-100 il testo secondario passa all’inchiostro.'),
-  coppia('calce-50', 'lapis-950', 'Testo su notte', 'Testo principale delle sezioni scure.'),
-  coppia('nebbia', 'lapis-950', 'Testo secondario su notte', 'Note e didascalie su notte.'),
-  coppia('inchiostro', 'oro', 'Pulsante su notte', 'Il pulsante primario delle sezioni scure.'),
-  coppia('calce-50', 'inchiostro', 'Pulsante su calce', 'Il pulsante primario delle sezioni chiare.'),
-  coppia('oro-testo', 'calce-50', 'Oro come testo su calce', 'Note in evidenza e anello del focus su calce.'),
-  coppia('oro', 'calce-50', 'Oro pieno su calce', 'Mai come testo. Anche l’anello del focus su calce usa oro-testo, non l’oro pieno.'),
-  coppia('oro', 'lapis-950', 'Oro su notte', 'Anello del focus e accenti su notte.'),
-  coppia('smeraldo', 'calce-50', 'Smeraldo su calce', 'Solo come icona accanto a una parola: da solo non si legge.'),
-  coppia('smeraldo', 'lapis-950', 'Smeraldo su notte', 'Regge come testo: «aperto ora», «inviato».'),
-  coppia('porpora', 'calce-50', 'Porpora su calce', 'Solo «non incluso» ed errori.'),
-  coppia('porpora', 'lapis-950', 'Porpora su notte', 'Non si legge: su notte niente messaggi d’errore, i moduli stanno su calce.'),
+  coppia('chiaro', 'fondo-950', 'Testo', 'Testo principale, su tutto il sito.'),
+  coppia('nebbia', 'fondo-950', 'Testo secondario', 'Note, didascalie, aiuti nei campi.'),
+  coppia('chiaro', 'fondo-800', 'Testo su superficie', 'Bozza d’esempio, banner dei cookie, finestra di richiesta.'),
+  coppia('nebbia', 'fondo-800', 'Testo secondario su superficie', 'Note dentro la bozza, nel banner e nelle finestre.'),
+  coppia('acqua-buio', 'acqua', 'Pulsante primario', 'Il testo dentro il pulsante verde acqua.'),
+  coppia('acqua', 'fondo-950', 'Verde acqua come testo', 'Numeri dei passaggi, «incluso», l’anello del focus.'),
+  coppia('acqua', 'fondo-800', 'Verde acqua su superficie', 'Il segno «nuovo» e i punti dentro la bozza.'),
+  coppia('fondo-950', 'chiaro', 'Pulsante chiaro', 'Accetta e Rifiuta nel banner dei cookie: stesso pulsante, stesso peso.'),
+  coppia('corallo', 'fondo-800', 'Errori', 'Solo messaggi d’errore nei campi, sempre con l’icona e il testo.'),
+  coppia('riga', 'fondo-950', 'Filetti', 'Solo decorazione: righe tra le voci, mai per dire qualcosa.'),
 ];
 
 const tipi = [
@@ -65,7 +58,7 @@ const sezioni = [
   { id: 'movimento', nome: 'Movimento' },
   { id: 'componenti', nome: 'Componenti' },
   { id: 'icone', nome: 'Icone' },
-  { id: 'tessera', nome: 'La tessera' },
+  { id: 'liquido', nome: 'Il liquido' },
 ];
 const numero = (i: number) => String(i + 1).padStart(2, '0');
 
@@ -77,7 +70,7 @@ const copertura = [
   { nome: 'Interruttore a segmenti', si: ['normale', 'hover', 'focus', 'attivo', 'disabilitato'] },
   { nome: 'Campo di testo', si: ['normale', 'hover', 'focus', 'attivo', 'disabilitato', 'errore'] },
   { nome: 'Domanda frequente', si: ['normale', 'hover', 'focus', 'attivo'] },
-  { nome: 'Mosaico 3D', si: ['normale', 'caricamento', 'errore'] },
+  { nome: 'Sfondo liquido', si: ['normale', 'caricamento', 'errore'] },
 ];
 const notaAttivo: Record<string, string> = {
   Pulsante: 'premuto',
@@ -87,8 +80,8 @@ const notaAttivo: Record<string, string> = {
 };
 
 const curve = [
-  { nome: 'ease-out-expo', valori: tokens.motion.easeOutExpo, uso: 'Ingressi: titoli, immagini, pulsanti, tessere che si posano.' },
-  { nome: 'ease-in-out', valori: tokens.motion.easeInOut, uso: 'La camera della scena 3D, legata allo scroll (scrub 1,2).' },
+  { nome: 'ease-out-expo', valori: tokens.motion.easeOutExpo, uso: 'Ingressi: titoli, immagini, pulsanti, la riga verde dei passaggi.' },
+  { nome: 'ease-in-out', valori: tokens.motion.easeInOut, uso: 'Movimenti che vanno e tornano, come i punti del caricamento nei pulsanti.' },
 ];
 const pathCurva = ([x1, y1, x2, y2]: number[]) => `M0 100C${x1 * 100} ${100 - y1 * 100} ${x2 * 100} ${100 - y2 * 100} 100 0`;
 const durate = [
@@ -98,15 +91,20 @@ const durate = [
 ];
 const [completo, base] = site.prezzi.piani;
 const nomiIcone = Object.keys(ICONE) as NomeIcona[];
-const oggi = '20 dicembre 2026';
+const oggi = '21 dicembre 2026';
+// le luci di prova del liquido: [forza, x, y] come nella home
+const luci = [
+  { nome: 'Prima schermata', valori: '1,0.8,0.72' },
+  { nome: 'Sotto i prezzi', valori: '0.3,0.5,0.95' },
+  { nome: 'Contatti', valori: '0.95,0.78,0.35' },
+];
 ---
 <Base
   titolo="Design system | Noifla Digital Studio"
   descrizione="I mattoni del sito di Noifla Digital Studio: colori, caratteri, misure, movimento e componenti. Pagina interna."
   noindex
-  modo="notte"
 >
-  <!-- indicatore della sezione attiva: una tessera per sezione, d'oro quella in cui sei.
+  <!-- indicatore della sezione attiva: un punto per sezione, verde quello in cui sei.
        Per tastiera e lettori di schermo c'è già l'indice in alto: qui niente doppioni. -->
   <div class="ds-spia" aria-hidden="true">
     <ol>
@@ -116,13 +114,13 @@ const oggi = '20 dicembre 2026';
     </ol>
   </div>
 
-  <header class="notte ds-testa">
+  <header class="ds-testa">
     <div class="wrap ds-testa__barra">
       <a class="ds-marchio" href="/" aria-label="Noifla Digital Studio, torna al sito"><Wordmark /></a>
       <Collegamento href="/">Torna al sito</Collegamento>
     </div>
     <div class="wrap griglia ds-testa__corpo">
-      <h1 class="t-l ds-testa__titolo">Ogni tessera al suo posto.</h1>
+      <h1 class="t-l ds-testa__titolo">Verde acqua sul buio.</h1>
       <p class="t-body-l t-2 ds-testa__sotto">
         I pezzi con cui costruisco il sito nuovo: colori, caratteri, misure, movimento e componenti, ognuno nei suoi stati.
         Pagina interna: non compare sui motori di ricerca.
@@ -137,32 +135,30 @@ const oggi = '20 dicembre 2026';
     </nav>
   </header>
 
-  <Onda da="notte" a="calce" />
-
   <main id="contenuto">
     <!-- 01 COLORI -->
-    <section id="colori" class="calce ds-sez" aria-labelledby="colori-t" data-sezione>
+    <section id="colori" class="ds-sez" aria-labelledby="colori-t" data-sezione>
       <div class="wrap">
         <div class="griglia ds-sez__testa">
           <span class="numero-sezione" aria-hidden="true">01</span>
           <h2 id="colori-t" class="t-h2 ds-sez__titolo">Colori</h2>
           <p class="t-body t-2 ds-sez__intro">
-            Due modi che si alternano per sezione: notte e calce. L’oro è l’unico accento e copre al massimo il 5% di una schermata.
+            Tutto il sito è scuro. C’è un solo accento, il verde acqua del logo, e copre al massimo il 5% di una schermata.
             I valori OKLCH e i contrasti qui sotto sono calcolati dai colori veri, con la formula WCAG 2.
           </p>
         </div>
 
         <div class="ds-tabella-scorre">
           <table class="ds-tabella ds-colori">
-            <caption class="vh">Colori di Noifla con il contrasto su calce-50 e su lapis-950</caption>
+            <caption class="vh">Colori di Noifla con il contrasto su fondo-950 e su fondo-800</caption>
             <thead>
               <tr>
                 <th scope="col">Colore</th>
                 <th scope="col">Ruolo</th>
                 <th scope="col">HEX</th>
                 <th scope="col">OKLCH</th>
-                <th scope="col">Su calce-50</th>
-                <th scope="col">Su lapis-950</th>
+                <th scope="col">Su fondo-950</th>
+                <th scope="col">Su fondo-800</th>
               </tr>
             </thead>
             <tbody>
@@ -172,8 +168,8 @@ const oggi = '20 dicembre 2026';
                   <td data-et="Ruolo">{c.ruolo}</td>
                   <td data-et="HEX" class="cifre">{c.hex}</td>
                   <td data-et="OKLCH" class="cifre ds-piccolo">{c.oklch}</td>
-                  <td data-et="Su calce-50" class="cifre">{virgola(c.suCalce)}:1 <span class:list={['ds-esito', giudizio(c.suCalce) === 'no' && 'is-no']}>{giudizio(c.suCalce)}</span></td>
-                  <td data-et="Su lapis-950" class="cifre">{virgola(c.suNotte)}:1 <span class:list={['ds-esito', giudizio(c.suNotte) === 'no' && 'is-no']}>{giudizio(c.suNotte)}</span></td>
+                  <td data-et="Su fondo-950" class="cifre">{virgola(c.suFondo)}:1 <span class:list={['ds-esito', giudizio(c.suFondo) === 'no' && 'is-no']}>{giudizio(c.suFondo)}</span></td>
+                  <td data-et="Su fondo-800" class="cifre">{virgola(c.suSuperficie)}:1 <span class:list={['ds-esito', giudizio(c.suSuperficie) === 'no' && 'is-no']}>{giudizio(c.suSuperficie)}</span></td>
                 </tr>
               ))}
             </tbody>
@@ -198,13 +194,13 @@ const oggi = '20 dicembre 2026';
           ))}
         </ul>
         <p class="t-2 misura ds-nota">
-          Su tutto il sito c’è una grana leggera, al 4%, come la carta di una rivista stampata. Nessun gradiente, salvo la luce morbida che segue il cursore sulla scena 3D.
+          Su tutto il sito c’è una grana leggera, al 3,5%, che toglie le scalette ai passaggi di colore. L’unico gradiente è lo sfondo liquido, sempre nella famiglia del verde acqua.
         </p>
       </div>
     </section>
 
     <!-- 02 TIPOGRAFIA -->
-    <section id="tipografia" class="calce ds-sez" aria-labelledby="tipo-t" data-sezione>
+    <section id="tipografia" class="ds-sez" aria-labelledby="tipo-t" data-sezione>
       <div class="wrap">
         <hr class="filetto" data-posa />
         <div class="griglia ds-sez__testa">
@@ -250,14 +246,14 @@ const oggi = '20 dicembre 2026';
     </section>
 
     <!-- 03 GRIGLIA E SPAZI -->
-    <section id="griglia" class="calce ds-sez" aria-labelledby="griglia-t" data-sezione>
+    <section id="griglia" class="ds-sez" aria-labelledby="griglia-t" data-sezione>
       <div class="wrap">
         <hr class="filetto" data-posa />
         <div class="griglia ds-sez__testa">
           <span class="numero-sezione" aria-hidden="true">03</span>
           <h2 id="griglia-t" class="t-h2 ds-sez__titolo">Griglia e spazi</h2>
           <p class="t-body t-2 ds-sez__intro">
-            Il modulo è la tessera: 8 px. Dodici colonne sul computer, quattro sul telefono; margini da 20 a 80 px; contenitore massimo 1440 px. A 1920 crescono i margini, non le colonne.
+            Il modulo è di 8 px. Dodici colonne sul computer, quattro sul telefono; margini da 20 a 80 px; contenitore massimo 1440 px. A 1920 crescono i margini, non le colonne.
           </p>
         </div>
         <div class="griglia ds-colonne" aria-hidden="true">
@@ -273,20 +269,18 @@ const oggi = '20 dicembre 2026';
             <li><span class="ds-spazio" style={`--s:${s}px`} aria-hidden="true"></span><span class="cifre">{s}</span></li>
           ))}
         </ul>
-        <p class="t-2 misura ds-nota">Più spazio sopra un titolo che sotto. Le curve degli angoli sono di 2 px, come gli spigoli smussati di una tessera.</p>
+        <p class="t-2 misura ds-nota">Più spazio sopra un titolo che sotto. Angoli: 12 px per schede e riquadri, 8 px per i pezzi piccoli, pulsanti tondi. Ogni sezione ha lo stesso respiro sopra e sotto, da 64 a 96 px: nessuna diventa lunghissima.</p>
       </div>
     </section>
 
-    <Onda da="calce" a="notte" />
-
     <!-- 04 MOVIMENTO -->
-    <section id="movimento" class="notte ds-sez" aria-labelledby="movimento-t" data-sezione>
+    <section id="movimento" class="ds-sez" aria-labelledby="movimento-t" data-sezione>
       <div class="wrap">
         <div class="griglia ds-sez__testa">
           <span class="numero-sezione" aria-hidden="true">04</span>
           <h2 id="movimento-t" class="t-h2 ds-sez__titolo">Movimento</h2>
           <p class="t-body t-2 ds-sez__intro">
-            Tutto ciò che si muove significa qualcosa: un pezzo che va al suo posto, un’informazione che cambia, la luce che rivela.
+            Tutto ciò che si muove significa qualcosa: un’informazione che arriva, una riga che cambia, la luce che segue la sezione.
             Si muovono solo posizione e trasparenza. Con il movimento ridotto restano solo dissolvenze di 200 ms.
           </p>
         </div>
@@ -325,18 +319,15 @@ const oggi = '20 dicembre 2026';
         <h3 class="ds-sotto">Schemi</h3>
         <div class="ds-schemi">
           <figure class="ds-schema">
-            <p class="t-h2 ds-righe" data-righe>Ogni tessera al suo posto, una riga alla volta.</p>
+            <p class="t-h2 ds-righe" data-righe>Una riga alla volta, dal basso.</p>
             <figcaption class="t-2">Titoli: le righe salgono da una maschera, sfalsate di 80 ms.</figcaption>
             <Pulsante variante="secondario" icona="ricomincia" data-rivedi="righe">Rivedi</Pulsante>
           </figure>
           <figure class="ds-schema">
             <div class="ds-rivela" data-rivela>
               <Image src={lum} alt="Il sito di Lum Costruzioni sul computer: la prima schermata" widths={[480, 720, 960]} sizes="(min-width: 64rem) 40vw, 90vw" />
-              <div class="ds-rivela__tessere" aria-hidden="true">
-                {Array.from({ length: 48 }, (_, i) => <i data-i={i}></i>)}
-              </div>
             </div>
-            <figcaption class="t-2">Immagini: si scoprono a tessere, mai con una dissolvenza qualunque. Screenshot vero di lumcostruzioni.it.</figcaption>
+            <figcaption class="t-2">Immagini: affiorano salendo di poco, come da sotto un velo d’acqua. Screenshot vero di lumcostruzioni.it.</figcaption>
             <Pulsante variante="secondario" icona="ricomincia" data-rivedi="rivela">Rivedi</Pulsante>
           </figure>
           <figure class="ds-schema">
@@ -345,7 +336,7 @@ const oggi = '20 dicembre 2026';
               <hr class="filetto" data-posa />
               <hr class="filetto" data-posa />
             </div>
-            <figcaption class="t-2">Filetti da 1 px che si posano allo scroll, come una fuga di malta.</figcaption>
+            <figcaption class="t-2">Filetti da 1 px che si stendono allo scroll.</figcaption>
           </figure>
           <figure class="ds-schema">
             <div class="ds-prova-riga">
@@ -358,10 +349,8 @@ const oggi = '20 dicembre 2026';
       </div>
     </section>
 
-    <Onda da="notte" a="calce" />
-
     <!-- 05 COMPONENTI -->
-    <section id="componenti" class="calce ds-sez" aria-labelledby="componenti-t" data-sezione>
+    <section id="componenti" class="ds-sez" aria-labelledby="componenti-t" data-sezione>
       <div class="wrap">
         <div class="griglia ds-sez__testa">
           <span class="numero-sezione" aria-hidden="true">05</span>
@@ -397,7 +386,7 @@ const oggi = '20 dicembre 2026';
           </table>
         </div>
 
-        <h3 class="ds-sotto">Pulsanti su calce</h3>
+        <h3 class="ds-sotto">Pulsanti</h3>
         {(['primario', 'secondario'] as const).map((v) => (
           <div class="ds-stati">
             <p class="ds-stati__nome">{v}</p>
@@ -413,36 +402,7 @@ const oggi = '20 dicembre 2026';
             </ul>
           </div>
         ))}
-      </div>
 
-      <div class="notte ds-banda">
-        <div class="wrap">
-          <h3 class="ds-sotto">Pulsanti su notte</h3>
-          {(['primario', 'secondario'] as const).map((v) => (
-            <div class="ds-stati">
-              <p class="ds-stati__nome">{v}</p>
-              <ul class="ds-stati__celle">
-                {stati.map((s) => (
-                  <li>
-                    <span class="t-label t-2">{s}</span>
-                    <Pulsante variante={v} stato={statoPulsante(s)} magnetico={false}>
-                      {s === 'errore' ? 'Non inviato, riprova' : v === 'primario' ? 'Richiedi la bozza' : 'Guarda i lavori'}
-                    </Pulsante>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-          <div class="ds-segni ds-segni--notte">
-            <Segno tipo="aperto" />
-            <Segno tipo="inviato">inviato alle 10:12</Segno>
-            <Segno tipo="nuovo" />
-            <Segno tipo="non-incluso" />
-          </div>
-        </div>
-      </div>
-
-      <div class="wrap">
         <h3 class="ds-sotto">Collegamenti</h3>
         <ul class="ds-stati__celle ds-stati__celle--larghe">
           <li><span class="t-label t-2">normale</span><Collegamento href="#componenti">Regolamento di «Porta un amico»</Collegamento></li>
@@ -528,20 +488,22 @@ const oggi = '20 dicembre 2026';
           <Segno tipo="aggiornato" />
           <Segno tipo="incluso" />
           <Segno tipo="non-incluso" />
+          <Segno tipo="aperto" />
+          <Segno tipo="inviato">inviato alle 10:12</Segno>
           <span class="ds-barrato cifre"><s>588 €</s> 499 € all’anno</span>
         </div>
       </div>
     </section>
 
     <!-- 06 ICONE -->
-    <section id="icone" class="calce ds-sez" aria-labelledby="icone-t" data-sezione>
+    <section id="icone" class="ds-sez" aria-labelledby="icone-t" data-sezione>
       <div class="wrap">
         <hr class="filetto" data-posa />
         <div class="griglia ds-sez__testa">
           <span class="numero-sezione" aria-hidden="true">06</span>
           <h2 id="icone-t" class="t-h2 ds-sez__titolo">Icone</h2>
           <p class="t-body t-2 ds-sez__intro">
-            Disegnate su una griglia di 24, tratto da 1,5 px a ogni misura, estremi tronchi e angoli vivi. Niente emoji e niente loghi di altri: WhatsApp nel sito si chiama per nome.
+            Disegnate su una griglia di 24, tratto da 1,5 px a ogni misura, estremi tronchi. Niente emoji e niente loghi di altri: WhatsApp nel sito si chiama per nome.
           </p>
         </div>
         <ul class="ds-icone">
@@ -555,69 +517,48 @@ const oggi = '20 dicembre 2026';
       </div>
     </section>
 
-    <Onda da="calce" a="notte" />
-
-    <!-- 07 LA TESSERA -->
-    <section id="tessera" class="notte ds-sez" aria-labelledby="tessera-t" data-sezione>
+    <!-- 07 IL LIQUIDO -->
+    <section id="liquido" class="ds-sez" aria-labelledby="liquido-t" data-sezione>
       <div class="wrap">
         <div class="griglia ds-sez__testa">
           <span class="numero-sezione" aria-hidden="true">07</span>
-          <h2 id="tessera-t" class="t-h2 ds-sez__titolo">La tessera</h2>
+          <h2 id="liquido-t" class="t-h2 ds-sez__titolo">Il liquido</h2>
           <p class="t-body t-2 ds-sez__intro">
-            Un quadrato d’oro di 8 px: il punto di «noifla.», il cursore, la sezione in cui sei, il segno «nuovo» nelle bozze. Quando cambia qualcosa non si rifà il muro: si cambia una tessera.
+            Dietro tutte le sezioni scorre un velo verde acqua, disegnato in WebGL senza librerie. La luce si raccoglie in un punto diverso per ogni sezione e si abbassa sotto i testi lunghi; il puntatore la fa girare appena.
           </p>
         </div>
-
-        <div class="ds-tessera">
-          <div class="ds-tessera__misure" aria-hidden="true">
-            <span class="ds-t1"></span><span class="ds-t4"></span><span class="ds-t8"></span>
-          </div>
-          <Wordmark class="ds-tessera__marchio" etichetta="noifla." />
+        <div class="ds-liquido">
+          <canvas class="ds-liquido__tela" data-ds-liquido aria-hidden="true"></canvas>
+          <p class="ds-liquido__senza t-2" data-ds-senza hidden>Questo browser non disegna in WebGL: resta lo sfondo in CSS, fermo.</p>
         </div>
-
+        <div class="ds-liquido__luci" role="group" aria-label="Prova la luce di una sezione">
+          {luci.map((l) => <Pulsante variante="secondario" magnetico={false} data-luce={l.valori}>{l.nome}</Pulsante>)}
+        </div>
         <ul class="ds-usi">
           <li>
+            <strong>Le quattro tinte</strong>
+            <span class="t-2">Dal fondo alla cresta più chiara, tutte nella famiglia del verde acqua. Stanno in tokens.json, lette sia dal CSS sia dal disegno.</span>
+            <span class="ds-tinte" aria-hidden="true">{tokens.liquido.tinte.map((t) => <i style={`--c:${t}`}></i>)}</span>
+          </li>
+          <li>
+            <strong>Senza WebGL o senza JavaScript</strong>
+            <span class="t-2">Resta lo stesso liquido disegnato in CSS con tre sfumature, fermo. Con il movimento ridotto si disegna un solo fotogramma.</span>
+          </li>
+          <li>
             <strong>Il cursore</strong>
-            <span class="t-2">Solo con il mouse: tessera e anello si muovono insieme, nello stesso istante. Sui link e sui pulsanti l’anello si allarga.</span>
+            <span class="t-2">Solo con il mouse: un punto verde acqua e un anello sottile, che si muovono insieme nello stesso istante. Sui link e sui pulsanti l’anello si allarga.</span>
           </li>
           <li>
-            <strong>La sezione in cui sei</strong>
-            <span class="t-2">Le tessere sul bordo destro di questa pagina: quella d’oro è la sezione che stai leggendo.</span>
-          </li>
-          <li>
-            <strong>Quanto manca</strong>
-            <span class="t-2">Una fila di tessere che si completa scorrendo la pagina.</span>
-            <span class="ds-avanzamento" aria-hidden="true" data-avanzamento>{Array.from({ length: 24 }, () => <i></i>)}</span>
-          </li>
-          <li>
-            <strong>Il segno «nuovo»</strong>
-            <span class="t-2">Nelle bozze d’esempio segna la riga appena cambiata.</span>
-            <Segno tipo="nuovo">nuovo: strozzapreti salsiccia e radicchio</Segno>
+            <strong>Il quadrato del logo</strong>
+            <span class="t-2">È l’unico quadrato del sito: il dettaglio verde di «noifla.».</span>
+            <Wordmark class="ds-liquido__marchio" etichetta="noifla." />
           </li>
         </ul>
-
-        <div class="ds-carica" data-caricamento-zona>
-          <div>
-            <h3 class="ds-sotto">Caricamento</h3>
-            <p class="t-2 misura">Cento tessere si posano mentre arrivano le immagini e la scena, mai più di 1,2 secondi. L’ultima è d’oro. Poi la griglia si apre sulla prima schermata.</p>
-            <Pulsante variante="secondario" icona="ricomincia" data-caricamento-ripeti>Ripeti</Pulsante>
-          </div>
-          <Caricamento />
-        </div>
-
-        <h3 class="ds-sotto">Il mosaico al buio</h3>
-        <p class="t-2 misura ds-nota">
-          Muovi il mouse o il dito sul riquadro: è una lampada radente. Le tessere d’oro sono inclinate a caso, così la luce le accende una per una.
-          Qui è una prova piccola; nella prima schermata del sito le tessere saranno 3.000 (1.200 sul telefono).
-        </p>
-        <div class="ds-mosaico">
-          <MosaicoLuce client:visible descrizione="Mosaico di tessere di smalto blu e verde con alcune tessere d’oro, illuminate da una luce radente che segue il cursore." />
-        </div>
       </div>
     </section>
   </main>
 
-  <footer class="notte ds-piede">
+  <footer class="ds-piede">
     <div class="wrap ds-piede__riga">
       <Wordmark />
       <p class="t-2">Design system di Noifla Digital Studio, versione del {oggi}.</p>
@@ -668,7 +609,7 @@ const oggi = '20 dicembre 2026';
     font-weight: 500;
   }
   .ds-indice__n { font-family: var(--font-display); color: var(--testo-2); font-size: 1.125rem; }
-  @media (hover: hover) { .ds-indice a:hover { color: var(--oro); } }
+  @media (hover: hover) { .ds-indice a:hover { color: var(--acqua); } }
 
   /* ---------- spia delle sezioni ---------- */
   .ds-spia { display: none; }
@@ -687,11 +628,11 @@ const oggi = '20 dicembre 2026';
       content: "";
       width: 8px;
       height: 8px;
-      border-radius: 1px;
-      box-shadow: inset 0 0 0 1px var(--malta);
+      border-radius: 50%;
+      box-shadow: inset 0 0 0 1px var(--nebbia);
       transition: transform var(--dur-micro) var(--ease-out-expo);
     }
-    .ds-spia a[aria-current='true']::before { background: var(--oro); box-shadow: none; transform: scale(1.25); }
+    .ds-spia a[aria-current='true']::before { background: var(--acqua); box-shadow: none; transform: scale(1.25); }
   }
 
   /* ---------- colori ---------- */
@@ -711,7 +652,7 @@ const oggi = '20 dicembre 2026';
     box-shadow: inset 0 0 0 1px var(--filetto);
   }
   .ds-esito { display: inline-block; margin-left: 0.375rem; font-weight: 500; }
-  .ds-esito.is-no { color: var(--porpora); }
+  .ds-esito.is-no { color: var(--corallo); }
   @media (max-width: 47.99rem) {
     .ds-colori thead { display: none; }
     .ds-colori tr { display: grid; grid-template-columns: 1fr 1fr; column-gap: var(--sp-16); padding-block: var(--sp-16); border-bottom: 1px solid var(--filetto); }
@@ -769,7 +710,7 @@ const oggi = '20 dicembre 2026';
     align-items: flex-end;
     padding: var(--sp-8);
     background: var(--superficie);
-    color: var(--inchiostro);
+    color: var(--chiaro);
     font-size: 0.875rem;
     font-variant-numeric: tabular-nums;
   }
@@ -783,7 +724,7 @@ const oggi = '20 dicembre 2026';
   }
   .ds-spazi { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--sp-24) var(--sp-32); }
   .ds-spazi li { display: grid; justify-items: start; gap: var(--sp-8); font-size: 0.875rem; }
-  .ds-spazio { width: var(--s); height: var(--s); background: var(--superficie); box-shadow: inset 0 0 0 1px var(--filetto); border-radius: 1px; }
+  .ds-spazio { width: var(--s); height: var(--s); background: var(--superficie); box-shadow: inset 0 0 0 1px var(--filetto); border-radius: 4px; }
 
   /* ---------- movimento ---------- */
   .ds-curve { display: grid; gap: var(--sp-48) var(--gutter); }
@@ -794,9 +735,9 @@ const oggi = '20 dicembre 2026';
   .ds-curva :global(.btn) { justify-self: start; }
   .ds-curva__grafico { width: 8rem; height: 8rem; overflow: visible; }
   .ds-curva__assi { fill: none; stroke: var(--filetto); stroke-width: 1; vector-effect: non-scaling-stroke; }
-  .ds-curva__linea { fill: none; stroke: var(--oro); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+  .ds-curva__linea { fill: none; stroke: var(--acqua); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
   .ds-pista { position: relative; display: block; height: 1rem; border-bottom: 1px solid var(--filetto); }
-  .ds-pista i { position: absolute; left: 0; bottom: 4px; width: 8px; height: 8px; border-radius: 1px; background: var(--oro); }
+  .ds-pista i { position: absolute; left: 0; bottom: 4px; width: 8px; height: 8px; border-radius: 50%; background: var(--acqua); }
   .ds-durate { display: grid; gap: var(--sp-24); margin-bottom: var(--sp-24); }
   .ds-durate li { display: grid; gap: var(--sp-8); }
   @media (min-width: 64rem) {
@@ -809,8 +750,6 @@ const oggi = '20 dicembre 2026';
   .ds-righe { max-width: 16ch; }
   .ds-rivela { position: relative; overflow: clip; border-radius: var(--raggio); width: 100%; }
   .ds-rivela :global(img) { width: 100%; height: auto; }
-  .ds-rivela__tessere { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(6, 1fr); }
-  .ds-rivela__tessere i { background: var(--fondo); transform-origin: 50% 50%; opacity: 0; }
   .ds-filetti { display: grid; gap: var(--sp-24); width: 100%; padding-block: var(--sp-16); }
   .ds-filetti .filetto { margin: 0; }
   .ds-prova-riga { display: flex; flex-wrap: wrap; gap: var(--sp-16) var(--sp-32); align-items: center; }
@@ -819,14 +758,12 @@ const oggi = '20 dicembre 2026';
   .ds-copertura { min-width: 46rem; }
   .ds-copertura td { font-size: 0.875rem; }
   .ds-si { display: inline-flex; align-items: center; gap: 0.25rem; }
-  .ds-si :global(.ico) { width: 1rem; height: 1rem; color: var(--smeraldo); }
+  .ds-si :global(.ico) { width: 1rem; height: 1rem; color: var(--acqua); }
   .ds-stati { display: grid; gap: var(--sp-12); margin-bottom: var(--sp-32); }
   .ds-stati__nome { font-weight: 500; }
   .ds-stati__celle { display: grid; grid-template-columns: repeat(auto-fill, minmax(12.5rem, 1fr)); gap: var(--sp-24) var(--gutter); }
   .ds-stati__celle--larghe { grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); margin-top: var(--sp-32); }
   .ds-stati__celle li { display: grid; gap: var(--sp-8); justify-items: start; align-content: start; }
-  .ds-banda { padding-block: clamp(var(--sp-48), 6vw, var(--sp-96)); margin-block: var(--sp-48); }
-  .ds-banda .ds-sotto { margin-top: 0; }
   .ds-prezzi { display: grid; gap: var(--sp-32); }
   .ds-listino { display: grid; border-top: 1px solid var(--filetto); max-width: 48rem; }
   .ds-listino__riga {
@@ -853,7 +790,6 @@ const oggi = '20 dicembre 2026';
   .ds-domande { max-width: 52rem; border-bottom: 1px solid var(--filetto); }
   .ds-domande-stati :global(.dom) { width: 100%; }
   .ds-segni { display: flex; flex-wrap: wrap; gap: var(--sp-16) var(--sp-32); align-items: center; }
-  .ds-segni--notte { margin-top: var(--sp-32); }
   .ds-barrato s { color: var(--testo-2); margin-right: 0.375rem; }
 
   /* ---------- icone ---------- */
@@ -869,41 +805,28 @@ const oggi = '20 dicembre 2026';
   .ds-icone-grandi { display: flex; gap: var(--sp-48); margin-top: var(--sp-48); }
   .ds-icone-grandi :global(.ico) { width: 3rem; height: 3rem; }
 
-  /* ---------- la tessera ---------- */
-  .ds-tessera { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--sp-48) var(--sp-96); }
-  .ds-tessera__misure { display: flex; align-items: flex-end; gap: var(--sp-24); }
-  .ds-tessera__misure span { background: var(--oro); border-radius: 1px; }
-  .ds-t1 { width: 8px; height: 8px; }
-  .ds-t4 { width: 32px; height: 32px; border-radius: 2px !important; }
-  .ds-t8 { width: 64px; height: 64px; border-radius: 3px !important; }
-  .ds-tessera :global(.ds-tessera__marchio) { height: clamp(3.5rem, 9vw, 7rem); }
+  /* ---------- il liquido ---------- */
+  .ds-liquido {
+    position: relative;
+    aspect-ratio: 4 / 5;
+    border-radius: var(--raggio);
+    overflow: clip;
+    box-shadow: inset 0 0 0 1px var(--riga);
+    background:
+      radial-gradient(48% 58% at 82% 26%, color-mix(in oklab, var(--liquido-3) 16%, transparent), transparent 70%),
+      radial-gradient(60% 70% at 74% 34%, color-mix(in oklab, var(--liquido-2) 30%, transparent), transparent 72%),
+      var(--fondo-950);
+  }
+  @media (min-width: 48rem) { .ds-liquido { aspect-ratio: 16 / 7; } }
+  .ds-liquido__tela { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .ds-liquido__senza { position: absolute; inset: auto var(--sp-24) var(--sp-24); }
+  .ds-liquido__luci { display: flex; flex-wrap: wrap; gap: var(--sp-12); margin-top: var(--sp-24); }
   .ds-usi { display: grid; gap: var(--sp-32) var(--gutter); margin-top: clamp(var(--sp-48), 6vw, var(--sp-96)); }
   @media (min-width: 48rem) { .ds-usi { grid-template-columns: 1fr 1fr; } }
   .ds-usi li { display: grid; gap: var(--sp-8); align-content: start; justify-items: start; padding-top: var(--sp-16); border-top: 1px solid var(--filetto); }
-  .ds-avanzamento { display: flex; gap: 3px; margin-top: var(--sp-8); }
-  .ds-avanzamento i { width: 8px; height: 8px; border-radius: 1px; box-shadow: inset 0 0 0 1px var(--lapis-700); }
-  .ds-avanzamento i.is-piena { background: var(--nebbia); box-shadow: none; }
-  .ds-avanzamento i.is-ultima { background: var(--oro); }
-  .ds-carica {
-    display: grid;
-    gap: var(--sp-32) var(--gutter);
-    align-items: center;
-    margin-top: clamp(var(--sp-48), 6vw, var(--sp-96));
-  }
-  .ds-carica > div:first-child { display: grid; gap: var(--sp-16); justify-items: start; }
-  .ds-carica .ds-sotto { margin: 0; }
-  @media (min-width: 64rem) { .ds-carica { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); } }
-  .ds-mosaico {
-    position: relative;
-    margin-top: var(--sp-32);
-    aspect-ratio: 4 / 5;
-    background: var(--lapis-950);
-    border-radius: var(--raggio);
-    overflow: clip;
-  }
-  @media (min-width: 48rem) { .ds-mosaico { aspect-ratio: 16 / 7; } }
-  .ds-mosaico :global(.mosaico-luce) { position: absolute; inset: 0; }
-  .ds-mosaico :global(.mosaico-luce__senza) { position: absolute; inset: auto var(--sp-24) var(--sp-24); color: var(--nebbia); }
+  .ds-tinte { display: flex; gap: var(--sp-8); margin-top: var(--sp-8); }
+  .ds-tinte i { width: 2.5rem; height: 2.5rem; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1px var(--riga); }
+  .ds-usi :global(.ds-liquido__marchio) { height: 2.25rem; margin-top: var(--sp-8); }
 
   /* ---------- piede ---------- */
   .ds-piede { padding-block: var(--sp-64); border-top: 1px solid var(--filetto); }
@@ -914,6 +837,8 @@ const oggi = '20 dicembre 2026';
   import { gsap } from 'gsap';
   import { SplitText } from 'gsap/SplitText';
   import { CustomEase } from 'gsap/CustomEase';
+  import { avviaLiquido } from '../three/liquido';
+  import { stato } from '../three/stato';
 
   gsap.registerPlugin(SplitText, CustomEase);
   const fermo = matchMedia('(prefers-reduced-motion: reduce)');
@@ -928,7 +853,7 @@ const oggi = '20 dicembre 2026';
   }, { rootMargin: '0px 0px -10% 0px' });
   document.querySelectorAll('[data-posa]').forEach((f) => posa.observe(f));
 
-  // spia: la tessera d'oro segue la sezione che stai leggendo
+  // spia: il punto verde segue la sezione che stai leggendo
   const spie = new Map([...document.querySelectorAll<HTMLAnchorElement>('[data-spia]')].map((a) => [a.dataset.spia!, a]));
   const vista = new IntersectionObserver((voci) => {
     voci.forEach((v) => {
@@ -946,20 +871,7 @@ const oggi = '20 dicembre 2026';
     }, { rootMargin: '-45% 0px -50% 0px' }).observe(testa);
   }
 
-  // fila di avanzamento: una tessera ogni 1/24 di pagina
-  const fila = [...document.querySelectorAll<HTMLElement>('[data-avanzamento] i')];
-  const avanza = () => {
-    const max = document.documentElement.scrollHeight - innerHeight;
-    const n = Math.round((scrollY / Math.max(1, max)) * fila.length);
-    fila.forEach((t, i) => {
-      t.classList.toggle('is-piena', i < n - 1);
-      t.classList.toggle('is-ultima', i === n - 1);
-    });
-  };
-  addEventListener('scroll', avanza, { passive: true });
-  avanza();
-
-  // curve: la tessera corre lungo la pista con quella curva, in 900 ms
+  // curve: il punto corre lungo la pista con quella curva, in 900 ms
   const corri = (pista: Element | null, durata: number, curva: string) => {
     const t = pista?.querySelector<HTMLElement>('i');
     if (!pista || !t) return;
@@ -988,24 +900,14 @@ const oggi = '20 dicembre 2026';
     gsap.from(split.lines, { yPercent: 105, duration: 0.9, ease: 'noiflaExpo', stagger: 0.08 });
   };
 
-  // immagine che si scopre a tessere, in diagonale
+  // immagine che affiora: sale di poco e si schiarisce
   const rivela = document.querySelector<HTMLElement>('[data-rivela]');
   const rivediImmagine = () => {
-    if (!rivela) return;
-    const tessere = [...rivela.querySelectorAll<HTMLElement>('.ds-rivela__tessere i')];
-    tessere.forEach((t) => {
-      const i = Number(t.dataset.i);
-      const d = (i % 8) + Math.floor(i / 8);
-      t.getAnimations().forEach((a) => a.cancel());
-      if (fermo.matches) {
-        t.animate({ opacity: [1, 0] }, { duration: 200, fill: 'forwards' });
-        return;
-      }
-      t.animate(
-        { opacity: [1, 1, 0], transform: ['rotateY(0deg)', 'rotateY(80deg)', 'rotateY(90deg)'] },
-        { duration: 520, delay: d * 45 + ((i * 37) % 7) * 12, easing: EXPO, fill: 'forwards' },
-      );
-    });
+    const img = rivela?.querySelector('img');
+    if (!img) return;
+    img.getAnimations().forEach((a) => a.cancel());
+    if (fermo.matches) { img.animate({ opacity: [0, 1] }, { duration: 200 }); return; }
+    img.animate({ opacity: [0, 1], transform: ['translateY(1.5rem) scale(1.03)', 'none'] }, { duration: 1200, easing: EXPO });
   };
 
   const prime = new IntersectionObserver((voci) => {
@@ -1028,4 +930,26 @@ const oggi = '20 dicembre 2026';
       if (r.checked && testoAttivita) testoAttivita.textContent = `Bozza d’esempio: ${r.value}.`;
     });
   });
+
+  // il liquido nel riquadro: si disegna solo quando il riquadro è sullo schermo
+  const telaDs = document.querySelector<HTMLCanvasElement>('[data-ds-liquido]');
+  if (telaDs) {
+    const vivo = avviaLiquido(telaDs, { fermo: fermo.matches, mobile: matchMedia('(pointer: coarse)').matches, riquadro: true });
+    if (!vivo) {
+      telaDs.hidden = true;
+      document.querySelector('[data-ds-senza]')?.removeAttribute('hidden');
+    }
+    new IntersectionObserver(([v]) => {
+      stato.visibile = v.isIntersecting;
+      if (v.isIntersecting) stato.ridisegna();
+    }).observe(telaDs);
+    document.querySelectorAll<HTMLElement>('[data-luce]').forEach((b) =>
+      b.addEventListener('click', () => {
+        const [f, x, y] = b.dataset.luce!.split(',').map(Number);
+        stato.forza = f;
+        stato.fuoco = [x, y];
+        stato.ridisegna();
+      }),
+    );
+  }
 </script>

@@ -44,7 +44,7 @@
       { "t": "Da 29 € al mese", "d": "dominio, hosting e SSL compresi" },
       { "t": "Nessun vincolo", "d": "disdici quando vuoi, senza penali" }
     ],
-    "scena": "Un mosaico al buio: tessere di smalto blu e verdi e qualche tessera d'oro che si accende quando la luce le sfiora."
+    "scena": "Sullo sfondo scorre piano un velo liquido verde acqua, che si accende dove passa il puntatore."
   },
   "messaggio": {
     "titolo": "Mi scrivi. Il sito cambia.",
@@ -145,10 +145,7 @@
     "scene": {
       "messaggi": ["Ciao, ho una trattoria in centro a Ravenna.", "Vorrei menu, orari e le prenotazioni su WhatsApp."],
       "link": "la-tua-trattoria.pages.dev",
-      "linkNota": "Link di anteprima: lo apri dal telefono, non paghi nulla.",
-      "giri": ["Primo giro", "Secondo giro", "Terzo giro"],
-      "giriNota": "Ogni giro di revisione è una tessera. Quando ti piace, va online.",
-      "aggiornaNota": "Mi scrivi, io cambio la tessera giusta. Il resto della pagina non si tocca."
+      "giri": ["Primo giro", "Secondo giro", "Terzo giro"]
     }
   },
   "prezzi": {

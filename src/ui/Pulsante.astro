@@ -1,5 +1,5 @@
 ---
-// Pulsante di Noifla. Un solo stile primario: oro su notte, inchiostro su calce (lo decide il modo della sezione).
+// Pulsante di Noifla. Un solo stile primario: verde acqua con il testo scuro; il secondario è un contorno chiaro.
 // «stato» serve solo alla pagina /design-system per mostrare gli stati fermi uno accanto all'altro.
 import Icona from './Icona.astro';
 import type { NomeIcona } from './icone';
@@ -71,7 +71,7 @@ const disabilitato = stato === 'disabilitato';
     min-height: 3rem;
     padding: 0 1.25rem;
     border: 1px solid var(--b-bd);
-    border-radius: var(--raggio);
+    border-radius: var(--raggio-tondo);
     background: var(--b-bg);
     color: var(--b-fg);
     font: 500 1rem/1 var(--font-text);
@@ -98,8 +98,8 @@ const disabilitato = stato === 'disabilitato';
   .btn--secondario {
     --b-bg: transparent;
     --b-fg: var(--testo);
-    --b-bd: var(--testo);
-    --b-sopra: var(--superficie);
+    --b-bd: color-mix(in oklab, var(--testo) 45%, transparent);
+    --b-sopra: color-mix(in oklab, var(--testo) 10%, transparent);
   }
   @media (hover: hover) {
     .btn:hover::before { opacity: 1; }
@@ -119,15 +119,15 @@ const disabilitato = stato === 'disabilitato';
   .btn:disabled::before, .btn.is-disabilitato::before { opacity: 0; }
 
   .btn.is-errore {
-    --b-bg: var(--porpora);
-    --b-fg: var(--calce-50);
-    --b-bd: var(--porpora);
-    --b-sopra: color-mix(in oklch, var(--porpora) 85%, var(--inchiostro));
+    --b-bg: var(--corallo);
+    --b-fg: var(--fondo-950);
+    --b-bd: var(--corallo);
+    --b-sopra: color-mix(in oklch, var(--corallo) 85%, var(--chiaro));
   }
 
   :global(.btn__ico) { width: 1.25rem; height: 1.25rem; }
 
-  /* caricamento: tre tessere che si girano una dopo l'altra, il testo resta per tenere la misura */
+  /* caricamento: tre punti che pulsano uno dopo l'altro, il testo resta per tenere la misura */
   .btn.is-caricamento { cursor: progress; }
   .btn.is-caricamento .btn__testo, .btn.is-caricamento :global(.btn__ico) { opacity: 0; }
   .btn__carica {
@@ -142,14 +142,14 @@ const disabilitato = stato === 'disabilitato';
     width: 7px;
     height: 7px;
     background: currentColor;
-    border-radius: 1px;
-    animation: gira 900ms var(--ease-in-out) infinite;
+    border-radius: 50%;
+    animation: pulsa 900ms var(--ease-in-out) infinite;
   }
-  .btn__carica i:nth-child(2) { animation-delay: 120ms; }
-  .btn__carica i:nth-child(3) { animation-delay: 240ms; }
-  @keyframes gira {
-    0%, 30% { transform: rotateY(0); }
-    60%, 100% { transform: rotateY(180deg); }
+  .btn__carica i:nth-child(2) { animation-delay: 150ms; }
+  .btn__carica i:nth-child(3) { animation-delay: 300ms; }
+  @keyframes pulsa {
+    0%, 100% { opacity: 0.3; transform: scale(0.8); }
+    40% { opacity: 1; transform: none; }
   }
   @media (prefers-reduced-motion: reduce) {
     .btn { transition: none; }

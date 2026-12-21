@@ -1,7 +1,6 @@
 ---
 // 01 · Il messaggio che diventa sito. A sinistra il messaggio si scrive da solo e parte; a destra la bozza vera,
-// in HTML alla sua misura, cambia la riga giusta: la riga si gira come una tessera e prende il segno «nuovo» o «aggiornato».
-// La bozza è [data-pagina]: la scena 3D ci compone sopra la stessa pagina a tessere, poi la bozza compare.
+// in HTML alla sua misura, cambia la riga giusta: la riga si illumina e prende il segno «nuovo» o «aggiornato».
 // Senza JavaScript si vede la bozza già aggiornata; con movimento ridotto «prima» e «dopo» stanno affiancati.
 import site from '../content/site.json';
 import Segmentato from '../ui/Segmentato.astro';
@@ -16,7 +15,7 @@ const wa = linkWhatsApp(site.contatti.whatsapp.numero, site.contatti.whatsapp.me
 const righeDopo = [...a0.righe];
 righeDopo.splice(a0.cambio.dove, 0, [a0.cambio.voce, a0.cambio.prezzo]);
 ---
-<section class="msg notte trasparente" id="messaggio" aria-labelledby="msg-titolo" data-notte data-msg>
+<section class="msg sezione" id="messaggio" aria-labelledby="msg-titolo" data-msg>
   <div class="msg__griglia wrap">
     <header class="msg__testa">
       <span class="numero-sezione" aria-hidden="true">01</span>
@@ -55,7 +54,7 @@ righeDopo.splice(a0.cambio.dove, 0, [a0.cambio.voce, a0.cambio.prezzo]);
     </div>
 
     <div class="msg__bozze">
-      <article class="bozza calce bozza--prima" aria-label={`Prima: ${a0.sito}`} data-bozza-prima hidden>
+      <article class="bozza bozza--prima" aria-label={`Prima: ${a0.sito}`} data-bozza-prima hidden>
         <p class="bozza__quando">Prima</p>
         <header class="bozza__testa"><b data-b-sito>{a0.sito}</b><i class="bozza__punto" aria-hidden="true"></i></header>
         <h3 class="bozza__sezione" data-b-sezione>{a0.sezione}</h3>
@@ -64,7 +63,7 @@ righeDopo.splice(a0.cambio.dove, 0, [a0.cambio.voce, a0.cambio.prezzo]);
         </ul>
         <p class="bozza__azione" data-b-azione>{a0.azione}</p>
       </article>
-      <article class="bozza calce" aria-label={`Bozza d’esempio: ${a0.sito}`} data-pagina data-bozza>
+      <article class="bozza" aria-label={`Bozza d’esempio: ${a0.sito}`} data-bozza>
         <p class="bozza__quando">Dopo</p>
         <header class="bozza__testa"><b data-b-sito>{a0.sito}</b><i class="bozza__punto" aria-hidden="true"></i></header>
         <h3 class="bozza__sezione" data-b-sezione>{a0.sezione}</h3>
@@ -92,8 +91,6 @@ righeDopo.splice(a0.cambio.dove, 0, [a0.cambio.voce, a0.cambio.prezzo]);
 </section>
 
 <style>
-  .trasparente { background: transparent; }
-  .msg { position: relative; z-index: 1; padding-block: var(--sp-96) var(--sp-160); }
   .msg__griglia {
     display: grid;
     gap: var(--sp-32);
@@ -113,7 +110,7 @@ righeDopo.splice(a0.cambio.dove, 0, [a0.cambio.voce, a0.cambio.prezzo]);
         "chat chat chat chat chat chat bozze bozze bozze bozze bozze bozze"
         "comandi comandi comandi comandi comandi . bozze bozze bozze bozze bozze bozze";
       grid-template-rows: auto auto 1fr;
-      row-gap: var(--sp-48);
+      row-gap: var(--sp-32);
     }
     .msg__bozze { justify-items: end; }
   }
@@ -123,18 +120,20 @@ righeDopo.splice(a0.cambio.dove, 0, [a0.cambio.voce, a0.cambio.prezzo]);
     display: grid;
     gap: var(--sp-12);
     padding: var(--sp-24);
-    background: var(--lapis-900);
-    border-left: 3px solid var(--oro);
+    border-radius: var(--raggio);
+    background: color-mix(in oklab, var(--fondo-900) 88%, transparent);
+    box-shadow: inset 3px 0 0 var(--acqua);
   }
   .chat__chi { font-size: 1rem; font-weight: 500; color: var(--nebbia); }
   @media (min-width: 64rem) { .chat__chi { font-size: 0.875rem; } }
-  .chat__testo { font-size: var(--t-body-l); line-height: 1.45; min-height: calc(3 * 1.45em); color: var(--calce-50); }
+  .chat__testo { font-size: var(--t-body-l); line-height: 1.45; min-height: calc(3 * 1.45em); color: var(--chiaro); }
   .chat__cursore {
     display: inline-block;
-    width: 0.5em;
-    height: 0.5em;
-    margin-left: 0.15em;
-    background: var(--oro);
+    width: 2px;
+    height: 1.1em;
+    margin-left: 0.1em;
+    vertical-align: text-bottom;
+    background: var(--acqua);
     opacity: 0;
   }
   .msg:global(.is-scrive) .chat__cursore { opacity: 1; }
@@ -148,10 +147,10 @@ righeDopo.splice(a0.cambio.dove, 0, [a0.cambio.voce, a0.cambio.prezzo]);
     gap: var(--sp-8);
     min-height: 2.75rem;
     padding: 0 var(--sp-16);
-    border-radius: 2px;
-    box-shadow: inset 0 0 0 1px var(--lapis-700);
+    border-radius: var(--raggio-tondo);
+    box-shadow: inset 0 0 0 1px var(--riga);
     font-weight: 500;
-    color: var(--calce-50);
+    color: var(--chiaro);
     transition: box-shadow var(--dur-micro) linear;
   }
   .msg__tasto:hover { box-shadow: inset 0 0 0 1px var(--nebbia); }
@@ -171,13 +170,15 @@ righeDopo.splice(a0.cambio.dove, 0, [a0.cambio.voce, a0.cambio.prezzo]);
     display: grid;
     gap: var(--sp-16);
     align-content: start;
-    opacity: var(--comparsa, 1);
-    border-radius: 2px;
+    border-radius: var(--raggio);
+    background: var(--fondo-800);
+    color: var(--chiaro);
+    box-shadow: 0 0 0 1px var(--riga), 0 2rem 4rem -2rem color-mix(in oklab, var(--acqua) 18%, transparent);
   }
-  .bozza__quando { display: none; font-size: 1rem; font-weight: 500; color: var(--malta); }
-  .bozza__testa { display: flex; align-items: center; justify-content: space-between; padding-bottom: var(--sp-16); border-bottom: 1px solid var(--calce-300); }
+  .bozza__quando { display: none; font-size: 1rem; font-weight: 500; color: var(--nebbia); }
+  .bozza__testa { display: flex; align-items: center; justify-content: space-between; padding-bottom: var(--sp-16); border-bottom: 1px solid var(--riga); }
   .bozza__testa b { font-family: var(--font-display); font-weight: 400; font-size: 1.375rem; }
-  .bozza__punto { width: 0.75rem; height: 0.75rem; background: var(--oro); border-radius: 1px; }
+  .bozza__punto { width: 0.75rem; height: 0.75rem; background: var(--acqua); border-radius: 50%; }
   .bozza__sezione { font-family: var(--font-display); font-weight: 400; font-size: clamp(1.75rem, 3vw, 2.25rem); line-height: 1.05; }
   .bozza__righe { display: grid; }
   .bozza__riga {
@@ -186,22 +187,20 @@ righeDopo.splice(a0.cambio.dove, 0, [a0.cambio.voce, a0.cambio.prezzo]);
     align-items: baseline;
     gap: var(--sp-16);
     padding-block: var(--sp-12);
-    border-bottom: 1px solid var(--calce-300);
-    transform-origin: 50% 0;
-    backface-visibility: hidden;
+    border-bottom: 1px solid var(--riga);
   }
   .bozza__voce { display: inline-flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--sp-8); }
   .bozza__prezzo { white-space: nowrap; }
-  .bozza__prezzo :global(del) { color: var(--malta); margin-right: 0.35em; }
-  .bozza__riga.is-cambiata, .bozza__riga:global(.is-cambiata) { background: var(--calce-100); margin-inline: calc(var(--sp-8) * -1); padding-inline: var(--sp-8); }
+  .bozza__prezzo :global(del) { color: var(--nebbia); margin-right: 0.35em; }
+  .bozza__riga.is-cambiata, .bozza__riga:global(.is-cambiata) { background: color-mix(in oklab, var(--acqua) 10%, transparent); border-radius: var(--raggio-piccolo); margin-inline: calc(var(--sp-8) * -1); padding-inline: var(--sp-8); }
   .bozza__azione {
     margin-top: var(--sp-8);
     padding: var(--sp-12) var(--sp-16);
-    background: var(--inchiostro);
-    color: var(--calce-50);
+    background: var(--chiaro);
+    color: var(--fondo-950);
     font-weight: 500;
     text-align: center;
-    border-radius: 2px;
+    border-radius: var(--raggio-tondo);
   }
 
   /* movimento ridotto: prima e dopo affiancati, nessuna animazione */
@@ -284,7 +283,7 @@ righeDopo.splice(a0.cambio.dove, 0, [a0.cambio.voce, a0.cambio.prezzo]);
       const a = dati[i];
       cta.dataset.contact = a.contatto;
       const radio = sez.querySelector<HTMLInputElement>(`input[name="attivita"][value="${a.id}"]`);
-      // la scelta passa da sola all'attività successiva: la tessera del selettore la segue, senza vibrare
+      // la scelta passa da sola all'attività successiva: l'evidenza del selettore la segue, senza vibrare
       if (radio && !radio.checked) { radio.checked = true; radio.closest('[data-seg]')?.dispatchEvent(new Event('seg:metti')); }
       if (fermo) {
         testo.textContent = a.messaggio;
@@ -309,14 +308,14 @@ righeDopo.splice(a0.cambio.dove, 0, [a0.cambio.voce, a0.cambio.prezzo]);
           const sotto = [...ul.children] as HTMLElement[];
           const y0 = sotto.map((el) => el.getBoundingClientRect().top);
           const li = disegna(bozza, a, true)!;
-          // la riga cambiata si gira come una tessera, quelle sotto scivolano al loro posto
+          // la riga cambiata si accende piano, quelle sotto scivolano al loro posto
           [...ul.children].forEach((el) => {
             if (el === li) return;
             const k = sotto.findIndex((s) => s.textContent === el.textContent);
             const d = k >= 0 ? y0[k] - el.getBoundingClientRect().top : 0;
             if (d) el.animate({ transform: [`translateY(${d}px)`, 'none'] }, { duration: 500, easing: curva });
           });
-          li.animate({ transform: ['perspective(600px) rotateX(-90deg)', 'none'] }, { duration: 650, easing: curva });
+          li.animate({ opacity: [0, 1], transform: ['translateY(-0.5rem)', 'none'] }, { duration: 650, easing: curva });
           detto.textContent = a.detto;
           return 4200;
         },

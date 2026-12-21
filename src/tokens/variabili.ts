@@ -1,4 +1,4 @@
-// Token di Noifla: un solo file (tokens.json) letto dal CSS (qui) e da three.js (src/three).
+// Token di Noifla: un solo file (tokens.json) letto dal CSS (qui) e dallo sfondo liquido (src/three/liquido.ts).
 // Da qui escono le variabili CSS in HEX con la versione OKLCH per i browser che la capiscono,
 // e i contrasti WCAG mostrati nella pagina /design-system.
 import raw from './tokens.json';
@@ -55,10 +55,10 @@ export const hex = (nome: NomeColore) => raw.colore[nome].hex;
 /** tutte le variabili CSS, con OKLCH dentro @supports e HEX come base */
 export function variabiliCss() {
   const c = Object.entries(raw.colore);
-  // le tinte dello smalto (scena 3D e caricamento) diventano --smalto-0 … --smalto-5
-  const smalto = raw.smalto.tinte.map((h, i) => [`smalto-${i}`, h] as const);
-  const base = [...c.map(([k, v]) => [k, v.hex] as const), ...smalto].map(([k, h]) => `--${k}:${h};`).join('');
-  const ok = [...c.map(([k, v]) => [k, v.hex] as const), ...smalto].map(([k, h]) => `--${k}:${oklch(h)};`).join('');
+  // le tinte dello sfondo liquido diventano --liquido-0 … --liquido-3 (servono anche al disegno senza WebGL)
+  const liquido = raw.liquido.tinte.map((h, i) => [`liquido-${i}`, h] as const);
+  const base = [...c.map(([k, v]) => [k, v.hex] as const), ...liquido].map(([k, h]) => `--${k}:${h};`).join('');
+  const ok = [...c.map(([k, v]) => [k, v.hex] as const), ...liquido].map(([k, h]) => `--${k}:${oklch(h)};`).join('');
   const t = Object.entries(raw.tipo)
     .map(([k, v]) => `--t-${k}:${v.size};--t-${k}-lh:${v.leading};--t-${k}-tr:${v.tracking};`)
     .join('');
@@ -72,7 +72,9 @@ export function variabiliCss() {
     `--stagger:${m.sfalsamento}ms;--dur-ridotto:${m.ridotto}ms;`;
   const griglia =
     `--margine:${g.margine};--gutter:${g.gutter / 16}rem;--gutter-mobile:${g.gutterMobile / 16}rem;` +
-    `--massimo:${g.massimo / 16}rem;--modulo:${raw.modulo / 16}rem;--raggio:${raw.raggio.tessera}px;` +
+    `--massimo:${g.massimo / 16}rem;--modulo:${raw.modulo / 16}rem;` +
+    `--raggio:${raw.raggio.scheda}px;--raggio-piccolo:${raw.raggio.piccolo}px;--raggio-tondo:${raw.raggio.tondo}px;` +
+    `--sez-y:${raw.sezione.verticale};` +
     `--grana:${raw.grana};--focus-w:${raw.focus.spessore}px;--focus-o:${raw.focus.offset}px;`;
   return `:root{${base}${t}${sp}${motion}${griglia}}@supports (color:oklch(0% 0 0)){:root{${ok}}}`;
 }

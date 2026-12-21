@@ -1,4 +1,5 @@
-/* Noifla, «Ogni tessera al suo posto»: base, modi notte e calce, tipografia, griglia.
+/* Noifla: base, colori della pagina, tipografia, griglia.
+   Tutto il sito è scuro, con un solo accento verde acqua; dietro le sezioni scorre lo sfondo liquido.
    Colori, misure e curve arrivano dalle variabili generate da src/tokens/tokens.json. */
 
 @layer base, mondo, ui, pagina;
@@ -12,7 +13,8 @@
     scrollbar-gutter: stable;
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
-    background: var(--lapis-950);
+    background: var(--fondo-950);
+    color-scheme: dark;
   }
   /* niente parole sole sull'ultima riga dei paragrafi */
   p, li, dd, figcaption { text-wrap: pretty; }
@@ -55,69 +57,47 @@
     left: var(--sp-16);
     z-index: 200;
     padding: var(--sp-12) var(--sp-16);
-    background: var(--oro);
-    color: var(--inchiostro);
+    border-radius: var(--raggio-piccolo);
+    background: var(--acqua);
+    color: var(--acqua-buio);
     font-weight: 500;
     text-decoration: none;
     transform: translateY(-200%);
   }
-  .salta:focus-visible { transform: none; outline-color: var(--calce-50); }
+  .salta:focus-visible { transform: none; outline-color: var(--chiaro); }
 }
 
 @layer mondo {
-  /* i due modi: ogni sezione dichiara il suo, i componenti leggono solo i nomi qui sotto */
-  .notte {
-    --fondo: var(--lapis-950);
-    --superficie: var(--lapis-900);
-    --filetto: var(--lapis-700);
-    --testo: var(--calce-50);
+  /* i nomi che leggono i componenti: un solo modo, scuro */
+  :root {
+    --fondo: var(--fondo-950);
+    --superficie: var(--fondo-900);
+    --superficie-2: var(--fondo-800);
+    --filetto: var(--riga);
+    --testo: var(--chiaro);
     --testo-2: var(--nebbia);
-    --accento-testo: var(--oro);
-    --focus: var(--oro);
-    --btn-bg: var(--oro);
-    --btn-fg: var(--inchiostro);
-    --btn-sopra: var(--calce-50);
+    --accento-testo: var(--acqua);
+    --focus: var(--acqua);
+    --btn-bg: var(--acqua);
+    --btn-fg: var(--acqua-buio);
+    --btn-sopra: var(--chiaro);
     --bordo-campo: var(--nebbia);
-    --sel-bg: var(--oro);
-    --sel-fg: var(--inchiostro);
-    --numero: var(--lapis-700);
-    --stato-si: var(--smeraldo);
-    /* su notte la porpora non si legge (2,66:1): «non incluso» usa la nebbia; lo smeraldo regge anche come testo */
+    --sel-bg: var(--acqua);
+    --sel-fg: var(--acqua-buio);
+    --numero: color-mix(in oklab, var(--chiaro) 16%, transparent);
+    --stato-si: var(--acqua);
     --stato-no: var(--nebbia);
-    --stato-aperto: var(--smeraldo);
-    color-scheme: dark;
+    --stato-aperto: var(--acqua);
+    --errore: var(--corallo);
   }
-  .calce {
-    --fondo: var(--calce-50);
-    --superficie: var(--calce-100);
-    --filetto: var(--calce-300);
-    --testo: var(--inchiostro);
-    --testo-2: var(--malta);
-    --accento-testo: var(--oro-testo);
-    --focus: var(--oro-testo);
-    --btn-bg: var(--inchiostro);
-    --btn-fg: var(--calce-50);
-    --btn-sopra: var(--lapis-700);
-    --bordo-campo: var(--malta);
-    --sel-bg: var(--inchiostro);
-    --sel-fg: var(--calce-50);
-    --numero: var(--calce-300);
-    --stato-si: var(--smeraldo);
-    /* su calce lo smeraldo non regge come testo (2,90:1): solo l'icona è verde, la parola resta inchiostro */
-    --stato-no: var(--porpora);
-    --stato-aperto: var(--inchiostro);
-    color-scheme: light;
-  }
-  /* su calce-100 la malta scende a 4,4:1: lì il testo secondario passa all'inchiostro */
-  .calce .superficie, .calce.superficie { --testo-2: var(--inchiostro); background: var(--superficie); }
-  .notte .superficie, .notte.superficie { background: var(--superficie); }
-  .notte, .calce {
+  body {
     background: var(--fondo);
     color: var(--testo);
-    caret-color: var(--accento-testo);
+    caret-color: var(--acqua);
   }
+  .superficie { background: var(--superficie); }
 
-  /* grana: un velo di 4% su tutto il sito, come la carta di una rivista stampata */
+  /* grana: un velo leggerissimo su tutto il sito, toglie le scalette ai passaggi di colore */
   body::after {
     content: "";
     position: fixed;
@@ -127,6 +107,14 @@
     opacity: var(--grana);
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 1.6 -.3'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23g)'/%3E%3C/svg%3E");
   }
+
+  /* ogni sezione ha lo stesso respiro sopra e sotto: niente sezioni che non finiscono mai */
+  .sezione {
+    position: relative;
+    z-index: 1;
+    padding-block: var(--sez-y);
+  }
+  .sezione__testa { display: grid; gap: var(--sp-16); margin-bottom: var(--sp-48); }
 
   /* tipografia */
   .t-xl, .t-l, .t-h2 {
@@ -164,7 +152,7 @@
     .griglia { grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--gutter); }
   }
 
-  /* filetto: una fuga di malta da 1px che si posa allo scroll */
+  /* filetto: una riga da 1px che si stende allo scroll */
   .filetto {
     display: block;
     height: 1px;
@@ -176,15 +164,14 @@
   .js .filetto[data-posa] { transform: scaleX(0); transition: transform var(--dur-reveal) var(--ease-out-expo); }
   .js .filetto[data-posa].is-posato { transform: scaleX(1); }
 
-  /* numero di sezione grande, a sbordo sul margine */
+  /* numero di sezione: grande ma basso, sopra il titolo; non allunga la sezione */
   .numero-sezione {
     display: block;
     font-family: var(--font-display);
-    font-size: clamp(6rem, 19vw, 17rem);
-    line-height: 0.74;
-    letter-spacing: -0.04em;
+    font-size: clamp(2.75rem, 5vw, 4.5rem);
+    line-height: 0.8;
+    letter-spacing: -0.03em;
     color: var(--numero);
-    margin-left: calc(var(--margine) * -0.55);
     user-select: none;
     font-variant-numeric: lining-nums;
   }

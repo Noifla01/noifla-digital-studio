@@ -1,22 +1,17 @@
 ---
-// Prima schermata: il mosaico al buio sta dietro (la tela fissa della pagina), qui ci sono titolo, frase, azioni e le tre promesse.
-// [data-velo] dice alla scena dove sono i testi: lì la lampada si abbassa e il contrasto resta pieno.
-// Alla prima visita della sessione: la griglia 10×10 si riempie (al massimo 1,1 s) e si apre sulla pagina.
+// Prima schermata: dietro scorre il liquido (la tela fissa della pagina, con la luce raccolta in alto a destra),
+// qui ci sono titolo, frase, azioni e le tre promesse, in basso a sinistra dove il fondo resta scuro.
 import site from '../content/site.json';
 import Pulsante from '../ui/Pulsante.astro';
-import Caricamento from '../ui/Caricamento.astro';
+import Icona from '../ui/Icona.astro';
 import { linkWhatsApp } from './whatsapp';
 
 const h = site.hero;
 const wa = linkWhatsApp(site.contatti.whatsapp.numero, site.contatti.whatsapp.messaggio);
 const [prima, ...resto] = h.titolo.split('. ');
 ---
-<div class="ingresso notte" data-ingresso aria-hidden="true">
-  <Caricamento />
-</div>
-
-<section class="eroe notte trasparente" id="top" aria-labelledby="eroe-titolo" data-notte>
-  <div class="eroe__dentro wrap" data-velo>
+<section class="eroe" id="top" aria-labelledby="eroe-titolo">
+  <div class="eroe__dentro wrap">
     <h1 class="eroe__titolo t-xl" id="eroe-titolo" data-righe="subito">
       <span class="eroe__riga">{prima}.</span>
       <span class="eroe__riga">{resto.join('. ')}</span>
@@ -29,7 +24,7 @@ const [prima, ...resto] = h.titolo.split('. ');
     <ul class="eroe__promesse" aria-label="In breve">
       {h.promesse.map((p, i) => (
         <li style={`--i:${i}`}>
-          <i class="eroe__tessera" aria-hidden="true"></i>
+          <Icona nome="check" class="eroe__segno" />
           <span><b>{p.t}</b> <span class="eroe__d">{p.d}</span></span>
         </li>
       ))}
@@ -40,7 +35,6 @@ const [prima, ...resto] = h.titolo.split('. ');
 </section>
 
 <style>
-  .trasparente { background: transparent; }
   .eroe {
     position: relative;
     z-index: 1;
@@ -57,26 +51,19 @@ const [prima, ...resto] = h.titolo.split('. ');
   }
   .eroe__riga { display: block; }
   @media (min-width: 48rem) { .eroe__titolo { max-width: none; } }
-  .eroe__frase { max-width: 38ch; color: var(--calce-50); }
+  .eroe__frase { max-width: 38ch; color: var(--chiaro); }
   .eroe__azioni { display: flex; flex-wrap: wrap; gap: var(--sp-12); margin-top: var(--sp-8); }
   .eroe__promesse {
     display: grid;
     gap: var(--sp-12);
     margin-top: var(--sp-16);
     padding-top: var(--sp-16);
-    border-top: 1px solid var(--lapis-700);
+    border-top: 1px solid var(--riga);
     color: var(--nebbia);
   }
-  .eroe__promesse li { display: flex; align-items: baseline; gap: var(--sp-12); }
-  .eroe__promesse b { font-weight: 500; color: var(--calce-50); }
-  .eroe__tessera {
-    flex: none;
-    width: 0.625rem;
-    height: 0.625rem;
-    border-radius: 1px;
-    background: var(--oro);
-    transform: translateY(-0.05em);
-  }
+  .eroe__promesse li { display: flex; align-items: flex-start; gap: var(--sp-12); }
+  .eroe__promesse b { font-weight: 500; color: var(--chiaro); }
+  .eroe :global(.eroe__segno) { flex: none; width: 1.125rem; height: 1.125rem; margin-top: 0.15em; color: var(--acqua); }
   @media (min-width: 64rem) {
     .eroe__promesse { grid-template-columns: repeat(3, auto); justify-content: start; column-gap: var(--sp-48); }
   }
@@ -89,46 +76,19 @@ const [prima, ...resto] = h.titolo.split('. ');
     text-underline-offset: 0.25em;
   }
 
-  /* le tre promesse: tre tessere che si posano una alla volta */
-  :global(.js) .eroe__tessera { animation: posa 700ms var(--ease-out-expo) both; animation-delay: calc(var(--entrata, 0.5s) + var(--i) * 140ms); }
-  @keyframes posa {
-    from { opacity: 0; transform: translateY(-0.05em) scale(0.2) rotate(35deg); }
-    to { opacity: 1; transform: translateY(-0.05em); }
+  /* le tre promesse entrano una alla volta, dopo il titolo */
+  :global(.js) .eroe__promesse li { animation: sale 700ms var(--ease-out-expo) both; animation-delay: calc(0.5s + var(--i) * 120ms); }
+  @keyframes sale {
+    from { opacity: 0; transform: translateY(0.5rem); }
+    to { opacity: 1; transform: none; }
   }
-
-  /* griglia d'ingresso: solo con JavaScript, alla prima visita della sessione */
-  .ingresso { display: none; }
-  :global(.con-ingresso) .ingresso {
-    position: fixed;
-    inset: 0;
-    z-index: 300;
-    display: grid;
-    place-items: center;
-    background: var(--lapis-950);
-    transition: opacity var(--dur-ui) var(--ease-out-expo);
-  }
-  :global(.con-ingresso) .ingresso:global(.is-via) { opacity: 0; pointer-events: none; }
-  :global(.con-ingresso) { --entrata: 1.3s; }
 
   @media (prefers-reduced-motion: reduce) {
-    :global(.js) .eroe__tessera { animation: none; }
+    :global(.js) .eroe__promesse li { animation: none; }
   }
 </style>
 
 <script>
-  // la griglia d'ingresso esce dopo che si è riempita e aperta
-  const ingresso = document.querySelector<HTMLElement>('[data-ingresso]');
-  if (ingresso && document.documentElement.classList.contains('con-ingresso')) {
-    try { sessionStorage.setItem('noifla_ingresso', '1'); } catch { /* senza storage la griglia torna alla prossima visita */ }
-    setTimeout(() => {
-      ingresso.classList.add('is-via');
-      setTimeout(() => {
-        ingresso.remove();
-        document.documentElement.classList.remove('con-ingresso');
-      }, 450);
-    }, 1150);
-  }
-
   // iPhone: per usare l'inclinazione serve il permesso, chiesto solo se tocchi il pulsante
   type ConPermesso = typeof DeviceOrientationEvent & { requestPermission?: () => Promise<string> };
   const DO = (window as unknown as { DeviceOrientationEvent?: ConPermesso }).DeviceOrientationEvent;

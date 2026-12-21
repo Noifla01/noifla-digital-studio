@@ -14,7 +14,7 @@ const pagine = [
   ['/demo-ordini', 'Demo ordini e comande'],
 ];
 ---
-<footer class="piede notte">
+<footer class="piede">
   <div class="piede__griglia wrap">
     <a class="piede__marchio" href="#top" aria-label="Noifla Digital Studio, torna all'inizio"><Wordmark /></a>
     <p class="piede__dati">
@@ -33,14 +33,14 @@ const pagine = [
   .piede {
     position: relative;
     z-index: 1;
-    background: var(--lapis-950);
-    border-top: 1px solid var(--lapis-700);
+    background: var(--fondo-950);
+    border-top: 1px solid var(--riga);
     padding-block: var(--sp-48) calc(var(--sp-48) + 4.5rem + env(safe-area-inset-bottom));
     color: var(--nebbia);
   }
   @media (min-width: 64rem) { .piede { padding-bottom: var(--sp-48); } }
   .piede__griglia { display: grid; gap: var(--sp-24); align-items: center; }
-  .piede__marchio { justify-self: start; display: inline-flex; padding-block: var(--sp-8); color: var(--calce-50); }
+  .piede__marchio { justify-self: start; display: inline-flex; padding-block: var(--sp-8); color: var(--chiaro); }
   .piede__marchio :global(.wm) { height: 1.75rem; }
   .piede__dati { font-size: 1rem; }
   .piede__segnaposto { border-bottom: 1px dashed var(--nebbia); }
@@ -50,13 +50,13 @@ const pagine = [
     align-items: center;
     min-height: 2.75rem;
     font-size: 1rem;
-    color: var(--calce-50);
+    color: var(--chiaro);
     text-decoration: underline;
-    text-decoration-color: var(--lapis-700);
+    text-decoration-color: var(--riga);
     text-underline-offset: 0.25em;
     transition: text-decoration-color var(--dur-micro) linear;
   }
-  .piede__link a:hover, .piede__link button:hover { text-decoration-color: var(--oro); }
+  .piede__link a:hover, .piede__link button:hover { text-decoration-color: var(--acqua); }
   @media (min-width: 64rem) {
     .piede__griglia { grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--gutter); }
     .piede__marchio { grid-column: 1 / span 2; }

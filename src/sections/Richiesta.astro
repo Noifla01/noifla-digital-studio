@@ -9,7 +9,7 @@ import Icona from '../ui/Icona.astro';
 
 const R = site.richiesta;
 ---
-<dialog class="rich calce" id="richiesta" aria-labelledby="rich-titolo" data-richiesta data-numero={site.contatti.whatsapp.numero}>
+<dialog class="rich" id="richiesta" aria-labelledby="rich-titolo" data-richiesta data-numero={site.contatti.whatsapp.numero}>
   <form class="rich__form" method="dialog" novalidate data-rich-form>
     <header class="rich__testa">
       <h2 class="t-h2" id="rich-titolo">{R.titolo}</h2>
@@ -32,12 +32,12 @@ const R = site.richiesta;
     margin: auto;
     padding: 0;
     border: 0;
-    border-radius: 2px;
-    background: var(--calce-50);
-    color: var(--inchiostro);
+    border-radius: var(--raggio);
+    background: var(--fondo-800);
+    color: var(--chiaro);
     overscroll-behavior: contain;
   }
-  .rich::backdrop { background: color-mix(in oklab, var(--lapis-950) 72%, transparent); }
+  .rich::backdrop { background: color-mix(in oklab, var(--fondo-950) 72%, transparent); }
   .rich[open] { animation: rich-entra var(--dur-ui) var(--ease-out-expo); }
   .rich[open]::backdrop { animation: rich-velo var(--dur-ui) linear; }
   @keyframes rich-entra { from { opacity: 0; transform: translateY(16px); } }
@@ -56,11 +56,11 @@ const R = site.richiesta;
     height: 2.75rem;
     margin: -0.5rem -0.5rem 0 0;
     flex: none;
-    border-radius: 2px;
-    color: var(--inchiostro);
+    border-radius: var(--raggio);
+    color: var(--chiaro);
   }
   .rich__x :global(svg) { width: 1.25rem; height: 1.25rem; }
-  .rich__x:hover { box-shadow: inset 0 0 0 1px var(--calce-300); }
+  .rich__x:hover { box-shadow: inset 0 0 0 1px var(--riga); }
   .rich :global(.rich__invia) { width: 100%; justify-content: center; margin-top: var(--sp-8); }
   .rich__nota { font-size: 1rem; }
 </style>
