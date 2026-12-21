@@ -583,3 +583,13 @@ select.adm-input { appearance: auto; }
 .adm-stat--btn:hover { border-color: rgba(46, 229, 157, .45); }
 .adm-stat--btn:focus-visible { outline-color: var(--accent); }
 .adm-stat--btn.is-active { border-color: var(--accent); background: rgba(46, 229, 157, .08); }
+
+/* telefono: tutto a vista, niente righe che scorrono di lato */
+@media (max-width: 760px) {
+  .ncal-trigger { font-size: 17px; }
+  .adm-vis__periods { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); width: 100%; }
+  .adm-vis__periods .pill { justify-content: center; padding: 7px 2px; white-space: nowrap; }
+  .adm-drawer .adm-subtabs { position: static; flex-wrap: wrap; gap: 6px; overflow: visible; padding-bottom: 12px; }
+  .adm-subtabs button { flex: 1 1 auto; margin: 0; padding: 7px 10px; font-size: 13px; border: 1px solid var(--rule); border-radius: 999px; }
+  .adm-subtabs button.is-active { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+}
