@@ -234,8 +234,6 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 }
 .hero__title span { color: var(--accent); }
 .hero__title .nowrap { white-space: nowrap; }
-/* finché GSAP non parte, l'hero non si vede (vedi lo script in <head>) */
-html.anim .hero__content > *, html.anim .hero__work, html.anim .hero__fact { visibility: hidden; }
 .hero__sub { font-size: clamp(17px, 1.4vw, 21px); max-width: 32em; margin-bottom: 28px; }
 .hero__ctas { display: flex; flex-wrap: wrap; gap: 10px; }
 .hero__work { margin: 0; }
@@ -621,3 +619,11 @@ button.offer__link { background: none; border: 0; padding: 0; cursor: pointer; }
   .wabar:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
   body { padding-bottom: 70px; }
 }
+
+/* ===== redesign fase 3 ===== */
+/* ingresso dell'hero in CSS: il titolo resta fermo e si vede subito, il resto sale piano */
+@media (prefers-reduced-motion: no-preference) {
+  .hero__kicker, .hero__sub, .hero__ctas, .hero__work, .hero__fact { animation: hero-in .9s var(--ease) both; }
+  .hero__sub { animation-delay: .12s; } .hero__ctas { animation-delay: .2s; } .hero__work { animation-delay: .25s; } .hero__fact { animation-delay: .35s; }
+}
+@keyframes hero-in { from { opacity: 0; transform: translate3d(0, 18px, 0); } }

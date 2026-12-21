@@ -212,24 +212,7 @@
     g.registerPlugin(ScrollTrigger, SplitText);
     var ease = 'expo.out';
 
-    // hero: le parole del titolo salgono da sotto una riga alla volta, poi il resto
-    function hero() {
-      var title = $('.hero__title');
-      if (!title) return;
-      var tl = g.timeline({ defaults: { ease: ease, duration: 1.1 } });
-      SplitText.create(title, {
-        type: 'lines,words', mask: 'lines', autoSplit: true,
-        onSplit: function (self) { return g.from(self.words, { yPercent: 110, duration: 1.1, ease: ease, stagger: 0.045 }); }
-      });
-      g.set(['.hero__content > *', '.hero__work', '.hero__fact'], { visibility: 'visible' });
-      root.classList.remove('anim');
-      tl.from('.hero__kicker', { autoAlpha: 0, y: 12, duration: .8 }, 0)
-        .from(['.hero__sub', '.hero__ctas'], { autoAlpha: 0, y: 24, stagger: 0.1 }, 0.45)
-        .from('.hero__work', { autoAlpha: 0, y: 40, scale: .96, duration: 1.4 }, 0.3)
-        .from('.hero__fact', { autoAlpha: 0, y: 20, stagger: 0.08 }, 0.75);
-    }
-    // aspetta il font, così le righe del titolo si dividono nel punto giusto
-    (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(hero, hero);
+    // hero: nessuna attesa di GSAP, l'ingresso è in CSS (il titolo si vede subito)
 
     // titoli delle sezioni: parole che salgono quando arrivano a schermo
     $$('.sec__title, .close__title, .close__h').forEach(function (h) {
