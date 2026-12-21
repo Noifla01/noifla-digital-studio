@@ -44,7 +44,7 @@ const immagini: Record<string, { d: ImageMetadata; m: ImageMetadata }> = { lum: 
 </section>
 
 <style>
-  .lavori__casi { display: grid; gap: var(--sp-48); }
+  .lavori__casi { display: grid; gap: var(--sp-32); }
   .caso { display: grid; gap: var(--sp-24); align-content: start; }
   .caso__immagini {
     display: grid;
@@ -61,6 +61,6 @@ const immagini: Record<string, { d: ImageMetadata; m: ImageMetadata }> = { lum: 
   .caso__attivita { font-size: var(--t-body-l); line-height: 1.4; }
   .caso__testo :global(.lnk) { margin-top: var(--sp-8); justify-self: start; }
   @media (min-width: 64rem) {
-    .lavori__casi { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--sp-64); }
+    .lavori__casi { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--sp-48); }
   }
 </style>

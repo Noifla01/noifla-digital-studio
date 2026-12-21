@@ -43,9 +43,9 @@ const wa = linkWhatsApp(site.contatti.whatsapp.numero, site.contatti.whatsapp.me
 </section>
 
 <style>
-  .gest__griglia { display: grid; gap: var(--sp-32); }
+  .gest__griglia { display: grid; gap: var(--sp-24); }
   .gest__testa { display: grid; gap: var(--sp-16); }
-  .gest__cosa { display: grid; gap: var(--sp-32); align-content: start; }
+  .gest__cosa { display: grid; gap: var(--sp-24); align-content: start; }
   .gest__voci { display: grid; }
   .gest__voci li {
     display: grid;
@@ -69,7 +69,7 @@ const wa = linkWhatsApp(site.contatti.whatsapp.numero, site.contatti.whatsapp.me
   .gest__azioni { display: flex; flex-wrap: wrap; gap: var(--sp-12); }
   .gest__azioni :global(.btn) { white-space: normal; text-align: left; }
   @media (min-width: 64rem) {
-    .gest__griglia { grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--gutter); row-gap: var(--sp-48); }
+    .gest__griglia { grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--gutter); row-gap: var(--sp-32); }
     .gest__testa { grid-column: 1 / span 5; }
     .gest__cosa { grid-column: 7 / span 6; }
     .gest__demo { grid-column: 1 / span 7; }

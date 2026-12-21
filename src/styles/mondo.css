@@ -114,7 +114,7 @@
     z-index: 1;
     padding-block: var(--sez-y);
   }
-  .sezione__testa { display: grid; gap: var(--sp-16); margin-bottom: var(--sp-48); }
+  .sezione__testa { display: grid; gap: var(--sp-8); margin-bottom: var(--sp-32); }
 
   /* tipografia */
   .t-xl, .t-l, .t-h2 {
@@ -168,7 +168,7 @@
   .numero-sezione {
     display: block;
     font-family: var(--font-display);
-    font-size: clamp(2.75rem, 5vw, 4.5rem);
+    font-size: clamp(2.25rem, 3.6vw, 3.25rem);
     line-height: 0.8;
     letter-spacing: -0.03em;
     color: var(--numero);
