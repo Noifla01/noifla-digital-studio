@@ -588,7 +588,7 @@ button.offer__link { background: none; border: 0; padding: 0; cursor: pointer; }
 #servizi .services__text p:hover::after { transform: scaleX(1); }
 
 /* lavori: due schede affiancate, una schermata sola */
-#portfolio .wrap { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(14px, 1.8vw, 24px); }
+#portfolio .wrap { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(14px, 1.8vw, 24px); }
 #portfolio .sec__title { grid-column: 1 / -1; }
 #portfolio .case, #portfolio .case--flip { grid-template-columns: minmax(0, 1fr); gap: 18px; align-items: start; margin: 0; padding: clamp(14px, 1.6vw, 22px); border: 1px solid var(--rule); border-radius: 16px; background: var(--bg-2); transition: border-color .3s, transform .4s var(--ease); }
 #portfolio .case--flip .case__shot { order: 0; }

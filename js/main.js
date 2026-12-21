@@ -283,7 +283,7 @@
       W = r.width; H = r.height;
       cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      cols = W < 700 ? 30 : 60; rows = W < 700 ? 18 : 24;
+      cols = W < 700 ? 58 : 120; rows = W < 700 ? 34 : 48;
       if (!raf) draw(performance.now());
     }
     function draw(now) {
@@ -293,7 +293,7 @@
       ctx.clearRect(0, 0, W, H);
       ctx.fillStyle = '#2ee59d';
       for (var j = 0; j < rows; j++) {
-        var z = 1.3 + (rows - 1 - j) * 0.36; // dal fondo verso chi guarda
+        var z = 1.3 + (rows - 1 - j) * 8.6 / rows; // dal fondo verso chi guarda
         var half = W * 0.62 * z / f;
         for (var i = 0; i < cols; i++) {
           var x = (i / (cols - 1) * 2 - 1) * half;
@@ -303,7 +303,7 @@
           y += 0.9 * lift * Math.exp(-(dx * dx + dy * dy) / (2 * sig * sig));
           sy = hz + (1 - y) * f / z;
           if (sx < -4 || sx > W + 4 || sy > H + 4) continue;
-          var d = Math.max(1.4, 6 / z);
+          var d = Math.max(1.2, 4.4 / z);
           ctx.globalAlpha = clamp((0.3 + (y + 0.5) * 0.8) * (1.25 - z / 12), 0.08, 1);
           ctx.fillRect(sx - d / 2, sy - d / 2, d, d);
         }
