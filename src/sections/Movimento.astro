@@ -17,7 +17,7 @@
   // ---- scorrimento ----
   let lenis: Lenis | null = null;
   if (!fermo) {
-    lenis = new Lenis({ lerp: 0.12, wheelMultiplier: 1, prevent: (n: Element) => !!n.closest?.('dialog, [data-come-passi]') });
+    lenis = new Lenis({ lerp: 0.12, wheelMultiplier: 1, prevent: (n: Element) => !!n.closest?.('dialog') });
     lenis.on('scroll', ScrollTrigger.update);
     gsap.ticker.add((t) => lenis!.raf(t * 1000));
     gsap.ticker.lagSmoothing(0);

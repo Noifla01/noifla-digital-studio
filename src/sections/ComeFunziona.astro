@@ -17,7 +17,9 @@ const CAMBIA = 2;
       <span class="numero-sezione" aria-hidden="true">03</span>
       <h2 class="t-l" id="come-titolo" data-righe>{C.titolo}</h2>
     </header>
-    <ol class="come__passi" data-come-passi>
+    <!-- data-lenis-prevent-horizontal: lo scorrimento morbido resta attivo in verticale anche sopra i passaggi;
+         si ferma solo per i gesti di lato, che sul telefono fanno scorrere i passaggi -->
+    <ol class="come__passi" data-come-passi data-lenis-prevent-horizontal>
       {C.passi.map((p, i) => (
         <li class="passo" data-passo={i} style={`--i:${i}`}>
           <figure class:list={['scena', `scena--${i}`]} aria-hidden="true">
