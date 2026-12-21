@@ -1,0 +1,72 @@
+---
+// 02 · Lavori veri: i siti online, con gli screenshot veri (computer e telefono), grandi, senza cornici disegnate.
+import { Image } from 'astro:assets';
+import site from '../content/site.json';
+import Rivela from '../ui/Rivela.astro';
+import Collegamento from '../ui/Collegamento.astro';
+import lumD from '../../images/portfolio/lumcostruzioni-desktop.webp';
+import lumM from '../../images/portfolio/lumcostruzioni-mobile.webp';
+import nickD from '../../images/portfolio/vinidinick-desktop.webp';
+import nickM from '../../images/portfolio/vinidinick-mobile.webp';
+
+const L = site.lavori;
+const immagini: Record<string, { d: ImageMetadata; m: ImageMetadata }> = { lum: { d: lumD, m: lumM }, nick: { d: nickD, m: nickM } };
+---
+<section class="lavori calce" id="lavori" aria-labelledby="lavori-titolo">
+  <div class="wrap">
+    <header class="lavori__testa">
+      <span class="numero-sezione" aria-hidden="true">02</span>
+      <h2 class="t-l" id="lavori-titolo" data-righe>{L.titolo}</h2>
+      <p class="t-body-l t-2">{L.frase}</p>
+    </header>
+    {L.casi.map((c, i) => (
+      <article class:list={['caso', i % 2 === 1 && 'caso--giro']} aria-labelledby={`caso-${c.id}`}>
+        <div class="caso__immagini">
+          <Rivela class="caso__computer">
+            <Image src={immagini[c.id].d} alt={c.altDesktop} widths={[528, 800, 1056]} sizes="(min-width: 64rem) 52vw, 92vw" loading="lazy" />
+          </Rivela>
+          <Rivela class="caso__telefono" colonne={4} righe={7}>
+            <Image src={immagini[c.id].m} alt={c.altMobile} widths={[160, 320]} sizes="(min-width: 64rem) 14vw, 30vw" loading="lazy" />
+          </Rivela>
+        </div>
+        <div class="caso__testo">
+          <h3 class="t-h2" id={`caso-${c.id}`}>{c.nome}</h3>
+          <p class="t-body-l">{c.attivita}</p>
+          <p class="t-2">{c.fatto}</p>
+          <Collegamento href={c.url} freccia esterno>{c.link}</Collegamento>
+        </div>
+      </article>
+    ))}
+  </div>
+</section>
+
+<style>
+  .lavori { position: relative; z-index: 1; padding-block: var(--sp-96) var(--sp-160); }
+  .lavori__testa { display: grid; gap: var(--sp-16); margin-bottom: var(--sp-64); }
+  .caso {
+    display: grid;
+    gap: var(--sp-32);
+    padding-block: var(--sp-48);
+    border-top: 1px solid var(--calce-300);
+  }
+  .caso + .caso { margin-top: var(--sp-48); }
+  .caso__immagini {
+    display: grid;
+    grid-template-columns: minmax(0, 3.2fr) minmax(0, 1fr);
+    gap: var(--sp-16);
+    align-items: end;
+  }
+  .caso :global(.caso__computer), .caso :global(.caso__telefono) { border-radius: 2px; box-shadow: 0 0 0 1px var(--calce-300); }
+  .caso__testo { display: grid; gap: var(--sp-16); align-content: start; max-width: 34rem; }
+  @media (min-width: 64rem) {
+    .caso {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      column-gap: var(--gutter);
+      align-items: center;
+    }
+    .caso__immagini { grid-column: 1 / span 8; }
+    .caso__testo { grid-column: 9 / span 4; }
+    .caso--giro .caso__immagini { grid-column: 5 / span 8; grid-row: 1; }
+    .caso--giro .caso__testo { grid-column: 1 / span 4; grid-row: 1; }
+  }
+</style>

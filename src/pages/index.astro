@@ -1,0 +1,154 @@
+---
+// La home: «Ogni tessera al suo posto». Una sola tela 3D fissa dietro le sezioni notte (le calce la coprono),
+// e le sezioni una dopo l'altra. Testi e prezzi arrivano tutti da src/content/site.json.
+import Base from '../layouts/Base.astro';
+import site from '../content/site.json';
+import MosaicoSito from '../three/MosaicoSito';
+import Onda from '../ui/Onda.astro';
+import Nav from '../sections/Nav.astro';
+import Eroe from '../sections/Eroe.astro';
+import Messaggio from '../sections/Messaggio.astro';
+import Lavori from '../sections/Lavori.astro';
+import ComeFunziona from '../sections/ComeFunziona.astro';
+import Prezzi from '../sections/Prezzi.astro';
+import Gestionali from '../sections/Gestionali.astro';
+import ChiSono from '../sections/ChiSono.astro';
+import Domande from '../sections/Domande.astro';
+import Contatti from '../sections/Contatti.astro';
+import Piede from '../sections/Piede.astro';
+import Richiesta from '../sections/Richiesta.astro';
+import BannerCookie from '../sections/BannerCookie.astro';
+import Movimento from '../sections/Movimento.astro';
+import { getImage } from 'astro:assets';
+import scenaGrande from '../../images/scena-mosaico.webp';
+import scenaPiccola from '../../images/scena-mosaico-mobile.webp';
+
+const m = site.meta;
+const sito = (Astro.site ?? new URL('https://noifla-digital-studio.pages.dev')).href.replace(/\/$/, '');
+const s = site.studio;
+const og = `${sito}/images/og-image.png`;
+
+// la scena ferma (fotografata dalla scena vera con scripts/cattura-scena.mjs): si scarica solo senza 3D
+const fermaGrande = await getImage({ src: scenaGrande, width: 1440, format: 'webp', quality: 70 });
+const fermaPiccola = await getImage({ src: scenaPiccola, width: 780, format: 'webp', quality: 70 });
+const stileTela = `--ferma-grande: url(${fermaGrande.src}); --ferma-piccola: url(${fermaPiccola.src});`;
+
+// dati strutturati: lo studio con i due piani, e le domande frequenti (stessi testi della pagina)
+const dati = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'ProfessionalService',
+      '@id': `${sito}/#studio`,
+      name: s.nome,
+      url: `${sito}/`,
+      logo: `${sito}/favicon.svg`,
+      image: og,
+      email: site.contatti.email,
+      telephone: `+${site.contatti.whatsapp.numero}`,
+      address: { '@type': 'PostalAddress', streetAddress: s.indirizzo.via, postalCode: s.indirizzo.cap, addressLocality: s.indirizzo.comune, addressRegion: s.indirizzo.provincia, addressCountry: 'IT' },
+      description: 'Siti per le attività di Ravenna in abbonamento: Piano Base 29 € e Piano Completo 49 € al mese, con realizzazione, dominio, hosting cloud e SSL inclusi. Nessun costo di attivazione, nessun vincolo di durata.',
+      areaServed: [{ '@type': 'City', name: 'Ravenna' }, { '@type': 'Country', name: 'Italia' }],
+      knowsLanguage: 'it',
+      ...(s.googleBusiness ? { sameAs: [s.googleBusiness] } : {}),
+      makesOffer: site.prezzi.piani.map((p) => ({
+        '@type': 'Offer',
+        name: p.nome,
+        description: [...p.incluso, ...p.nonIncluso.map((n) => `Non incluso: ${n}`)].join('. '),
+        price: String(p.mensile),
+        priceCurrency: 'EUR',
+        priceSpecification: { '@type': 'UnitPriceSpecification', price: String(p.mensile), priceCurrency: 'EUR', valueAddedTaxIncluded: false, billingDuration: 'P1M', unitText: 'mese' },
+      })),
+    },
+    {
+      '@type': 'FAQPage',
+      mainEntity: site.domande.voci.map((v) => ({ '@type': 'Question', name: v.d, acceptedAnswer: { '@type': 'Answer', text: v.r } })),
+    },
+  ],
+};
+---
+<Base titolo={m.titolo} descrizione={m.descrizione}>
+  <Fragment slot="head">
+    <!-- prima del primo disegno: griglia d'ingresso solo alla prima visita della sessione; titoli nascosti finché non entrano -->
+    <script is:inline>
+      (function () {
+        var r = document.documentElement;
+        // ?cattura: solo la scena, per fotografarla (scripts/cattura-scena.mjs)
+        if (location.search.indexOf('cattura') > -1) { r.classList.add('cattura'); return; }
+        if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        r.classList.add('anim');
+        setTimeout(function () { r.classList.remove('anim'); }, 2500);
+        try { if (!sessionStorage.getItem('noifla_ingresso')) r.classList.add('con-ingresso'); } catch (e) { /* senza storage niente griglia */ }
+      })();
+    </script>
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="it_IT" />
+    <meta property="og:site_name" content={s.nome} />
+    <meta property="og:title" content={m.ogTitolo} />
+    <meta property="og:description" content={m.ogDescrizione} />
+    <meta property="og:url" content={`${sito}/`} />
+    <meta property="og:image" content={og} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Noifla Digital Studio, siti per le attività di Ravenna" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={m.ogTitolo} />
+    <meta name="twitter:description" content={m.ogDescrizione} />
+    <meta name="twitter:image" content={og} />
+    <link rel="apple-touch-icon" href="/images/apple-touch-icon.png" />
+    <script is:inline type="application/ld+json" set:html={JSON.stringify(dati)} />
+  </Fragment>
+
+  <div class="tela" aria-hidden="true" style={stileTela}>
+    <MosaicoSito client:idle />
+  </div>
+
+  <Nav />
+  <main id="contenuto">
+    <Eroe />
+    <Messaggio />
+    <Onda da="notte" a="calce" />
+    <span id="portfolio" class="ancora" aria-hidden="true"></span>
+    <Lavori />
+    <Onda da="calce" a="notte" />
+    <ComeFunziona />
+    <Onda da="notte" a="calce" />
+    <Prezzi />
+    <Gestionali />
+    <ChiSono />
+    <Domande />
+    <Onda da="calce" a="notte" />
+    <Contatti />
+  </main>
+  <Piede />
+  <Richiesta />
+  <BannerCookie />
+  <Movimento />
+</Base>
+
+<style>
+  /* la tela del mosaico: fissa dietro tutto, alta come lo schermo più grande (niente salti quando la barra del telefono sparisce) */
+  .tela {
+    position: fixed;
+    inset: 0 0 auto 0;
+    height: 100lvh;
+    z-index: 0;
+    pointer-events: none;
+    background: var(--lapis-950);
+  }
+  :global(html.scena-spenta) .tela { visibility: hidden; }
+  /* senza JavaScript, con movimento ridotto o senza WebGL: la stessa scena, ferma */
+  :global(html:not(.js)) .tela,
+  :global(html.scena-ferma) .tela {
+    background: var(--lapis-950) var(--ferma-grande) center / cover no-repeat;
+  }
+  @media (max-width: 48rem) {
+    :global(html:not(.js)) .tela,
+    :global(html.scena-ferma) .tela { background-image: var(--ferma-piccola); }
+  }
+  :global(html.cattura body > :not(.tela)) { opacity: 0 !important; }
+  :global(main) { position: relative; z-index: 1; }
+  .ancora { display: block; height: 0; }
+  :global(.anim [data-righe='subito']) { visibility: hidden; }
+  :global(.riga) { padding-bottom: 0.08em; margin-bottom: -0.08em; }
+</style>

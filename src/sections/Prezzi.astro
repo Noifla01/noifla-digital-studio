@@ -1,0 +1,181 @@
+---
+// 04 · Quanto costa. Un listino a due colonne con righe confrontabili, non due card.
+// Mensile / Annuale: i prezzi scorrono a tabellone. Il pulsante di ogni piano apre la richiesta con il piano già scritto
+// (stesso flusso di oggi: modulo che apre WhatsApp). Senza JavaScript i pulsanti aprono WhatsApp con il messaggio guidato.
+import site from '../content/site.json';
+import Segmentato from '../ui/Segmentato.astro';
+import Tabellone from '../ui/Tabellone.astro';
+import Segno from '../ui/Segno.astro';
+import Pulsante from '../ui/Pulsante.astro';
+import Collegamento from '../ui/Collegamento.astro';
+import { linkWhatsApp } from './whatsapp';
+
+const P = site.prezzi;
+const wa = linkWhatsApp(site.contatti.whatsapp.numero, site.contatti.whatsapp.messaggio);
+const piani = P.piani;
+---
+<section class="prezzi calce" id="prezzi" aria-labelledby="prezzi-titolo" data-prezzi>
+  <div class="wrap">
+    <header class="prezzi__testa">
+      <span class="numero-sezione" aria-hidden="true">04</span>
+      <h2 class="t-l" id="prezzi-titolo" data-righe>{P.titolo}</h2>
+      <p class="t-body-l t-2 prezzi__frase">{P.frase}</p>
+    </header>
+
+    <Segmentato
+      nome="periodo"
+      legenda="Come vuoi pagare"
+      class="prezzi__periodo"
+      opzioni={[
+        { valore: 'mensile', etichetta: P.interruttore.mensile },
+        { valore: 'annuale', etichetta: P.interruttore.annuale, nota: P.interruttore.risparmio },
+      ]}
+    />
+
+    <div class="listino" role="table" aria-label="I due piani a confronto">
+      <div class="listino__riga listino__piani" role="row">
+        <span class="listino__voce" role="columnheader"><span class="vh">Voce</span></span>
+        {piani.map((p) => (
+          <div class:list={['piano', p.id === 'completo' && 'piano--primo']} role="columnheader">
+            <p class="piano__nota">{p.nota}</p>
+            <h3 class="piano__nome t-h2">{p.nome}</h3>
+            <div class="piano__prezzo">
+              <Tabellone mensile={p.mensile} annuale={p.annuale} gruppo="periodo" />
+            </div>
+            <p class="piano__risparmio cifre"><s>{p.pieno12} €</s> per 12 mesi, risparmi {p.risparmio}</p>
+            <Pulsante
+              href={wa}
+              esterno
+              variante={p.id === 'completo' ? 'primario' : 'secondario'}
+              class="piano__cta"
+              data-contact={p.nome}
+              data-contatto-mensile={p.nome}
+              data-contatto-annuale={`Pacchetto annuale ${p.corto}`}
+              data-testo-mensile={`Scegli il ${p.corto}`}
+              data-testo-annuale={`Scegli il ${p.corto} annuale`}
+            >Scegli il {p.corto}</Pulsante>
+          </div>
+        ))}
+      </div>
+      {P.righe.map((r) => (
+        <div class="listino__riga" role="row">
+          <span class="listino__voce" role="rowheader">{r.voce}</span>
+          {[r.completo, r.base].map(([si, dettaglio]) => (
+            <span class="listino__cella" role="cell">
+              <Segno tipo={si ? 'incluso' : 'non-incluso'} />
+              {dettaglio && <span class="listino__dettaglio">{dettaglio}</span>}
+            </span>
+          ))}
+        </div>
+      ))}
+    </div>
+    <p class="vh" aria-live="polite" data-prezzi-detto></p>
+
+    <div class="prezzi__sotto">
+      <ul class="prezzi__comuni">
+        {P.comuni.map((c) => <li><Segno tipo="incluso"><span class="vh">Sempre: </span></Segno><span>{c}</span></li>)}
+        <li><Segno tipo="incluso"><span class="vh">Sempre: </span></Segno><span>{P.annuale} <Collegamento href="/pacchetto-annuale">Condizioni del pacchetto annuale</Collegamento></span></li>
+      </ul>
+      <div class="prezzi__extra">
+        <h3 class="prezzi__h3">Extra una tantum</h3>
+        <dl>
+          {P.extra.map((e) => <div><dt>{e.voce}</dt><dd class="cifre">{e.prezzo}</dd></div>)}
+          <div><dt>Gestionali su misura</dt><dd><Collegamento href="#su-misura">su preventivo</Collegamento></dd></div>
+        </dl>
+      </div>
+      <div class="prezzi__amico">
+        <h3 class="prezzi__h3">{P.amico.titolo}</h3>
+        <p class="t-2">{P.amico.testo}</p>
+        <Collegamento href="/porta-un-amico" freccia>Regolamento</Collegamento>
+      </div>
+    </div>
+    <p class="prezzi__iva t-2">{P.iva}</p>
+  </div>
+</section>
+
+<style>
+  .prezzi { position: relative; z-index: 1; padding-block: var(--sp-96) var(--sp-160); }
+  .prezzi__testa { display: grid; gap: var(--sp-16); margin-bottom: var(--sp-48); }
+  .prezzi__frase { max-width: 44ch; }
+  .prezzi :global(.prezzi__periodo) { margin-bottom: var(--sp-48); }
+
+  /* listino: su telefono la voce sta sopra, le due colonne sotto, sempre allineate */
+  .listino { display: grid; border-top: 1px solid var(--inchiostro); }
+  .listino__riga {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--gutter-mobile);
+    row-gap: var(--sp-8);
+    padding-block: var(--sp-16);
+    border-bottom: 1px solid var(--calce-300);
+  }
+  .listino__voce { grid-column: 1 / -1; font-weight: 500; }
+  .listino__piani .listino__voce { display: none; }
+  .listino__cella { display: grid; gap: var(--sp-4); align-content: start; }
+  .listino__dettaglio { color: var(--malta); }
+  @media (min-width: 48rem) {
+    .listino__riga { grid-template-columns: minmax(0, 4fr) repeat(2, minmax(0, 4fr)); column-gap: var(--gutter); }
+    .listino__voce { grid-column: auto; }
+    .listino__piani .listino__voce { display: block; }
+  }
+  .listino__piani { padding-block: var(--sp-32); align-items: start; }
+  .piano { display: grid; gap: var(--sp-12); align-content: start; }
+  .piano__nota { font-size: 1rem; font-weight: 500; color: var(--malta); }
+  @media (min-width: 64rem) { .piano__nota { font-size: 0.875rem; } }
+  .piano__prezzo { margin-block: var(--sp-8); }
+  .piano__risparmio {
+    font-size: 1rem;
+    color: var(--malta);
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(-4px);
+    transition: opacity var(--dur-ui) var(--ease-out-expo), transform var(--dur-ui) var(--ease-out-expo), visibility var(--dur-ui);
+  }
+  .prezzi:has(input[value='annuale']:checked) .piano__risparmio { opacity: 1; visibility: visible; transform: none; }
+  .prezzi :global(.piano__cta) { justify-self: start; margin-top: var(--sp-8); }
+
+  .prezzi__sotto {
+    display: grid;
+    gap: var(--sp-48);
+    margin-top: var(--sp-64);
+  }
+  @media (min-width: 64rem) {
+    .prezzi__sotto { grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--gutter); }
+    .prezzi__comuni { grid-column: 1 / span 5; }
+    .prezzi__extra { grid-column: 7 / span 3; }
+    .prezzi__amico { grid-column: 10 / span 3; }
+  }
+  .prezzi__comuni { display: grid; gap: var(--sp-16); }
+  .prezzi__comuni li { display: grid; grid-template-columns: auto 1fr; gap: var(--sp-12); align-items: start; }
+  .prezzi__h3 { font-family: var(--font-display); font-weight: 400; font-size: 1.5rem; line-height: 1.15; margin-bottom: var(--sp-16); }
+  .prezzi__extra dl { display: grid; gap: var(--sp-12); }
+  .prezzi__extra dl div { display: flex; justify-content: space-between; gap: var(--sp-16); padding-bottom: var(--sp-12); border-bottom: 1px solid var(--calce-300); }
+  .prezzi__extra dd { margin: 0; font-weight: 500; white-space: nowrap; }
+  .prezzi__amico { display: grid; gap: var(--sp-12); align-content: start; }
+  .prezzi__amico .prezzi__h3 { margin-bottom: 0; }
+  .prezzi__iva { margin-top: var(--sp-48); font-size: 1rem; max-width: 62ch; }
+</style>
+
+<script>
+  // il pulsante segue il periodo: «Piano Completo» o «Pacchetto annuale Completo», come oggi
+  const sez = document.querySelector<HTMLElement>('[data-prezzi]');
+  if (sez) {
+    const detto = sez.querySelector<HTMLElement>('[data-prezzi-detto]')!;
+    const piani = [...sez.querySelectorAll<HTMLElement>('.piano')];
+    const metti = (periodo: string, annuncia: boolean) => {
+      const annuale = periodo === 'annuale';
+      sez.querySelectorAll<HTMLElement>('[data-contatto-mensile]').forEach((b) => {
+        b.dataset.contact = annuale ? b.dataset.contattoAnnuale! : b.dataset.contattoMensile!;
+        const t = b.querySelector('.btn__testo');
+        if (t) t.textContent = annuale ? b.dataset.testoAnnuale! : b.dataset.testoMensile!;
+      });
+      if (!annuncia) return;
+      const voci = piani.map((p) => `${p.querySelector('.piano__nome')?.textContent}: ${p.querySelector('[data-tab-sr]')?.textContent}`);
+      detto.textContent = `Prezzi ${annuale ? 'annuali' : 'mensili'}. ${voci.join('. ')}.`;
+    };
+    sez.querySelectorAll<HTMLInputElement>('input[name="periodo"]').forEach((r) => {
+      r.addEventListener('change', () => r.checked && requestAnimationFrame(() => metti(r.value, true)));
+      if (r.checked) metti(r.value, false);
+    });
+  }
+</script>

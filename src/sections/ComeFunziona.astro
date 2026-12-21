@@ -1,0 +1,272 @@
+---
+// 03 · Come funziona. Su computer la sezione resta ferma mentre scorri: quattro passaggi, e a destra una scena
+// che cambia a ogni passaggio. Sul telefono i passaggi scorrono di lato, uno per schermata.
+// Senza JavaScript i quattro passaggi stanno uno sotto l'altro, ognuno con la sua scena.
+import site from '../content/site.json';
+import Icona from '../ui/Icona.astro';
+
+const C = site.come;
+const n = (i: number) => String(i + 1).padStart(2, '0');
+// la pagina della scena 4: 8×10 tessere, una cambia colore
+const PAGINA = Array.from({ length: 80 }, (_, i) => i);
+const CAMBIA = 37;
+---
+<section class="come notte trasparente" id="come-funziona" aria-labelledby="come-titolo" data-notte data-come>
+  <div class="come__palco" data-come-palco>
+    <div class="come__griglia wrap">
+      <header class="come__testa">
+        <span class="numero-sezione" aria-hidden="true">03</span>
+        <h2 class="t-l" id="come-titolo" data-righe>{C.titolo}</h2>
+        <p class="come__indice cifre" aria-hidden="true"><span data-come-n>01</span> / {n(C.passi.length - 1)}</p>
+      </header>
+      <ol class="come__passi" data-come-passi>
+        {C.passi.map((p, i) => (
+          <li class:list={['passo', i === 0 && 'is-attivo']} data-passo={i}>
+            <h3 class="passo__titolo">
+              <button class="passo__b" type="button" aria-current={i === 0 ? 'step' : undefined} data-passo-b={i}>
+                <span class="passo__n cifre" aria-hidden="true">{n(i)}</span>
+                <span>{p.t}</span>
+              </button>
+            </h3>
+            <p class="passo__d">{p.d}</p>
+            <figure class:list={['scena', `scena--${i}`, i === 0 && 'is-attiva']} data-scena={i} aria-hidden="true">
+              {i === 0 && (
+                <div class="scena__msg">
+                  {C.scene.messaggi.map((t, k) => <p class="scena__riga" style={`--k:${k}`}>{t}</p>)}
+                </div>
+              )}
+              {i === 1 && (
+                <div class="scena__link">
+                  <p class="scena__url"><Icona nome="freccia" class="scena__ico" />{C.scene.link}</p>
+                  <div class="scena__anteprima">
+                    <i class="b b--titolo"></i><i class="b"></i><i class="b b--corta"></i><i class="b"></i><i class="b b--tasto"></i>
+                  </div>
+                  <p class="scena__nota">{C.scene.linkNota}</p>
+                </div>
+              )}
+              {i === 2 && (
+                <div class="scena__giri">
+                  <div class="scena__tessere">
+                    {C.scene.giri.map((g, k) => (
+                      <p class="scena__giro" style={`--k:${k}`}><i></i><span>{g}</span></p>
+                    ))}
+                  </div>
+                  <p class="scena__nota">{C.scene.giriNota}</p>
+                </div>
+              )}
+              {i === 3 && (
+                <div class="scena__muro-zona">
+                  <div class="scena__muro">
+                    {PAGINA.map((k) => <i class:list={[k === CAMBIA && 'is-cambia']} style={`--t:var(--smalto-${(k * 7) % 6})`}></i>)}
+                  </div>
+                  <p class="scena__nota">{C.scene.aggiornaNota}</p>
+                </div>
+              )}
+            </figure>
+          </li>
+        ))}
+      </ol>
+    </div>
+  </div>
+  <p class="vh" aria-live="polite" data-come-detto></p>
+</section>
+
+<style>
+  .trasparente { background: transparent; }
+  .come { position: relative; z-index: 1; }
+  .come__palco { padding-block: var(--sp-96); }
+  .come__griglia { display: grid; gap: var(--sp-32); }
+  .come__testa { display: grid; gap: var(--sp-16); }
+  .come__indice { font-size: 1rem; font-weight: 500; color: var(--nebbia); }
+  .come__indice span { color: var(--oro); }
+  .come__passi { display: grid; gap: var(--sp-48); }
+  .passo { display: grid; gap: var(--sp-12); }
+  .passo__b {
+    display: flex;
+    align-items: baseline;
+    gap: var(--sp-16);
+    min-height: 2.75rem;
+    text-align: left;
+    font-family: var(--font-display);
+    font-size: var(--t-h2);
+    line-height: var(--t-h2-lh);
+    letter-spacing: var(--t-h2-tr);
+    color: var(--calce-50);
+  }
+  .passo__n { font-family: var(--font-text); font-size: 1rem; font-weight: 500; color: var(--nebbia); min-width: 2ch; transform: translateY(-0.35em); }
+  .passo__d { color: var(--nebbia); max-width: 38ch; padding-left: calc(2ch + var(--sp-16)); }
+
+  /* le scene: piccole, fatte di tessere e di testo, mai di finte finestre */
+  .scena { padding: var(--sp-24); background: var(--lapis-900); min-height: 15rem; display: grid; align-content: center; }
+  .scena__msg { display: grid; gap: var(--sp-12); }
+  .scena__riga { padding: var(--sp-12) var(--sp-16); border-left: 3px solid var(--oro); background: var(--lapis-950); color: var(--calce-50); max-width: 30ch; }
+  .scena__riga:nth-child(2) { margin-left: var(--sp-24); }
+  .scena__link { display: grid; gap: var(--sp-16); }
+  .scena__url { display: inline-flex; align-items: center; gap: var(--sp-8); justify-self: start; padding: var(--sp-8) var(--sp-12); background: var(--lapis-950); color: var(--calce-50); font-weight: 500; }
+  .scena :global(.scena__ico) { width: 1rem; height: 1rem; color: var(--oro); }
+  .scena__anteprima { display: grid; gap: 0.5rem; padding: var(--sp-16); background: var(--calce-50); transform-origin: 50% 0; }
+  .scena__anteprima .b { display: block; height: 0.5rem; background: var(--calce-300); width: 80%; }
+  .scena__anteprima .b--titolo { height: 1rem; width: 60%; background: var(--inchiostro); }
+  .scena__anteprima .b--corta { width: 45%; }
+  .scena__anteprima .b--tasto { height: 1.25rem; width: 40%; background: var(--inchiostro); margin-top: 0.25rem; }
+  .scena__nota { font-size: 1rem; color: var(--nebbia); max-width: 34ch; }
+  @media (min-width: 64rem) { .scena__nota { font-size: 0.875rem; } }
+  .scena__giri { display: grid; gap: var(--sp-24); }
+  .scena__tessere { display: flex; gap: var(--sp-16); }
+  .scena__giro { display: grid; gap: var(--sp-8); justify-items: start; font-size: 1rem; color: var(--calce-50); }
+  .scena__giro i { width: clamp(3rem, 6vw, 4.5rem); aspect-ratio: 1; background: var(--smalto-3); border-radius: 2px; }
+  .scena__giro:nth-child(3) i { background: var(--oro); }
+  .scena__muro-zona { display: grid; gap: var(--sp-16); }
+  .scena__muro { display: grid; grid-template-columns: repeat(10, 1fr); gap: 3px; max-width: 18rem; }
+  .scena__muro i { aspect-ratio: 1; background: var(--t); border-radius: 1px; }
+
+  /* sul telefono: i passaggi scorrono di lato, uno per schermata */
+  @media (max-width: 63.99rem) {
+    :global(.js) .come__passi {
+      grid-auto-flow: column;
+      grid-auto-columns: 86%;
+      overflow-x: auto;
+      scroll-snap-type: x mandatory;
+      overscroll-behavior-x: contain;
+      scrollbar-width: none;
+      gap: var(--sp-16);
+      margin-inline: calc(var(--margine) * -1);
+      padding-inline: var(--margine);
+      scroll-padding-inline: var(--margine);
+    }
+    :global(.js) .passo { scroll-snap-align: start; align-content: start; }
+  }
+
+  /* su computer: sezione ferma, scene una sopra l'altra a destra */
+  @media (min-width: 64rem) {
+    :global(.js) .come__palco { min-height: 100svh; display: grid; align-items: center; padding-block: calc(4rem + var(--sp-32)) var(--sp-32); }
+    :global(.js) .come__griglia {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      column-gap: var(--gutter);
+      grid-template-rows: auto 1fr;
+      align-items: start;
+    }
+    :global(.js) .come__testa { grid-column: 1 / span 6; gap: var(--sp-12); }
+    /* sezione ferma: tutto deve stare in una schermata, anche a 800 px di altezza */
+    :global(.js) .come__testa .numero-sezione { font-size: clamp(4.5rem, 12svh, 8rem); }
+    :global(.js) .come__testa .t-l { font-size: clamp(2.5rem, 7svh, 4rem); }
+    :global(.js) .come__passi { grid-column: 1 / span 6; gap: var(--sp-8); grid-template-columns: 1fr; }
+    :global(.js) .passo { display: contents; }
+    :global(.js) .passo__titolo { grid-column: 1; }
+    /* le quattro descrizioni nello stesso posto, sotto l'elenco: lo spazio è sempre quello della più lunga,
+       così cambiando passaggio niente si sposta */
+    :global(.js) .passo__d { grid-column: 1; grid-row: 5; padding-top: var(--sp-8); }
+    :global(.js) .passo__b { font-size: clamp(1.375rem, 1.9vw, 1.75rem); }
+    :global(.js) .passo:not(.is-attivo) .passo__b { color: var(--nebbia); }
+    :global(.js) .passo:not(.is-attivo) .passo__d { visibility: hidden; opacity: 0; }
+    :global(.js) .passo.is-attivo .passo__d { transition: opacity var(--dur-ui) var(--ease-out-expo); }
+    :global(.js) .come__griglia { position: relative; }
+    :global(.js) .scena {
+      position: absolute;
+      top: 50%;
+      right: var(--margine);
+      width: calc((100% - 2 * var(--margine)) * 5 / 12);
+      min-height: 22rem;
+      transform: translateY(-50%);
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity var(--dur-ui) var(--ease-out-expo), visibility 0s linear var(--dur-ui);
+    }
+    :global(.js) .scena.is-attiva, :global(.js) .scena:global(.is-attiva) { opacity: 1; visibility: visible; transition: opacity var(--dur-ui) var(--ease-out-expo); }
+  }
+
+  /* cosa si muove quando la scena è quella giusta (solo transform e opacity) */
+  :global(.js) .scena__riga { opacity: 0; transform: translateY(12px); transition: opacity var(--dur-ui) var(--ease-out-expo), transform var(--dur-reveal) var(--ease-out-expo); transition-delay: calc(var(--k) * 500ms + 150ms); }
+  :global(.js) .is-attiva .scena__riga { opacity: 1; transform: none; }
+  :global(.js) .scena__anteprima { transform: scaleY(0.02); opacity: 0; transition: transform var(--dur-reveal) var(--ease-out-expo) 350ms, opacity var(--dur-micro) linear 350ms; }
+  :global(.js) .is-attiva .scena__anteprima { transform: none; opacity: 1; }
+  :global(.js) .scena__giro i { transform: scale(0.2) rotate(30deg); opacity: 0; transition: transform var(--dur-reveal) var(--ease-out-expo), opacity var(--dur-micro) linear; transition-delay: calc(var(--k) * 350ms + 200ms); }
+  :global(.js) .is-attiva .scena__giro i { transform: none; opacity: 1; }
+  :global(.js) .scena__muro i.is-cambia { transition: background-color 0s linear 900ms, transform 600ms var(--ease-out-expo) 600ms; }
+  :global(.js) .is-attiva .scena__muro i.is-cambia { background: var(--oro); transform: rotateY(180deg); }
+  .scena__muro i.is-cambia { background: var(--oro); }
+  :global(.js) .scena__muro i.is-cambia { background: var(--t); }
+
+  @media (prefers-reduced-motion: reduce) {
+    :global(.js) .scena__riga, :global(.js) .scena__anteprima, :global(.js) .scena__giro i, :global(.js) .scena__muro i.is-cambia { transition: opacity 200ms linear; transform: none; }
+  }
+</style>
+
+<script>
+  import { gsap } from 'gsap';
+  import { ScrollTrigger } from 'gsap/ScrollTrigger';
+  import { stato } from '../three/stato';
+
+  gsap.registerPlugin(ScrollTrigger);
+  const sez = document.querySelector<HTMLElement>('[data-come]');
+  if (sez) {
+    const passi = [...sez.querySelectorAll<HTMLElement>('[data-passo]')];
+    const bottoni = [...sez.querySelectorAll<HTMLButtonElement>('[data-passo-b]')];
+    const scene = [...sez.querySelectorAll<HTMLElement>('[data-scena]')];
+    const numero = sez.querySelector<HTMLElement>('[data-come-n]')!;
+    const detto = sez.querySelector<HTMLElement>('[data-come-detto]')!;
+    const lista = sez.querySelector<HTMLElement>('[data-come-passi]')!;
+    const computer = matchMedia('(min-width: 64rem)');
+    let attivo = 0;
+    let pin: ScrollTrigger | null = null;
+
+    const metti = (i: number, annuncia = true) => {
+      if (i === attivo && passi[i].classList.contains('is-attivo')) return;
+      attivo = i;
+      passi.forEach((p, k) => p.classList.toggle('is-attivo', k === i));
+      scene.forEach((s, k) => s.classList.toggle('is-attiva', k === i));
+      bottoni.forEach((b, k) => (k === i ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current')));
+      numero.textContent = String(i + 1).padStart(2, '0');
+      if (annuncia) detto.textContent = `Passaggio ${i + 1} di ${passi.length}: ${bottoni[i].textContent?.trim().slice(2).trim()}`;
+      stato.passo = i;
+      stato.ridisegna();
+    };
+
+    // computer: la sezione resta ferma per quattro schermate, una per passaggio
+    const mm = gsap.matchMedia();
+    mm.add('(min-width: 64rem)', () => {
+      pin = ScrollTrigger.create({
+        trigger: sez,
+        pin: sez.querySelector('[data-come-palco]'),
+        start: 'top top',
+        end: () => `+=${innerHeight * (passi.length - 1)}`,
+        onUpdate: (st) => metti(Math.min(passi.length - 1, Math.floor(st.progress * passi.length * 0.999))),
+        onLeave: () => { stato.passo = -1; },
+        onLeaveBack: () => { stato.passo = -1; },
+        onEnter: () => { stato.passo = attivo; },
+        onEnterBack: () => { stato.passo = attivo; },
+      });
+      return () => { pin = null; };
+    });
+
+    // telefono: il passaggio è quello che sta nella schermata
+    const lato = new IntersectionObserver((voci) => {
+      if (computer.matches) return;
+      voci.forEach((v) => v.isIntersecting && metti(passi.indexOf(v.target as HTMLElement)));
+    }, { root: lista, threshold: 0.6 });
+    passi.forEach((p) => lato.observe(p));
+
+    // un passaggio scelto a mano: si scorre fin lì (su computer dentro la sezione ferma)
+    const vai = (i: number) => {
+      metti(i);
+      if (computer.matches && pin) {
+        const y = pin.start + ((pin.end - pin.start) * (i + 0.5)) / passi.length;
+        window.dispatchEvent(new CustomEvent('noifla:scorri', { detail: y }));
+      } else {
+        lista.scrollTo({ left: passi[i].offsetLeft - lista.offsetLeft, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      }
+    };
+    bottoni.forEach((b, i) => {
+      b.addEventListener('click', () => vai(i));
+      b.addEventListener('keydown', (e) => {
+        const giu = e.key === 'ArrowDown' || e.key === 'ArrowRight';
+        const su = e.key === 'ArrowUp' || e.key === 'ArrowLeft';
+        if (!giu && !su) return;
+        e.preventDefault();
+        const j = Math.max(0, Math.min(passi.length - 1, i + (giu ? 1 : -1)));
+        bottoni[j].focus();
+        vai(j);
+      });
+    });
+  }
+</script>

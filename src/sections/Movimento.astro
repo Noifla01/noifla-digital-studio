@@ -1,0 +1,112 @@
+---
+// Movimento della pagina: scorrimento morbido (Lenis) legato a GSAP, titoli che entrano a righe,
+// e il viaggio della scena 3D (stato.obiettivo) a seconda della sezione notte che stai guardando.
+// Con movimento ridotto: scorrimento normale, nessuna entrata, la scena è già un'immagine ferma.
+---
+<script>
+  import Lenis from 'lenis';
+  import { gsap } from 'gsap';
+  import { ScrollTrigger } from 'gsap/ScrollTrigger';
+  import { SplitText } from 'gsap/SplitText';
+  import { stato } from '../three/stato';
+
+  gsap.registerPlugin(ScrollTrigger, SplitText);
+  const fermo = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const radice = document.documentElement;
+
+  // ---- scorrimento ----
+  let lenis: Lenis | null = null;
+  if (!fermo) {
+    lenis = new Lenis({ lerp: 0.12, wheelMultiplier: 1, prevent: (n: Element) => !!n.closest?.('dialog, [data-come-passi]') });
+    lenis.on('scroll', ScrollTrigger.update);
+    gsap.ticker.add((t) => lenis!.raf(t * 1000));
+    gsap.ticker.lagSmoothing(0);
+    // con una finestra aperta (menu, richiesta) la pagina sotto resta ferma
+    new MutationObserver(() => {
+      if (document.querySelector('dialog[open]')) lenis!.stop();
+      else lenis!.start();
+    }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['open'] });
+  }
+  const scorri = (y: number | HTMLElement) => {
+    if (lenis) lenis.scrollTo(y, { duration: 1.1, easing: (t: number) => 1 - Math.pow(1 - t, 4) });
+    else window.scrollTo({ top: typeof y === 'number' ? y : y.getBoundingClientRect().top + scrollY, behavior: 'auto' });
+  };
+  window.addEventListener('noifla:scorri', (e) => scorri((e as CustomEvent<number>).detail));
+
+  // ancore interne: scorrimento morbido e fuoco alla sezione (per chi usa la tastiera o un lettore di schermo)
+  document.addEventListener('click', (e) => {
+    const a = (e.target as Element).closest?.<HTMLAnchorElement>('a[href^="#"]');
+    if (!a || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    const id = a.getAttribute('href')!.slice(1);
+    const dove = id ? document.getElementById(id) : null;
+    if (!dove || dove.closest('dialog')) return;
+    e.preventDefault();
+    scorri(id === 'top' ? 0 : dove);
+    history.pushState(null, '', `#${id}`);
+    if (!dove.hasAttribute('tabindex')) dove.setAttribute('tabindex', '-1');
+    dove.focus({ preventScroll: true });
+  });
+
+  // ---- titoli a righe ----
+  const titoli = [...document.querySelectorAll<HTMLElement>('[data-righe]')];
+  const scopri = () => radice.classList.remove('anim');
+  if (fermo) {
+    scopri();
+  } else {
+    document.fonts.ready.then(() => {
+      const ingresso = radice.classList.contains('con-ingresso');
+      titoli.forEach((el) => {
+        const subito = el.dataset.righe === 'subito';
+        SplitText.create(el, {
+          type: 'lines',
+          mask: 'lines',
+          linesClass: 'riga',
+          autoSplit: true,
+          onSplit(s) {
+            el.style.visibility = 'visible';
+            return gsap.from(s.lines, {
+              yPercent: 105,
+              duration: 0.9,
+              ease: 'expo.out',
+              stagger: 0.08,
+              delay: subito ? (ingresso ? 1.25 : 0.1) : 0,
+              scrollTrigger: subito ? undefined : { trigger: el, start: 'top 88%', once: true },
+            });
+          },
+        });
+      });
+      scopri();
+      ScrollTrigger.refresh();
+    });
+  }
+
+  // ---- il viaggio della scena ----
+  const tappe: [string, number][] = [['#top', 0], ['#messaggio', 1], ['#come-funziona', 2], ['#contatti', 3]];
+  tappe.forEach(([sel, n]) => {
+    const el = document.querySelector(sel);
+    if (!el) return;
+    ScrollTrigger.create({
+      trigger: el,
+      start: 'top 55%',
+      end: 'bottom 45%',
+      onToggle: (st) => {
+        if (!st.isActive) return;
+        stato.obiettivo = n;
+        stato.ridisegna();
+      },
+    });
+  });
+  // la tela lavora solo quando una sezione notte è sullo schermo
+  const notti = new Set<Element>();
+  const occhio = new IntersectionObserver((voci) => {
+    voci.forEach((v) => (v.isIntersecting ? notti.add(v.target) : notti.delete(v.target)));
+    const prima = stato.visibile;
+    stato.visibile = notti.size > 0;
+    radice.classList.toggle('scena-spenta', !stato.visibile);
+    if (stato.visibile && !prima) stato.ridisegna();
+  });
+  document.querySelectorAll('[data-notte]').forEach((s) => occhio.observe(s));
+  // se la pagina cambia altezza senza scorrere (immagini, font, sezione ferma), la scena si rimette al posto giusto
+  new ResizeObserver(() => stato.ridisegna()).observe(document.body);
+  ScrollTrigger.addEventListener('refresh', () => stato.ridisegna());
+</script>

@@ -1,0 +1,144 @@
+---
+// Banner dei cookie secondo le linee guida del Garante: «Accetta» e «Rifiuta» con lo stesso peso, la X vale come rifiuto,
+// «Personalizza» per categoria. Stesse chiavi di oggi (localStorage noifla_cookie_consent e cookie noifla_consent),
+// così la scelta vale anche nelle altre pagine. Il banner parte nascosto e compare solo a chi non ha ancora scelto:
+// chi ha già scelto non lo vede nemmeno per un attimo. Si riapre da «Preferenze cookie».
+// Oggi il sito non carica strumenti di analisi: la categoria resta pronta, e nulla parte prima del consenso.
+import Icona from '../ui/Icona.astro';
+---
+<section class="ck calce" aria-labelledby="ck-titolo" data-cookie hidden>
+  <div class="ck__testa">
+    <h2 class="ck__titolo" id="ck-titolo">Cookie</h2>
+    <button class="ck__x" type="button" data-ck="rifiuta" aria-label="Chiudi e rifiuta i cookie facoltativi"><Icona nome="croce" /></button>
+  </div>
+  <p class="ck__testo">Uso cookie tecnici, necessari per far funzionare il sito, e solo con il tuo consenso cookie analitici per capire come migliorarlo. Puoi cambiare idea da «Preferenze cookie». <a href="/cookie-policy">Cookie Policy</a></p>
+  <fieldset class="ck__scelte" data-ck-scelte hidden>
+    <legend class="vh">Categorie di cookie</legend>
+    <label class="ck__scelta"><input type="checkbox" checked disabled /> <span>Tecnici <span class="t-2">(sempre attivi)</span></span></label>
+    <label class="ck__scelta"><input type="checkbox" data-ck-analitici /> <span>Analitici</span></label>
+  </fieldset>
+  <div class="ck__azioni">
+    <button class="ck__b" type="button" data-ck="accetta">Accetta</button>
+    <button class="ck__b" type="button" data-ck="rifiuta">Rifiuta</button>
+    <button class="ck__b ck__b--testo" type="button" data-ck="personalizza" aria-expanded="false">Personalizza</button>
+    <button class="ck__b" type="button" data-ck="salva" hidden>Salva la scelta</button>
+  </div>
+</section>
+
+<style>
+  .ck {
+    position: fixed;
+    z-index: 90;
+    left: var(--margine);
+    right: var(--margine);
+    bottom: calc(4.75rem + env(safe-area-inset-bottom));
+    display: grid;
+    gap: var(--sp-12);
+    max-width: 30rem;
+    padding: var(--sp-16) var(--sp-24) var(--sp-24);
+    background: var(--calce-50);
+    color: var(--inchiostro);
+    border-radius: 2px;
+    box-shadow: 0 0 0 1px var(--calce-300), 0 24px 48px -24px color-mix(in oklab, var(--lapis-950) 55%, transparent);
+  }
+  @media (min-width: 64rem) { .ck { left: auto; bottom: var(--sp-24); } }
+  :global(.js) .ck:not([hidden]) { animation: ck-entra var(--dur-reveal) var(--ease-out-expo) 1.2s both; }
+  @keyframes ck-entra { from { opacity: 0; transform: translateY(24px); } }
+  @media (prefers-reduced-motion: reduce) {
+    :global(.js) .ck:not([hidden]) { animation: ck-appare var(--dur-ridotto) linear both; }
+    @keyframes ck-appare { from { opacity: 0; } }
+  }
+  .ck.is-via { opacity: 0; transform: translateY(16px); transition: opacity var(--dur-ui) var(--ease-out-expo), transform var(--dur-ui) var(--ease-out-expo); }
+  .ck__testa { display: flex; justify-content: space-between; align-items: center; }
+  .ck__titolo { font-family: var(--font-display); font-weight: 400; font-size: 1.5rem; }
+  .ck__x { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; margin: -0.5rem -0.5rem -0.5rem 0; border-radius: 2px; }
+  .ck__x :global(svg) { width: 1.25rem; height: 1.25rem; }
+  .ck__x:hover { box-shadow: inset 0 0 0 1px var(--calce-300); }
+  .ck__testo { font-size: 1rem; }
+  .ck__scelte { display: grid; gap: var(--sp-8); border: 0; padding: 0; margin: 0; }
+  .ck__scelta { display: flex; gap: var(--sp-12); align-items: center; min-height: 2.75rem; }
+  .ck__scelta input { width: 1.25rem; height: 1.25rem; accent-color: var(--inchiostro); }
+  .ck__azioni { display: grid; grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr)); gap: var(--sp-8); }
+  /* Accetta e Rifiuta: stesso pulsante, stesso peso */
+  .ck__b {
+    min-height: 2.75rem;
+    padding: 0 var(--sp-16);
+    border-radius: 2px;
+    background: var(--inchiostro);
+    color: var(--calce-50);
+    font-weight: 500;
+    transition: background-color var(--dur-micro) linear;
+  }
+  .ck__b:hover { background: var(--malta); }
+  .ck__b:active { transform: translateY(1px); }
+  .ck__b--testo { background: transparent; color: var(--inchiostro); box-shadow: inset 0 0 0 1px var(--calce-300); }
+  .ck__b--testo:hover { background: var(--calce-100); }
+  .ck__b[data-ck='salva'] { grid-column: 1 / -1; }
+</style>
+
+<script>
+  const CHIAVE = 'noifla_cookie_consent';
+  type Scelta = { necessary: true; analytics: boolean; ts: number };
+  const w = window as unknown as { dataLayer: unknown[] };
+  w.dataLayer = w.dataLayer || [];
+  // Google Consent Mode come oggi: tutto negato finché non scegli (nessuno script di Google viene caricato)
+  function gtag(..._a: unknown[]) { w.dataLayer.push(arguments); }
+  gtag('consent', 'default', { ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied', analytics_storage: 'denied', wait_for_update: 500 });
+
+  const banner = document.querySelector<HTMLElement>('[data-cookie]');
+  const leggi = (): Scelta | null => {
+    try { const v = JSON.parse(localStorage.getItem(CHIAVE) || 'null'); if (v) return v; } catch { /* storage non disponibile */ }
+    const m = document.cookie.match(/(?:^|; )noifla_consent=([^;]*)/);
+    try { return m ? JSON.parse(decodeURIComponent(m[1])) : null; } catch { return null; }
+  };
+  // punto di integrazione: qui partirebbero gli strumenti di analisi, solo dopo il consenso. Oggi non ce ne sono.
+  const applica = (c: Scelta) => gtag('consent', 'update', { analytics_storage: c.analytics ? 'granted' : 'denied' });
+
+  if (banner) {
+    const scelte = banner.querySelector<HTMLFieldSetElement>('[data-ck-scelte]')!;
+    const analitici = banner.querySelector<HTMLInputElement>('[data-ck-analitici]')!;
+    const b = (k: string) => banner.querySelector<HTMLButtonElement>(`[data-ck="${k}"]:not(.ck__x)`)!;
+    let rientro: HTMLElement | null = null;
+
+    const mostra = () => {
+      banner.classList.remove('is-via');
+      banner.hidden = false;
+    };
+    const nascondi = () => {
+      banner.classList.add('is-via');
+      setTimeout(() => { banner.hidden = true; banner.classList.remove('is-via'); }, 300);
+      rientro?.focus();
+      rientro = null;
+    };
+    const salva = (si: boolean) => {
+      const c: Scelta = { necessary: true, analytics: si, ts: Date.now() };
+      try { localStorage.setItem(CHIAVE, JSON.stringify(c)); } catch { /* ignora */ }
+      document.cookie = `noifla_consent=${encodeURIComponent(JSON.stringify(c))}; max-age=15552000; path=/; SameSite=Lax`;
+      applica(c);
+      nascondi();
+    };
+    banner.querySelectorAll<HTMLButtonElement>('[data-ck="rifiuta"]').forEach((x) => x.addEventListener('click', () => salva(false)));
+    b('accetta').addEventListener('click', () => salva(true));
+    b('salva').addEventListener('click', () => salva(analitici.checked));
+    b('personalizza').addEventListener('click', () => {
+      const apri = scelte.hidden;
+      scelte.hidden = !apri;
+      b('salva').hidden = !apri;
+      b('personalizza').setAttribute('aria-expanded', String(apri));
+    });
+    banner.addEventListener('keydown', (e) => { if (e.key === 'Escape') salva(false); });
+    document.addEventListener('click', (e) => {
+      const p = (e.target as Element).closest?.<HTMLElement>('[data-cookie-prefs]');
+      if (!p) return;
+      rientro = p;
+      analitici.checked = !!leggi()?.analytics;
+      banner.style.animation = 'none';
+      mostra();
+      b('accetta').focus();
+    });
+
+    const fatta = leggi();
+    if (fatta) applica(fatta);
+    else mostra();
+  }
+</script>

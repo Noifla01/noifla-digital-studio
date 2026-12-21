@@ -1,0 +1,173 @@
+---
+// 08 · Contatti. Le tessere della scena si raccolgono in un'unica tessera d'oro: si posa su [data-punto], il punto del titolo.
+// Accanto, un dato vero: l'ora di Ravenna. Lo stato «al lavoro / ti rispondo domattina» compare solo quando ci sono gli orari veri.
+import site from '../content/site.json';
+import Icona from '../ui/Icona.astro';
+import { linkWhatsApp, linkEmail } from './whatsapp';
+
+const K = site.contattiSezione;
+const c = site.contatti;
+const wa = linkWhatsApp(c.whatsapp.numero, c.whatsapp.messaggio);
+const mail = linkEmail(c.email, c.emailOggetto, c.emailCorpo);
+---
+<section class="cont notte trasparente" id="contatti" aria-labelledby="cont-titolo" data-notte>
+  <div class="cont__griglia wrap">
+    <header class="cont__testa">
+      <span class="numero-sezione" aria-hidden="true">08</span>
+      <h2 class="cont__titolo t-xl" id="cont-titolo" data-righe>{K.titolo}<span class="cont__punto" data-punto aria-hidden="true"></span></h2>
+      <p class="t-body-l t-2 cont__frase">{K.frase}</p>
+    </header>
+    <ul class="cont__righe">
+      <li>
+        <a class="cont__riga" href={wa} target="_blank" rel="noopener">
+          <Icona nome="chat" class="cont__ico" />
+          <span class="cont__voce t-h2">{K.whatsapp}</span>
+          <span class="cont__nota">{K.whatsappNota}</span>
+          <Icona nome="freccia" class="cont__freccia" />
+          <span class="vh">(si apre in una nuova scheda)</span>
+        </a>
+      </li>
+      <li>
+        <a class="cont__riga" href={mail}>
+          <Icona nome="mail" class="cont__ico" />
+          <span class="cont__voce cont__voce--email t-h2">{c.email.split('@')[0]}@<wbr />{c.email.split('@')[1]}</span>
+          <span class="cont__nota">{K.email}</span>
+          <Icona nome="freccia" class="cont__freccia" />
+        </a>
+      </li>
+    </ul>
+    <aside class="cont__ora" aria-label="Ora e risposta">
+      <p class="cont__ora-riga"><Icona nome="orologio" class="cont__ico" /><span>{K.ora} <time class="cifre" data-ora>--:--:--</time></span></p>
+      <p class="cont__stato" data-stato>{K.risposta}</p>
+    </aside>
+  </div>
+  <p class="cont__copiato" role="status" aria-live="polite" data-copiato></p>
+  <script is:inline type="application/json" data-orari set:html={JSON.stringify(c.orari)} />
+</section>
+
+<style>
+  .trasparente { background: transparent; }
+  .cont { position: relative; z-index: 1; padding-block: var(--sp-96) var(--sp-160); }
+  .cont__griglia { display: grid; gap: var(--sp-48); }
+  .cont__testa { display: grid; gap: var(--sp-24); }
+  .cont__titolo { max-width: 12ch; font-size: min(var(--t-display-xl), 15svh); }
+  /* la tessera d'oro del titolo: senza la scena 3D è disegnata qui; con la scena ci si posa sopra quella vera */
+  .cont__punto {
+    display: inline-block;
+    width: 0.16em;
+    height: 0.16em;
+    margin-left: 0.06em;
+    background: var(--oro);
+    border-radius: 1px;
+    vertical-align: baseline;
+  }
+  :global(.scena-pronta) .cont__punto { background: transparent; }
+  .cont__frase { max-width: 46ch; }
+  .cont__righe { border-top: 1px solid var(--lapis-700); }
+  .cont__riga {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    grid-template-areas: "ico voce freccia" ". nota nota";
+    align-items: center;
+    column-gap: var(--sp-16);
+    row-gap: var(--sp-4);
+    padding-block: var(--sp-24);
+    border-bottom: 1px solid var(--lapis-700);
+    text-decoration: none;
+    color: var(--calce-50);
+  }
+  .cont__riga :global(.cont__ico) { grid-area: ico; width: 1.5rem; height: 1.5rem; color: var(--oro); }
+  .cont__voce { grid-area: voce; overflow-wrap: break-word; min-width: 0; }
+  .cont__voce--email { font-size: clamp(1.25rem, 2.4vw, 2rem); }
+  .cont__nota { grid-area: nota; color: var(--nebbia); }
+  .cont__riga :global(.cont__freccia) {
+    grid-area: freccia;
+    width: 1.5rem;
+    height: 1.5rem;
+    transform: rotate(-45deg);
+    transition: transform var(--dur-ui) var(--ease-out-expo);
+  }
+  .cont__riga:hover :global(.cont__freccia) { transform: rotate(0deg); }
+  .cont__riga:hover .cont__voce { color: var(--oro); }
+  .cont__ora { display: grid; gap: var(--sp-12); align-content: start; color: var(--nebbia); }
+  .cont__ora-riga { display: flex; align-items: center; gap: var(--sp-12); }
+  .cont__ora :global(.cont__ico) { width: 1.25rem; height: 1.25rem; color: var(--nebbia); }
+  .cont__ora time { color: var(--calce-50); font-weight: 500; }
+  .cont__stato { color: var(--calce-50); max-width: 30ch; }
+  .cont__copiato {
+    position: fixed;
+    left: 50%;
+    bottom: calc(5rem + env(safe-area-inset-bottom));
+    z-index: 120;
+    max-width: min(90%, 32rem);
+    padding: var(--sp-12) var(--sp-16);
+    background: var(--calce-50);
+    color: var(--inchiostro);
+    transform: translate(-50%, 1rem);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--dur-ui) var(--ease-out-expo), transform var(--dur-ui) var(--ease-out-expo);
+  }
+  .cont__copiato:global(.is-su) { opacity: 1; transform: translate(-50%, 0); }
+  @media (min-width: 64rem) {
+    .cont__griglia { grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--gutter); }
+    .cont__testa { grid-column: 1 / -1; }
+    .cont__righe { grid-column: 1 / span 8; }
+    .cont__ora { grid-column: 10 / span 3; padding-top: var(--sp-24); }
+    .cont__copiato { bottom: var(--sp-32); }
+  }
+</style>
+
+<script>
+  // l'ora di Ravenna, al secondo
+  const ora = document.querySelector<HTMLTimeElement>('[data-ora]');
+  const fmt = new Intl.DateTimeFormat('it-IT', { timeZone: 'Europe/Rome', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  const parti = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Rome', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  const statoEl = document.querySelector<HTMLElement>('[data-stato]');
+  type Orari = { giorni: number[]; dalle: string; alle: string } | null;
+  const orari: Orari = JSON.parse(document.querySelector('[data-orari]')?.textContent || 'null');
+  const GIORNI = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const minuti = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
+  const aggiorna = () => {
+    const adesso = new Date();
+    if (ora) {
+      ora.textContent = fmt.format(adesso);
+      ora.dateTime = adesso.toISOString();
+    }
+    // lo stato si calcola solo dagli orari veri, quando ci sono; altrimenti resta «Rispondo entro 24 ore»
+    if (orari && statoEl) {
+      const p = Object.fromEntries(parti.formatToParts(adesso).map((x) => [x.type, x.value]));
+      const giorno = GIORNI.indexOf(p.weekday);
+      const m = Number(p.hour) * 60 + Number(p.minute);
+      const aperto = orari.giorni.includes(giorno) && m >= minuti(orari.dalle) && m < minuti(orari.alle);
+      statoEl.textContent = aperto
+        ? 'Adesso sono al lavoro: di solito rispondo entro un’ora.'
+        : `Ti rispondo ${m < minuti(orari.dalle) && orari.giorni.includes(giorno) ? 'stamattina' : 'domattina'} dalle ${orari.dalle.replace(/^0/, '')}.`;
+    }
+  };
+  aggiorna();
+  setInterval(aggiorna, 1000);
+
+  // email da computer: se la posta non si apre, l'indirizzo è già copiato (come sul sito di oggi)
+  if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
+    const avviso = document.querySelector<HTMLElement>('[data-copiato]');
+    let t = 0;
+    document.addEventListener('click', (e) => {
+      const a = (e.target as Element).closest?.('a[href^="mailto:"]');
+      if (!a || !avviso) return;
+      const email = a.getAttribute('href')!.slice(7).split('?')[0];
+      const mostra = (testo: string) => {
+        avviso.textContent = testo;
+        avviso.classList.add('is-su');
+        clearTimeout(t);
+        t = window.setTimeout(() => avviso.classList.remove('is-su'), 4000);
+      };
+      if (navigator.clipboard && isSecureContext) {
+        navigator.clipboard.writeText(email).then(
+          () => mostra(`Email copiata: ${email}. Se non si apre la posta, incollala nel tuo programma o in Gmail.`),
+          () => mostra(`Scrivimi a ${email}`),
+        );
+      } else mostra(`Scrivimi a ${email}`);
+    });
+  }
+</script>

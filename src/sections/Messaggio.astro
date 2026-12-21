@@ -1,0 +1,365 @@
+---
+// 01 · Il messaggio che diventa sito. A sinistra il messaggio si scrive da solo e parte; a destra la bozza vera,
+// in HTML alla sua misura, cambia la riga giusta: la riga si gira come una tessera e prende il segno «nuovo» o «aggiornato».
+// La bozza è [data-pagina]: la scena 3D ci compone sopra la stessa pagina a tessere, poi la bozza compare.
+// Senza JavaScript si vede la bozza già aggiornata; con movimento ridotto «prima» e «dopo» stanno affiancati.
+import site from '../content/site.json';
+import Segmentato from '../ui/Segmentato.astro';
+import Segno from '../ui/Segno.astro';
+import Pulsante from '../ui/Pulsante.astro';
+import Icona from '../ui/Icona.astro';
+import { linkWhatsApp } from './whatsapp';
+
+const m = site.messaggio;
+const a0 = m.attivita[0];
+const wa = linkWhatsApp(site.contatti.whatsapp.numero, site.contatti.whatsapp.messaggio);
+const righeDopo = [...a0.righe];
+righeDopo.splice(a0.cambio.dove, 0, [a0.cambio.voce, a0.cambio.prezzo]);
+---
+<section class="msg notte trasparente" id="messaggio" aria-labelledby="msg-titolo" data-notte data-msg>
+  <div class="msg__griglia wrap">
+    <header class="msg__testa">
+      <span class="numero-sezione" aria-hidden="true">01</span>
+      <h2 class="t-l" id="msg-titolo" data-righe>{m.titolo}</h2>
+      <p class="msg__frase t-body-l t-2">{m.frase}</p>
+    </header>
+
+    <div class="msg__chat">
+      <figure class="chat">
+        <figcaption class="chat__chi">{m.chi}</figcaption>
+        <p class="chat__testo"><span data-chat-testo>{a0.messaggio}</span><span class="chat__cursore" aria-hidden="true"></span></p>
+        <p class="chat__stato" data-chat-stato><Segno tipo="inviato">inviato alle {m.ora}</Segno></p>
+      </figure>
+    </div>
+
+    <div class="msg__comandi">
+      <Segmentato
+        nome="attivita"
+        legenda="Che attività hai?"
+        legendaVisibile
+        griglia
+        opzioni={m.attivita.map((a) => ({ valore: a.id, etichetta: a.voce }))}
+      />
+      <div class="msg__tasti" role="group" aria-label="Animazione della bozza">
+        <button class="msg__tasto" type="button" data-play aria-label="Metti in pausa">
+          <Icona nome="pausa" class="msg__ico msg__ico--pausa" />
+          <Icona nome="play" class="msg__ico msg__ico--play" />
+          <span data-play-testo>Pausa</span>
+        </button>
+        <button class="msg__tasto" type="button" data-ricomincia>
+          <Icona nome="ricomincia" class="msg__ico" />
+          <span>Ricomincia</span>
+        </button>
+      </div>
+      <Pulsante href={wa} esterno data-contact={a0.contatto} class="msg__cta">{m.cta}</Pulsante>
+    </div>
+
+    <div class="msg__bozze">
+      <article class="bozza calce bozza--prima" aria-label={`Prima: ${a0.sito}`} data-bozza-prima hidden>
+        <p class="bozza__quando">Prima</p>
+        <header class="bozza__testa"><b data-b-sito>{a0.sito}</b><i class="bozza__punto" aria-hidden="true"></i></header>
+        <h3 class="bozza__sezione" data-b-sezione>{a0.sezione}</h3>
+        <ul class="bozza__righe" data-b-righe>
+          {a0.righe.map(([v, p]) => <li class="bozza__riga"><span class="bozza__voce">{v}</span><span class="bozza__prezzo cifre">{p}</span></li>)}
+        </ul>
+        <p class="bozza__azione" data-b-azione>{a0.azione}</p>
+      </article>
+      <article class="bozza calce" aria-label={`Bozza d’esempio: ${a0.sito}`} data-pagina data-bozza>
+        <p class="bozza__quando">Dopo</p>
+        <header class="bozza__testa"><b data-b-sito>{a0.sito}</b><i class="bozza__punto" aria-hidden="true"></i></header>
+        <h3 class="bozza__sezione" data-b-sezione>{a0.sezione}</h3>
+        <ul class="bozza__righe" data-b-righe>
+          {righeDopo.map(([v, p], i) => (
+            <li class:list={['bozza__riga', i === a0.cambio.dove && 'is-cambiata']}>
+              <span class="bozza__voce">{v}{i === a0.cambio.dove && <Segno tipo="nuovo" />}</span>
+              <span class="bozza__prezzo cifre">{p}</span>
+            </li>
+          ))}
+        </ul>
+        <p class="bozza__azione" data-b-azione>{a0.azione}</p>
+      </article>
+      <p class="msg__etichetta">{m.etichetta}</p>
+    </div>
+  </div>
+
+  <p class="vh" aria-live="polite" data-detto></p>
+
+  <!-- pezzi che lo script copia: così hanno gli stessi stili delle parti disegnate qui sopra -->
+  <template data-t-riga><li class="bozza__riga"><span class="bozza__voce"></span><span class="bozza__prezzo cifre"></span></li></template>
+  <template data-t-nuovo><Segno tipo="nuovo" /></template>
+  <template data-t-aggiornato><Segno tipo="aggiornato" /></template>
+  <script is:inline type="application/json" data-attivita set:html={JSON.stringify(m.attivita)} />
+</section>
+
+<style>
+  .trasparente { background: transparent; }
+  .msg { position: relative; z-index: 1; padding-block: var(--sp-96) var(--sp-160); }
+  .msg__griglia {
+    display: grid;
+    gap: var(--sp-32);
+    grid-template-areas: "testa" "chat" "bozze" "comandi";
+  }
+  .msg__testa { grid-area: testa; display: grid; gap: var(--sp-16); }
+  .msg__frase { max-width: 40ch; }
+  .msg__chat { grid-area: chat; align-self: start; }
+  .msg__comandi { grid-area: comandi; display: grid; gap: var(--sp-24); align-content: start; }
+  .msg__bozze { grid-area: bozze; display: grid; gap: var(--sp-12); justify-items: center; align-content: start; }
+  @media (min-width: 64rem) {
+    .msg__griglia {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      column-gap: var(--gutter);
+      grid-template-areas:
+        "testa testa testa testa testa testa bozze bozze bozze bozze bozze bozze"
+        "chat chat chat chat chat chat bozze bozze bozze bozze bozze bozze"
+        "comandi comandi comandi comandi comandi . bozze bozze bozze bozze bozze bozze";
+      grid-template-rows: auto auto 1fr;
+      row-gap: var(--sp-48);
+    }
+    .msg__bozze { justify-items: end; }
+  }
+
+  /* il messaggio: niente bolle verdi, niente finto telefono. Una striscia di testo con chi scrive e quando */
+  .chat {
+    display: grid;
+    gap: var(--sp-12);
+    padding: var(--sp-24);
+    background: var(--lapis-900);
+    border-left: 3px solid var(--oro);
+  }
+  .chat__chi { font-size: 1rem; font-weight: 500; color: var(--nebbia); }
+  @media (min-width: 64rem) { .chat__chi { font-size: 0.875rem; } }
+  .chat__testo { font-size: var(--t-body-l); line-height: 1.45; min-height: calc(3 * 1.45em); color: var(--calce-50); }
+  .chat__cursore {
+    display: inline-block;
+    width: 0.5em;
+    height: 0.5em;
+    margin-left: 0.15em;
+    background: var(--oro);
+    opacity: 0;
+  }
+  .msg:global(.is-scrive) .chat__cursore { opacity: 1; }
+  .chat__stato { min-height: 1.5rem; transition: opacity var(--dur-ui) var(--ease-out-expo); }
+  .msg:global(.is-attesa) .chat__stato { opacity: 0; }
+
+  .msg__tasti { display: flex; flex-wrap: wrap; gap: var(--sp-8); }
+  .msg__tasto {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--sp-8);
+    min-height: 2.75rem;
+    padding: 0 var(--sp-16);
+    border-radius: 2px;
+    box-shadow: inset 0 0 0 1px var(--lapis-700);
+    font-weight: 500;
+    color: var(--calce-50);
+    transition: box-shadow var(--dur-micro) linear;
+  }
+  .msg__tasto:hover { box-shadow: inset 0 0 0 1px var(--nebbia); }
+  .msg__tasto:active { transform: translateY(1px); }
+  .msg :global(.msg__ico) { width: 1.125rem; height: 1.125rem; }
+  .msg :global(.msg__ico--play) { display: none; }
+  .msg:global(.is-ferma) :global(.msg__ico--play) { display: block; }
+  .msg:global(.is-ferma) :global(.msg__ico--pausa) { display: none; }
+  .msg :global(.msg__cta) { justify-self: start; }
+  .msg__etichetta { font-size: 1rem; color: var(--nebbia); max-width: 26rem; justify-self: stretch; }
+  @media (min-width: 64rem) { .msg__etichetta { font-size: 0.875rem; text-align: right; justify-self: end; } }
+
+  /* la bozza: una pagina vera alla sua misura, senza cornici disegnate */
+  .bozza {
+    width: min(100%, 26rem);
+    padding: var(--sp-24);
+    display: grid;
+    gap: var(--sp-16);
+    align-content: start;
+    opacity: var(--comparsa, 1);
+    border-radius: 2px;
+  }
+  .bozza__quando { display: none; font-size: 1rem; font-weight: 500; color: var(--malta); }
+  .bozza__testa { display: flex; align-items: center; justify-content: space-between; padding-bottom: var(--sp-16); border-bottom: 1px solid var(--calce-300); }
+  .bozza__testa b { font-family: var(--font-display); font-weight: 400; font-size: 1.375rem; }
+  .bozza__punto { width: 0.75rem; height: 0.75rem; background: var(--oro); border-radius: 1px; }
+  .bozza__sezione { font-family: var(--font-display); font-weight: 400; font-size: clamp(1.75rem, 3vw, 2.25rem); line-height: 1.05; }
+  .bozza__righe { display: grid; }
+  .bozza__riga {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--sp-16);
+    padding-block: var(--sp-12);
+    border-bottom: 1px solid var(--calce-300);
+    transform-origin: 50% 0;
+    backface-visibility: hidden;
+  }
+  .bozza__voce { display: inline-flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--sp-8); }
+  .bozza__prezzo { white-space: nowrap; }
+  .bozza__prezzo :global(del) { color: var(--malta); margin-right: 0.35em; }
+  .bozza__riga.is-cambiata, .bozza__riga:global(.is-cambiata) { background: var(--calce-100); margin-inline: calc(var(--sp-8) * -1); padding-inline: var(--sp-8); }
+  .bozza__azione {
+    margin-top: var(--sp-8);
+    padding: var(--sp-12) var(--sp-16);
+    background: var(--inchiostro);
+    color: var(--calce-50);
+    font-weight: 500;
+    text-align: center;
+    border-radius: 2px;
+  }
+
+  /* movimento ridotto: prima e dopo affiancati, nessuna animazione */
+  .msg:global(.is-ridotto) .msg__bozze { grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); align-items: start; }
+  .msg:global(.is-ridotto) .bozza__quando { display: block; }
+  .msg:global(.is-ridotto) .msg__etichetta { grid-column: 1 / -1; }
+</style>
+
+<script>
+  type Attivita = {
+    id: string; voce: string; contatto: string; sito: string; sezione: string; messaggio: string;
+    righe: [string, string][]; azione: string; detto: string;
+    cambio: { tipo: 'nuovo' | 'aggiornato'; dove: number; voce: string; prezzo: string; prima?: string };
+  };
+  const sez = document.querySelector<HTMLElement>('[data-msg]');
+  if (sez) {
+    const dati: Attivita[] = JSON.parse(sez.querySelector('[data-attivita]')!.textContent!);
+    const fermo = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const curva = 'cubic-bezier(.16,1,.3,1)';
+    const $ = <T extends Element>(s: string, r: ParentNode = sez) => r.querySelector<T>(s)!;
+    const testo = $<HTMLElement>('[data-chat-testo]');
+    const bozza = $<HTMLElement>('[data-bozza]');
+    const prima = $<HTMLElement>('[data-bozza-prima]');
+    const detto = $<HTMLElement>('[data-detto]');
+    const play = $<HTMLButtonElement>('[data-play]');
+    const playTesto = $<HTMLElement>('[data-play-testo]');
+    const cta = $<HTMLElement>('[data-contact]');
+    const tRiga = $<HTMLTemplateElement>('[data-t-riga]');
+    const tSegno = { nuovo: $<HTMLTemplateElement>('[data-t-nuovo]'), aggiornato: $<HTMLTemplateElement>('[data-t-aggiornato]') };
+
+    let corrente = 0;
+    let inCorso = true;
+    let timer = 0;
+    let passi: (() => number)[] = [];
+    let passo = 0;
+
+    const riga = (voce: string, prezzo: string) => {
+      const li = tRiga.content.firstElementChild!.cloneNode(true) as HTMLLIElement;
+      li.querySelector('.bozza__voce')!.textContent = voce;
+      li.querySelector('.bozza__prezzo')!.textContent = prezzo;
+      return li;
+    };
+    // disegna una bozza: «dopo» con la riga cambiata e il suo segno, oppure com'era prima
+    const disegna = (art: HTMLElement, a: Attivita, dopo: boolean) => {
+      $('[data-b-sito]', art).textContent = a.sito;
+      $('[data-b-sezione]', art).textContent = a.sezione;
+      $('[data-b-azione]', art).textContent = a.azione;
+      const ul = $<HTMLUListElement>('[data-b-righe]', art);
+      ul.replaceChildren(...a.righe.map(([v, p]) => riga(v, p)));
+      if (!dopo) return null;
+      const c = a.cambio;
+      let li: HTMLLIElement;
+      if (c.tipo === 'nuovo') {
+        li = riga(c.voce, c.prezzo);
+        ul.insertBefore(li, ul.children[c.dove] ?? null);
+      } else {
+        li = ul.children[c.dove] as HTMLLIElement;
+        const p = li.querySelector('.bozza__prezzo')!;
+        p.innerHTML = '';
+        const del = document.createElement('del');
+        del.textContent = c.prima ?? '';
+        p.append(del, c.prezzo);
+      }
+      li.classList.add('is-cambiata');
+      li.querySelector('.bozza__voce')!.append(tSegno[c.tipo].content.firstElementChild!.cloneNode(true));
+      return li;
+    };
+
+    const ferma = () => { clearTimeout(timer); timer = 0; };
+    const avanti = () => {
+      if (!inCorso || passo >= passi.length) return;
+      const attesa = passi[passo++]();
+      if (attesa >= 0) timer = window.setTimeout(avanti, attesa);
+    };
+
+    // la sequenza di un'attività: il messaggio si scrive, parte, e la bozza cambia
+    const prepara = (i: number) => {
+      ferma();
+      corrente = i;
+      const a = dati[i];
+      cta.dataset.contact = a.contatto;
+      const radio = sez.querySelector<HTMLInputElement>(`input[name="attivita"][value="${a.id}"]`);
+      // la scelta passa da sola all'attività successiva: la tessera del selettore la segue, senza vibrare
+      if (radio && !radio.checked) { radio.checked = true; radio.closest('[data-seg]')?.dispatchEvent(new Event('seg:metti')); }
+      if (fermo) {
+        testo.textContent = a.messaggio;
+        disegna(prima, a, false);
+        disegna(bozza, a, true);
+        detto.textContent = `${a.voce}. ${a.detto}`;
+        return;
+      }
+      disegna(bozza, a, false);
+      testo.textContent = '';
+      sez.classList.add('is-attesa');
+      let n = 0;
+      passi = [
+        () => { sez.classList.add('is-scrive'); return 300; },
+        ...Array.from(a.messaggio, (ch) => () => {
+          testo.textContent = a.messaggio.slice(0, ++n);
+          return ch === ' ' ? 45 : ch === ',' || ch === '.' ? 160 : 26 + ((n * 7) % 5) * 6;
+        }),
+        () => { sez.classList.remove('is-scrive', 'is-attesa'); return 700; },
+        () => {
+          const ul = $<HTMLUListElement>('[data-b-righe]', bozza);
+          const sotto = [...ul.children] as HTMLElement[];
+          const y0 = sotto.map((el) => el.getBoundingClientRect().top);
+          const li = disegna(bozza, a, true)!;
+          // la riga cambiata si gira come una tessera, quelle sotto scivolano al loro posto
+          [...ul.children].forEach((el) => {
+            if (el === li) return;
+            const k = sotto.findIndex((s) => s.textContent === el.textContent);
+            const d = k >= 0 ? y0[k] - el.getBoundingClientRect().top : 0;
+            if (d) el.animate({ transform: [`translateY(${d}px)`, 'none'] }, { duration: 500, easing: curva });
+          });
+          li.animate({ transform: ['perspective(600px) rotateX(-90deg)', 'none'] }, { duration: 650, easing: curva });
+          detto.textContent = a.detto;
+          return 4200;
+        },
+        () => { prepara((corrente + 1) % dati.length); avanti(); return -1; },
+      ];
+      passo = 0;
+    };
+
+    const metti = (gira: boolean) => {
+      inCorso = gira;
+      sez.classList.toggle('is-ferma', !gira);
+      playTesto.textContent = gira ? 'Pausa' : 'Riproduci';
+      play.setAttribute('aria-label', gira ? 'Metti in pausa' : 'Riproduci');
+    };
+
+    if (fermo) {
+      sez.classList.add('is-ridotto');
+      prima.hidden = false;
+      play.hidden = true;
+      $<HTMLButtonElement>('[data-ricomincia]').hidden = true;
+      prepara(0);
+    } else {
+      prepara(0);
+      metti(true);
+      // parte quando la sezione è sullo schermo; quando esce si ferma da sola
+      new IntersectionObserver(([v]) => {
+        if (v.intersectionRatio >= 0.25 || v.intersectionRect.height >= innerHeight * 0.6) {
+          if (inCorso && !timer) avanti();
+        } else if (!v.isIntersecting) ferma();
+      }, { threshold: [0, 0.25, 0.5] }).observe(sez);
+      play.addEventListener('click', () => {
+        if (inCorso) { metti(false); ferma(); }
+        else { metti(true); avanti(); }
+      });
+      $<HTMLButtonElement>('[data-ricomincia]').addEventListener('click', () => { metti(true); prepara(corrente); avanti(); });
+    }
+    sez.querySelectorAll<HTMLInputElement>('input[name="attivita"]').forEach((r) =>
+      r.addEventListener('change', () => {
+        const i = dati.findIndex((a) => a.id === r.value);
+        if (!r.checked || i === corrente) return;
+        prepara(i);
+        if (!fermo) { metti(true); avanti(); }
+      }),
+    );
+  }
+</script>
