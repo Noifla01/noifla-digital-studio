@@ -147,10 +147,9 @@ a { color: inherit; }
 
 /* categorie */
 .menu__cats {
-  position: sticky; top: 0; z-index: 2; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none;
+  position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 6px;
   padding: 12px 24px; background: var(--r-bg); border-bottom: 1px solid var(--r-rule);
 }
-.menu__cats::-webkit-scrollbar { display: none; }
 .cat {
   flex: none; min-height: 36px; padding: 0 14px; border-radius: 99px; border: 1px solid var(--r-rule);
   background: transparent; color: var(--r-ink); font-size: 14.5px;
