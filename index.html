@@ -36,7 +36,7 @@
   <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500&display=swap" onload="this.onload=null;this.rel='stylesheet'">
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500&display=swap"></noscript>
   <link rel="preload" as="font" type="font/woff2" href="css/clash-display-600.woff2" crossorigin>
-  <link rel="stylesheet" href="css/style.css?v=33">
+  <link rel="stylesheet" href="css/style.css?v=34">
 
   <script type="application/ld+json">
   {
@@ -150,7 +150,14 @@
 <!-- ============ 3. LAVORI: il sito vero in grande ============ -->
 <section class="sec work" id="portfolio" aria-labelledby="work-title">
   <div class="wrap">
-    <h2 class="sec__title" id="work-title">Lavori veri.</h2>
+    <header class="sec__head sec__head--row">
+      <h2 class="sec__title" id="work-title">Lavori veri.</h2>
+      <div class="work__nav">
+        <button class="pill" type="button" data-work="-1" aria-controls="workTrack" aria-label="Lavori precedenti"><span aria-hidden="true">←</span></button>
+        <button class="pill" type="button" data-work="1" aria-controls="workTrack" aria-label="Lavori successivi"><span aria-hidden="true">→</span></button>
+      </div>
+    </header>
+    <div class="work__track" id="workTrack" role="group" aria-label="Lavori, scorri di lato" tabindex="0">
     <article class="case" aria-labelledby="case-title-4">
       <a class="case__shot" href="https://alex-zanetti.pages.dev" target="_blank" rel="noopener" aria-label="Apri il sito di Alex Zanetti">
         <span class="pcard__mock">
@@ -207,6 +214,7 @@
         <a class="pill pill--lg" href="https://vini-di-nick.pages.dev" target="_blank" rel="noopener">Sfoglia la carta dei vini <span aria-hidden="true">↗</span></a>
       </div>
     </article>
+    </div>
   </div>
 </section>
 
@@ -535,6 +543,6 @@
 <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/gsap.min.js" integrity="sha384-3vCAhD+a3BOliP3QqjQINn6ZWiZxoqu0WFxX5ZQZgqekDZuSb1mJBrrLMmu94H8f" crossorigin="anonymous" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/ScrollTrigger.min.js" integrity="sha384-H2WL1iy/jKQQ7MTHU2hskZKNHTYWWD/KgKE1vCNnaWY8An2ESTh23KN/fTp8XS3j" crossorigin="anonymous" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/SplitText.min.js" integrity="sha384-e98MX/fxZrUXA/6T+aCptryLfHgR2FpEmWxDbbPloHT0Qg79dEXKdLJ/iwD2lzxs" crossorigin="anonymous" defer></script>
-<script src="js/main.js?v=23" defer></script>
+<script src="js/main.js?v=24" defer></script>
 </body>
 </html>

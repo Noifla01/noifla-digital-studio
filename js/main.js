@@ -233,10 +233,12 @@
       g.from(els, Object.assign({ autoAlpha: 0, duration: 1, ease: ease, stagger: 0.09,
         scrollTrigger: { trigger: trigger || els[0], start: 'top 85%', once: true } }, from));
     }
-    // sul telefono le card dei prezzi scorrono di lato: niente ingresso animato, se no il primo swipe va a vuoto
-    if (!matchMedia('(max-width: 767.98px)').matches) stagger('.plan', { y: 50 }, '.plans__grid');
-    stagger('.case__shot', { y: 60, scale: .97 });
-    stagger('.case__text > *', { y: 24 });
+    // sul telefono prezzi e lavori scorrono di lato: niente ingresso animato, se no il primo swipe va a vuoto
+    if (!matchMedia('(max-width: 767.98px)').matches) {
+      stagger('.plan', { y: 50 }, '.plans__grid');
+      stagger('.case__shot', { y: 60, scale: .97 });
+      stagger('.case__text > *', { y: 24 });
+    }
     stagger('.about__text p, .about__sign', { y: 20 });
     stagger('.faq__list .accordion-item', { y: 18 }, '.faq__list');
 
@@ -270,6 +272,26 @@
       });
     }, { root: grid, threshold: 0.6 });
     cards.forEach(function (c) { io.observe(c); });
+  })();
+
+  /* ---------- lavori: le frecce spostano di una scheda e si spengono agli estremi ---------- */
+  (function work() {
+    var track = $('.work__track');
+    if (!track) return;
+    var btns = $$('[data-work]');
+    function update() {
+      btns[0].disabled = track.scrollLeft < 4;
+      btns[1].disabled = track.scrollLeft > track.scrollWidth - track.clientWidth - 4;
+    }
+    btns.forEach(function (b) {
+      b.addEventListener('click', function () {
+        var cards = $$('.case', track), step = cards[1].offsetLeft - cards[0].offsetLeft;
+        track.scrollBy({ left: step * b.dataset.work, behavior: reduced ? 'auto' : 'smooth' });
+      });
+    });
+    track.addEventListener('scroll', update, { passive: true });
+    addEventListener('resize', update);
+    update();
   })();
 
   /* ---------- hero: campo di punti verdi in prospettiva, onde lente che si alzano dove passa il cursore o il dito ---------- */

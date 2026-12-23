@@ -587,14 +587,21 @@ button.offer__link { background: none; border: 0; padding: 0; cursor: pointer; }
 #servizi .services__text p::after { content: ""; position: absolute; left: 0; right: 0; top: -1px; height: 1px; background: var(--accent); transform: scaleX(0); transform-origin: left; transition: transform .5s var(--ease); }
 #servizi .services__text p:hover::after { transform: scaleX(1); }
 
-/* lavori: due schede per riga */
-#portfolio .wrap { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(14px, 1.8vw, 24px); }
-#portfolio .sec__title { grid-column: 1 / -1; }
+/* lavori: schede che scorrono di lato, la terza spunta dal bordo; frecce sul computer, dito sul telefono */
+.work__track {
+  display: flex; gap: clamp(14px, 1.8vw, 24px); overflow: auto hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none;
+  margin-inline: calc(var(--gutter) * -1); padding: 6px var(--gutter); scroll-padding-inline: var(--gutter);
+}
+.work__track::-webkit-scrollbar { display: none; }
+.work__nav { display: flex; gap: 8px; }
+.work__nav .pill { width: 44px; height: 44px; padding: 0; font-size: 18px; }
+.work__nav .pill:disabled { opacity: .35; pointer-events: none; }
+#portfolio .case { flex: 0 0 45%; scroll-snap-align: start; align-content: start; }
 #portfolio .case, #portfolio .case--flip { grid-template-columns: minmax(0, 1fr); gap: 18px; align-items: start; margin: 0; padding: clamp(14px, 1.6vw, 22px); border: 1px solid var(--rule); border-radius: 16px; background: var(--bg-2); transition: border-color .3s, transform .4s var(--ease); }
 #portfolio .case--flip .case__shot { order: 0; }
 #portfolio .case:hover { border-color: var(--accent); transform: translateY(-4px); }
 #portfolio .case__text > p:not(.case__meta) { margin-bottom: 16px; }
-@media (max-width: 860px) { #portfolio .wrap { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 767.98px) { #portfolio .case { flex-basis: 89%; } .work__nav { display: none; } }
 
 /* per chi: il nome si accende di verde */
 .sector__btn:hover .sector__name { color: var(--accent); }
